@@ -426,3 +426,9 @@ def test_revisar_solo_en_el_mejor_candidato(entorno):
                   if o.producto_id == 3 and o.tienda == "dia" and o.tipo == "normal"]
     assert len(hummus_dia) == 2  # ambos con puntuación 70 (< umbral_revisar)
     assert [o.coste.revisar for o in hummus_dia] == [True, False]
+
+
+def test_terminos_de_busqueda_sin_espacio_antes_del_porcentaje():
+    from comparador.proceso import _sin_repetir
+    assert _sin_repetir(["Queso fresco batido 0 %"]) == {
+        "Queso fresco batido 0 %": "Queso fresco batido 0%"}

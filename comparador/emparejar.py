@@ -27,7 +27,8 @@ _DEFECTOS = {
 _IGNORADAS_DEFECTO = ["muy", "maduro", "madura", "maduros", "maduras"]
 _VACIAS = {"de", "del", "la", "el", "los", "las", "y", "en", "al", "a"}
 _ARTICULOS = {"la", "el", "los", "las", "a"}
-_CONECTORES = {"con", "de", "del", "sabor", "al"}
+_LISTADO = {"y", "e"}  # «coco y lemon»; la «/» entre letras se trata igual
+_CONECTORES = {"con", "de", "del", "sabor", "al"} | _LISTADO
 _UNIDADES = r"(?:kg|g|gr|mg|l|lt|ml|cl|ud|uds|unidad|unidades|pack|x)"
 _FORMATO = re.compile(rf"(?<!\w)\d+(?:[.,]\d+)?\s*{_UNIDADES}(?!\w)|(?<!\w)\d+(?:[.,]\d+)?(?!\w)")
 
@@ -42,6 +43,7 @@ def normalizar(texto: str) -> str:
 
 def _palabras(texto: str) -> list[str]:
     """Palabras normalizadas, sin pesos ni formatos (conserva palabras vacías)."""
+    texto = re.sub(r"(?<=[^\W\d])/(?=[^\W\d])", " y ", texto)
     t = _FORMATO.sub(" ", normalizar(texto))
     return re.sub(r"[.,]", " ", t).split()
 
@@ -146,6 +148,19 @@ def _conector_tras_nucleo(ptoks: list[str], palabras: list[str], fuzzy: float) -
     return False
 
 
+def _mezcla(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
+    """«Coco y lemon», «tomate y pimiento»: el producto es uno de varios sabores/ingredientes."""
+    for i, w in enumerate(palabras):
+        if w not in _LISTADO or i == 0 or not _mejor(palabras[i - 1], ptoks, fuzzy):
+            continue
+        j = i + 1
+        while j < len(palabras) and palabras[j] in _ARTICULOS:
+            j += 1
+        if j < len(palabras) and not _mejor(palabras[j], ptoks, fuzzy):
+            return True
+    return False
+
+
 def _penalizacion(
     prod_palabras: list[str], art_palabras: list[str], ptoks: list[str], fuzzy: float
 ) -> float:
@@ -179,7 +194,11 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
         if not ptoks or not art_toks:
             continue
         niveles = [_mejor(t, art_toks, fuzzy) for t in ptoks]
-        if niveles[0] == 0 or _es_ingrediente(ptoks, art_palabras, fuzzy):
+        if (
+            niveles[0] == 0
+            or _es_ingrediente(ptoks, art_palabras, fuzzy)
+            or _mezcla(ptoks, art_palabras, fuzzy)
+        ):
             continue
         cobertura = sum(1 for n in niveles if n) / len(ptoks)
         score = 100.0 * cobertura - _penalizacion(prod_palabras, art_palabras, ptoks, fuzzy)

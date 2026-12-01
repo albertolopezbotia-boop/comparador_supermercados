@@ -384,3 +384,15 @@ def test_en_vivo_buscar_tomate():
         t = Condis()
         t.preparar(ctx)
         assert len(t.buscar("tomate")) > 0
+
+
+def test_ficha_codifica_el_porcentaje_de_la_url():
+    """«100%integral» sin codificar da 400 en la web: el % va como %25."""
+    import dataclasses
+    p = PaginaFalsa(fetch={"status": 200, "texto": leer("ficha_tomate_triturado_condis.html")})
+    art = dataclasses.replace(
+        por_id(articulos_api(), "524057"),
+        url="https://compraonline.condis.es/pan-molde-bimbo-natural-100%integral-460-g/p/211738/es_ES")
+    condis_con(p).ficha(art)
+    assert p.evaluaciones[-1] == (
+        "https://compraonline.condis.es/pan-molde-bimbo-natural-100%25integral-460-g/p/211738/es_ES")

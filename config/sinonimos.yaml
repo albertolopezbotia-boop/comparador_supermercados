@@ -10,7 +10,7 @@ sinonimos:
 
 # Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
 # penalizan si están en el artículo y no en el producto.
-excluyentes: [secos, secas, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema de, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado]
+excluyentes: [secos, secas, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, alacena]
 
 # Parámetros ajustables del emparejamiento (valores por defecto en el código).
 emparejamiento:

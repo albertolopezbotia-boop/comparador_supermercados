@@ -192,3 +192,44 @@ def test_cafe_con_leche_se_conserva_pero_se_revisa():
     assert revisar and s <= 75
     ((_, s2, r2),) = candidatos(_producto("Atún al natural"), [_articulo("Atún claro al natural")])
     assert s2 == 100 and not r2
+
+
+# --- falsos positivos de la primera ejecución real (tarea 18a) ---
+
+REAL_RECHAZAR = [
+    ("Calabacín", "CREMA ECO CONDIS CALABACÍN 250 ML"),
+    ("Calabacín", "CREMA CONDIS CALABACIN 500 G"),
+    ("Arándanos", "Red Bull de coco y arándanos 250 ml"),
+    ("Arándanos", "Pan de higo con manzana y arándanos Dia Naturmundo 100 g"),
+    ("Parmesano", "Tallarines parmesana Gallina Blanca 143 g"),
+    ("Parmesano", "MEZZELUNE GAROFALO JAMON PARMIGIANO 230 G"),
+    ("Arroz integral", "Cereales copos de trigo integral y arroz Kellogg's Special K 335 g"),
+    ("Arroz integral", "Copos de trigo integral, avena integral y arroz tostados Nestlé 300 g"),
+    ("Bebida de coco", "BEBIDA BODYARMOR COCO/LEMON 575 ML"),
+    ("Salmón", "Salmón ahumado Noruego Dia 100 g"),
+    ("Pechuga de pollo", "Pechuga de pollo 95% Dia Nuestra Alacena 120 g"),
+    ("Pechuga de pollo", "Pechuga de pollo braseado Dia 200 g"),
+    ("Huevos", "Cuecehuevos compacto para hasta 3 huevos"),
+]
+
+REAL_ACEPTAR = [
+    ("Pechuga de pollo", "Pechugas enteras de pollo Selección de Dia 750 g aprox."),
+    ("Pechuga de pollo", "PECHUGA DE POLLO FILETEADA 400 G APROX."),
+    ("Salmón", "Salmón en porciones Norway seafood 500 g"),
+    ("Arroz integral", "Arroz integral Dia Arrozona 1 Kg"),
+    ("Bebida de coco", "BEBIDA ALPRO COCO SIN AZÚCAR 1 L"),
+    ("Parmesano", "PARMIGIANO ZANETTI CUÑA 150 G"),
+    ("Parmesano", "Queso parmesano D.O.P. Dia Selección 150 g"),
+    ("Queso fresco batido 0 %", "Queso fresco batido 0% materia grasa Dia 500 g"),
+    ("Queso fresco batido 0 %", "Queso fresco batido 0 % Hacendado 500 g"),
+]
+
+
+@pytest.mark.parametrize("producto, nombre", REAL_RECHAZAR)
+def test_real_se_rechaza(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)]) == []
+
+
+@pytest.mark.parametrize("producto, nombre", REAL_ACEPTAR)
+def test_real_se_acepta(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)])

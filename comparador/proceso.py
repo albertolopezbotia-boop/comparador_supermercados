@@ -6,6 +6,7 @@ contexto), así que se prueba con tiendas falsas. `main` es el comando
 """
 
 import argparse
+import re
 import time
 import tomllib
 import webbrowser
@@ -66,7 +67,8 @@ def _sin_repetir(terminos: list[str]) -> dict[str, str]:
     representante: dict[str, str] = {}
     buscado: dict[str, str] = {}
     for t in terminos:
-        buscado[t] = representante.setdefault(normalizar(t), t)
+        # «0 %» -> «0%»: con el espacio, las búsquedas de las tiendas no encuentran nada
+        buscado[t] = representante.setdefault(normalizar(t), re.sub(r"(\d)\s+%", r"\1%", t))
     return buscado
 
 
