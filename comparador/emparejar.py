@@ -22,7 +22,9 @@ _DEFECTOS = {
     "fuzzy": 88.0,
     "penalizacion_excluyente": 50.0,
     "bonus_categoria": 5.0,
+    "tope_conector_tras_nucleo": 70.0,
 }
+_IGNORADAS_DEFECTO = ["muy", "maduro", "madura", "maduros", "maduras"]
 _VACIAS = {"de", "del", "la", "el", "los", "las", "y", "en", "al", "a"}
 _ARTICULOS = {"la", "el", "los", "las", "a"}
 _CONECTORES = {"con", "de", "del", "sabor", "al"}
@@ -67,6 +69,7 @@ def _raiz(p: str) -> str:
 
 @lru_cache(maxsize=1)
 def _config() -> tuple[dict[str, list[str]], list[list[str]], dict[str, float]]:
+    """(sinonimos, excluyentes, parametros); las palabras ignoradas van en `_ignoradas()`."""
     datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
     sinonimos = {
         " ".join(_palabras(k)): [" ".join(_palabras(v)) for v in vs]
@@ -74,7 +77,14 @@ def _config() -> tuple[dict[str, list[str]], list[list[str]], dict[str, float]]:
     }
     excluyentes = [[_raiz(p) for p in _palabras(e)] for e in datos.get("excluyentes") or []]
     params = {**_DEFECTOS, **(datos.get("emparejamiento") or {})}
-    return sinonimos, excluyentes, {k: float(v) for k, v in params.items()}
+    return sinonimos, excluyentes, {k: float(v) for k, v in params.items() if k in _DEFECTOS}
+
+
+@lru_cache(maxsize=1)
+def _ignoradas() -> frozenset[str]:
+    datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
+    lista = (datos.get("emparejamiento") or {}).get("palabras_ignoradas", _IGNORADAS_DEFECTO)
+    return frozenset(p for e in lista for p in _palabras(str(e)))
 
 
 def _variantes(producto: str) -> list[tuple[list[str], bool]]:
@@ -86,7 +96,7 @@ def _variantes(producto: str) -> list[tuple[list[str], bool]]:
         if clave and re.search(rf"\b{re.escape(clave)}\b", texto):
             variantes += [re.sub(rf"\b{re.escape(clave)}\b", alt, texto) for alt in alternativas]
     return [
-        ([p for p in v.split() if p not in _VACIAS], i > 0) for i, v in enumerate(variantes)
+        ([p for p in v.split() if p not in _VACIAS and p not in _ignoradas()], i > 0) for i, v in enumerate(variantes)
     ]
 
 
@@ -119,6 +129,20 @@ def _es_ingrediente(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool
         ):
             continue
         return True
+    return False
+
+
+def _conector_tras_nucleo(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
+    """«Café con leche»: tras el núcleo y un conector vienen palabras ajenas al producto."""
+    for i, w in enumerate(palabras):
+        es_conector = w in _CONECTORES or (w == "a" and palabras[i + 1 : i + 2] == ["la"])
+        if not es_conector or i == 0 or not _mejor(ptoks[0], palabras[:i], fuzzy):
+            continue
+        j = i + 1
+        while j < len(palabras) and palabras[j] in _ARTICULOS:
+            j += 1
+        if j < len(palabras) and not _mejor(palabras[j], ptoks, fuzzy):
+            return True
     return False
 
 
@@ -164,6 +188,8 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
             if any(t[:5] in cat for t in ptoks if len(t) > 3):
                 score += p["bonus_categoria"]
         score = max(0.0, min(100.0, score))
+        if _conector_tras_nucleo(ptoks, art_palabras, fuzzy):
+            score = min(score, p["tope_conector_tras_nucleo"])
         if score > mejor:
             mejor, aprox_mejor = score, sinonimo or 1 in niveles
     return mejor, aprox_mejor

@@ -90,7 +90,7 @@ def test_lista_real_cantidades_concretas():
     assert por_nombre["Cebolla"].cantidad == Cantidad(1260, "g")  # 7 x 180
     assert por_nombre["Nueces"].cantidad == Cantidad(20, "g")  # 4 x 5
     assert por_nombre["Manzana golden"].cantidad == Cantidad(900, "g")  # 5 x 180
-    assert por_nombre["Plátano muy maduro"].cantidad == Cantidad(450, "g")  # 3 x 150
+    assert por_nombre["Plátano"].cantidad == Cantidad(450, "g")  # 3 x 150
     assert por_nombre["Lombarda"].cantidad == Cantidad(500, "g")  # ½ x 1000
     assert por_nombre["Jamón serrano"].cantidad == Cantidad(90, "g")  # 6 x 15
     assert por_nombre["Pan integral"].cantidad == Cantidad(2, "ud")

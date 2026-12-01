@@ -19,3 +19,5 @@ emparejamiento:
   fuzzy: 88               # fuzz.ratio mínimo para dar por buena una palabra con erratas
   penalizacion_excluyente: 50
   bonus_categoria: 5      # solo si la cobertura es total
+  tope_conector_tras_nucleo: 70   # tope si tras «nucleo con/de/sabor...» vienen palabras ajenas al producto
+  palabras_ignoradas: [muy, maduro, madura, maduros, maduras]  # notas de cocina que se descartan del producto

@@ -160,3 +160,35 @@ def test_revisar_con_sinonimo_o_cobertura_parcial():
     assert s2 == 100 and not r2
     (_, s3, r3), = candidatos(_producto("Pan de molde integral"), [_articulo("Pan molde")])
     assert r3
+
+
+@pytest.mark.parametrize(
+    "producto, nombre",
+    [
+        ("Plátano", "Plátanos de Canarias 1 kg"),
+        ("Plátano muy maduro", "Plátanos de Canarias 1 kg"),
+        ("Huevos", "Huevos 12 Unidades"),
+        ("Pechuga de pollo", "Pechuga De Pollo Fileteada"),
+        ("Yogur natural", "Danone yogur natural"),
+        ("Queso fresco batido 0 %", "Queso fresco batido 0% Hacendado"),
+        ("Garbanzos cocidos", "Garbanzos cocidos Luengo"),
+        ("Tomate triturado", "Tomate Condis triturado"),
+        ("Atún al natural", "Atún claro al natural"),
+        ("Arroz integral", "Arroz integral SOS"),
+        ("Espinaca baby", "Espinacas baby"),
+        ("Salsa de soja", "Salsa de soja Kikkoman"),
+        ("Leche", "Leche entera brik"),
+        ("Aceite de oliva", "Aceite de oliva virgen extra"),
+        ("Pimiento verde", "Pimientos verdes"),
+        ("Judía verde", "Judías verdes planas"),
+    ],
+)
+def test_coincidencias_legitimas(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)])
+
+
+def test_cafe_con_leche_se_conserva_pero_se_revisa():
+    ((_, s, revisar),) = candidatos(_producto("Café"), [_articulo("Café con leche")])
+    assert revisar and s <= 75
+    ((_, s2, r2),) = candidatos(_producto("Atún al natural"), [_articulo("Atún claro al natural")])
+    assert s2 == 100 and not r2
