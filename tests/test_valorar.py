@@ -101,9 +101,12 @@ def test_edulcorantes_y_hidrogenadas(reglas):
     assert "edulcorante" in valorar("glucósidos de esteviol", False, reglas).motivos
 
 
-def test_harina_refinada_vs_integral(reglas):
-    assert "harina refinada" in valorar("harina de trigo, agua", False, reglas).motivos
-    assert valorar("harina de trigo integral, agua", False, reglas).motivos == []
+def test_harina_solo_penaliza_si_se_espera_integral(reglas):
+    assert valorar("harina de trigo, agua, sal", False, reglas).motivos == []
+    v = valorar("harina de trigo, agua, sal", False, reglas, esperado_integral=True)
+    assert v.motivos == ["harina refinada"] and v.puntuacion == 8
+    v = valorar("harina de trigo integral, agua", False, reglas, esperado_integral=True)
+    assert v.motivos == []
 
 
 def test_aroma_espesante(reglas):
@@ -165,3 +168,50 @@ def _prod(seccion):
 ])
 def test_es_fresco(seccion, nombre, esperado):
     assert es_fresco(_art(nombre), _prod(seccion)) is esperado
+
+
+@pytest.mark.parametrize("texto", [
+    "leche, azúcares naturalmente presentes",
+    "fruta, azúcares naturales de la fruta",
+    "agua, no contiene azúcares añadidos",
+    "leche, azúcares (lactosa)",
+    "agua, libre de azúcar",
+    "agua, sin adición de azúcares",
+    "agua, colorante: caramelo",
+    "agua, caramelo de azúcar",
+])
+def test_azucares_naturales_o_negados_no_penalizan(reglas, texto):
+    assert "azúcar añadido" not in valorar(texto, False, reglas).motivos
+
+
+def test_caramelo_es_colorante_y_no_azucar(reglas):
+    v = valorar("agua, caramelo de azúcar", False, reglas)
+    assert v.motivos == ["conservante o colorante"]
+
+
+def test_negacion_cubre_toda_la_enumeracion(reglas):
+    v = valorar("Agua, harina. Sin colorantes, conservantes ni aromas artificiales.", False, reglas)
+    assert v.motivos == [] and v.puntuacion == 10
+    # lo que viene tras el punto vuelve a analizarse
+    v = valorar("Sin colorantes ni conservantes. Contiene aroma.", False, reglas)
+    assert v.motivos == ["aroma"]
+
+
+@pytest.mark.parametrize("texto,motivo", [
+    ("agua, sorbato potásico", "conservante o colorante"),
+    ("agua, benzoato sódico", "conservante o colorante"),
+    ("jamón, nitrito sódico", "conservante o colorante"),
+    ("agua, sulfitos", "conservante o colorante"),
+    ("agua, ácido sórbico", "conservante o colorante"),
+    ("agua, carmín", "conservante o colorante"),
+    ("agua, EDTA", "aditivo artificial"),
+    ("agua, polisorbato 80", "aditivo artificial"),
+    ("agua, fosfato cálcico", "espesante o emulsionante"),
+])
+def test_aditivos_por_nombre(reglas, texto, motivo):
+    assert valorar(texto, False, reglas).motivos == [motivo]
+
+
+def test_vitamina_e_no_es_codigo(reglas):
+    assert valorar("leche, vitamina E 100", False, reglas).motivos == []
+    assert valorar("leche, vitamina e", False, reglas).motivos == []

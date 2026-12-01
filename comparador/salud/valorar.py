@@ -32,6 +32,8 @@ class Categoria:
     excepto: list[re.Pattern]
     codigos: list[tuple[int, int]]
     con_variantes: bool
+    excepto_despues: re.Pattern | None = None
+    solo_si_integral_esperado: bool = False
 
 
 @dataclass
@@ -62,6 +64,14 @@ def _rango(texto: str) -> tuple[int, int]:
     return int(a), int(b or a)
 
 
+def _despues(frases: list[str]) -> re.Pattern | None:
+    """Patrón de lo que, justo tras la coincidencia, la anula («azúcares naturales»)."""
+    if not frases:
+        return None
+    alt = "|".join(r"\s+".join(re.escape(p) for p in _norm(f).split()) for f in frases)
+    return re.compile(rf"[\s(]*(?:{alt})(?![a-z0-9])")
+
+
 def cargar_reglas(ruta: Path) -> Reglas:
     d = yaml.safe_load(Path(ruta).read_text(encoding="utf-8"))
     cats = []
@@ -74,6 +84,8 @@ def cargar_reglas(ruta: Path) -> Reglas:
             excepto=[_patron(p) for p in c.get("excepto", [])],
             codigos=[_rango(r) for r in c.get("codigos", [])],
             con_variantes=bool(c.get("variantes")),
+            excepto_despues=_despues(c.get("excepto_despues", [])),
+            solo_si_integral_esperado=bool(c.get("solo_si_integral_esperado", False)),
         ))
     im = d["ingredientes_max"]
     return Reglas(
@@ -87,14 +99,16 @@ def cargar_reglas(ruta: Path) -> Reglas:
 
 
 _PORCENTAJE = re.compile(r"\d+(?:[.,]\d+)?\s*%")
-_CODIGO_E = re.compile(r"(?<![a-z0-9])e\s?(\d{3})[a-z]?(?![a-z0-9])")
-_NEGACION = re.compile(r"(?:^|[^a-z])(?:sin|ni)\s+$")
+_CODIGO_E = re.compile(r"(?<![a-z0-9])(?<!vitamina )e\s?(\d{3})[a-z]?(?![a-z0-9])")
+# «sin», «libre de», «no contiene»... niegan todo hasta el final de la frase (. o ;).
+_NEGACION = re.compile(r"(?<![a-z])(?:sin|libre de|no contiene|no lleva)(?![a-z])[^.;]*")
 
 
 def _limpiar(texto: str) -> str:
     t = _PORCENTAJE.sub(" ", _norm(texto))
     t = t.replace("-", " ")
-    return re.sub(r"[^a-z0-9,;:.()\s]", " ", t)
+    t = re.sub(r"[^a-z0-9,;:.()\s]", " ", t)
+    return re.sub(r"\s+", " ", t)
 
 
 def _contar_ingredientes(t: str) -> int:
@@ -120,12 +134,18 @@ def _segmento(t: str, ini: int, fin: int) -> str:
     return t[a + 1:(min(cortes) if cortes else len(t))]
 
 
-def _detectar(cat: Categoria, t: str) -> list[str | None]:
+def _negado(pos: int, negados: list[tuple[int, int]]) -> bool:
+    return any(a <= pos < b for a, b in negados)
+
+
+def _detectar(cat: Categoria, t: str, negados: list[tuple[int, int]]) -> list[str | None]:
     """Variantes (None si no tiene) encontradas en el texto, en orden de configuración."""
     halladas: list[str | None] = []
     for variante, pat in cat.frases:
         for m in pat.finditer(t):
-            if _NEGACION.search(t[:m.start()]):
+            if _negado(m.start(), negados):
+                continue
+            if cat.excepto_despues and cat.excepto_despues.match(t, m.end()):
                 continue
             if any(e.search(_segmento(t, m.start(), m.end())) for e in cat.excepto):
                 continue
@@ -135,17 +155,22 @@ def _detectar(cat: Categoria, t: str) -> list[str | None]:
     return halladas
 
 
-def valorar(ingredientes: str | None, fresco: bool, reglas: Reglas) -> Valoracion:
+def valorar(ingredientes: str | None, fresco: bool, reglas: Reglas,
+            esperado_integral: bool = False) -> Valoracion:
     if not ingredientes or not ingredientes.strip():
         if fresco:
             return Valoracion(10, "verde", [])
         return Valoracion(None, "sin_datos", [])
     t = _limpiar(ingredientes)
-    codigos = {int(m.group(1)) for m in _CODIGO_E.finditer(t)}
+    negados = [m.span() for m in _NEGACION.finditer(t)]
+    codigos = {int(m.group(1)) for m in _CODIGO_E.finditer(t)
+               if not _negado(m.start(), negados)}
     puntos, motivos = 10.0, []
     asignados: set[int] = set()
     for cat in reglas.categorias:
-        halladas = _detectar(cat, t)
+        if cat.solo_si_integral_esperado and not esperado_integral:
+            continue
+        halladas = _detectar(cat, t, negados)
         propios = {c for c in codigos - asignados if any(a <= c <= b for a, b in cat.codigos)}
         asignados |= propios
         if not halladas and not propios:

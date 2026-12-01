@@ -5,7 +5,11 @@
 # «codigos» son aditivos E (E-202, E 202 y E202 valen igual); admiten rangos «200-299».
 # Un código cuenta para la primera categoría que lo incluye.
 # «excepto»: si la frase aparece en el mismo ingrediente, la categoría no se aplica.
-# Lo precedido por «sin» o «ni» («sin azúcares añadidos») no penaliza.
+# «sin», «libre de», «no contiene» niegan todo lo que sigue hasta el final de la frase
+# (un «.» o «;»): «Sin colorantes, conservantes ni aromas» no penaliza.
+# «excepto_despues»: si la coincidencia va seguida de estas palabras, no cuenta
+# («azúcares naturales», «azúcares (lactosa)»).
+# «solo_si_integral_esperado»: solo penaliza si el producto de la lista se espera integral.
 
 niveles:
   verde: 8      # puntuación >= 8
@@ -54,6 +58,8 @@ categorias:
     motivo: azúcar añadido
     palabras: [azúcar*, jarabe*, sirope*, fructosa, glucosa, dextrosa, maltodextrina,
                sacarosa, miel, melaza, panela, isoglucosa]
+    excepto: [caramelo*]       # «caramelo de azúcar» es un colorante, no azúcar añadido
+    excepto_despues: [naturalmente, naturales, propios, de la fruta, lactosa]
 
   aceites_refinados:
     peso: 4
@@ -89,13 +95,22 @@ categorias:
     peso: 2
     motivo: harina refinada
     excepto: [integral*]
+    solo_si_integral_esperado: true
     palabras: [harina de trigo, harina refinada, harina de arroz, harina de maíz, harina de trigo blanca]
 
   conservantes_colorantes:
     peso: 2
     motivo: conservante o colorante
-    palabras: [conservante*, colorante*]
+    palabras: [conservante*, colorante*, sorbato*, benzoato*, ácido sórbico, ácido benzoico,
+               nitrito*, nitrato*, sulfito*, metabisulfito*, propionato*, natamicina,
+               carmín, cochinilla, caramelo]
     codigos: ["100-299"]
+
+  otros_aditivos:
+    peso: 2
+    motivo: aditivo artificial
+    palabras: [edta, etilendiaminotetraacetato*, polisorbato*]
+    codigos: ["385", "432-436"]
 
   potenciadores:
     peso: 2
@@ -119,5 +134,6 @@ categorias:
     peso: 1
     motivo: espesante o emulsionante
     palabras: [espesante*, emulsionante*, estabilizante*, lecitina*, goma*, carragenano*,
-               almidón modificado, mono y diglicéridos, polifosfato*, difosfato*]
+               almidón modificado, mono y diglicéridos, polifosfato*, difosfato*,
+               fosfato*]   # los fosfatos se tratan como leves (hay usos inocuos, p. ej. fortificar)
     codigos: ["322", "400-499"]
