@@ -230,3 +230,34 @@ def test_aditivos_por_nombre(reglas, texto, motivo):
 def test_vitamina_e_no_es_codigo(reglas):
     assert valorar("leche, vitamina E 100", False, reglas).motivos == []
     assert valorar("leche, vitamina e", False, reglas).motivos == []
+
+
+@pytest.mark.parametrize("texto, variante", [
+    ("Garbanzo (68%), aceite refinado de girasol, agua, sal", "girasol"),
+    ("aceite refinado de palma, sal", "palma"),
+    ("aceites refinados de colza, sal", "colza"),
+    ("aceite refinado de soja, sal", "soja"),
+    ("grasa refinada de palma, sal", "palma"),
+])
+def test_aceite_refinado_de_semilla_penaliza(reglas, texto, variante):
+    v = valorar(texto, False, reglas)
+    assert v.puntuacion == 6
+    assert v.motivos == [f"aceite refinado ({variante})"]
+
+
+@pytest.mark.parametrize("texto", [
+    "harina, aceites vegetales refinados (girasol, palma), sal",
+    "harina, grasa vegetal (palma), sal",
+])
+def test_aceites_y_grasas_vegetales_penalizan_una_vez(reglas, texto):
+    v = valorar(texto, False, reglas)
+    assert v.puntuacion == 6
+    assert len(v.motivos) == 1 and v.motivos[0].startswith("aceite refinado")
+
+
+def test_hummus_real_de_dia_penaliza_el_girasol_refinado(reglas):
+    texto = ("Garbanzo (68%), aceite refinado de girasol, agua, tahini (pasta de granos de "
+             "sésamo), aceite de oliva (2%), zumo de limón, sal, ajo en polvo, acidulantes "
+             "(ácido cítrico, ácido láctico), vinagre de manzana, fibra vegetal, aroma "
+             "natural, conservador (E202).")
+    assert "aceite refinado (girasol)" in valorar(texto, False, reglas).motivos

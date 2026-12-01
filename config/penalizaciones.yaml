@@ -83,13 +83,16 @@ categorias:
     motivo: aceite refinado
     excepto: [hidrogenad*]
     variantes:
-      girasol: [aceite* de girasol]
-      palma: [aceite* de palma, grasa* de palma]
-      palmiste: [aceite* de palmiste, grasa* de palmiste]
-      colza: [aceite* de colza]
-      soja: [aceite* de soja]
-      maíz: [aceite* de maíz]
-      cacahuete: [aceite* de cacahuete]
+      # «aceite refinado de girasol»: el calificador puede ir entre «aceite» y «de»
+      girasol: [aceite* de girasol, aceite* refinad* de girasol]
+      palma: [aceite* de palma, grasa* de palma, aceite* refinad* de palma,
+              grasa* refinad* de palma]
+      palmiste: [aceite* de palmiste, grasa* de palmiste, aceite* refinad* de palmiste,
+                 grasa* refinad* de palmiste]
+      colza: [aceite* de colza, aceite* refinad* de colza]
+      soja: [aceite* de soja, aceite* refinad* de soja]
+      maíz: [aceite* de maíz, aceite* refinad* de maíz]
+      cacahuete: [aceite* de cacahuete, aceite* refinad* de cacahuete]
       oliva refinado: [aceite de oliva refinado, aceite refinado de oliva]
       orujo: [aceite* de orujo]
       vegetal: [aceite* vegetal*, grasa* vegetal*]

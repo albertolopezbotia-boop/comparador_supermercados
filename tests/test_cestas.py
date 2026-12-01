@@ -143,3 +143,13 @@ def test_tm7_no_casa_por_subcadena():
 
 def test_sin_alternativa_para_otros_productos():
     assert opciones_alternativas(prod(1, "Arroz", Cantidad(100, "g")), {}, {}, []) == []
+
+
+def test_transformacion_para_es_publica():
+    from comparador.cestas import Transformacion, transformacion_para
+    from comparador.modelo import Cantidad, ProductoLista
+    t = Transformacion("parmesano rallado", "parmesano en cuña", "rallar en TM7")
+    p = ProductoLista(1, "Parmesano", Cantidad(80, "g"), "Lácteos", None, True, "")
+    assert transformacion_para(p, [t]) == t
+    otro = ProductoLista(2, "Leche", Cantidad(1, "ud"), "Lácteos", None, True, "")
+    assert transformacion_para(otro, [t]) is None

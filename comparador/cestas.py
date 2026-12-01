@@ -69,7 +69,7 @@ def _palabras(texto: str) -> list[str]:
     return _norm(texto).split()
 
 
-def _transformacion(producto: ProductoLista,
+def transformacion_para(producto: ProductoLista,
                     transformaciones: list[Transformacion]) -> Transformacion | None:
     """Fila del csv cuyo producto es el de la lista (mismas palabras, o empieza por ellas)."""
     p = _palabras(producto.producto)
@@ -119,7 +119,7 @@ def opciones_alternativas(
     valorar_articulo = valorar_articulo or (lambda a: _SIN_DATOS)
     nombre = producto.producto.lower()
     opciones: list[Opcion] = []
-    t = _transformacion(producto, transformaciones)
+    t = transformacion_para(producto, transformaciones)
     termino = producto.alternativa_tm7 or (t.alternativa if t else None)
     if termino:
         preparacion = t.preparacion if t else "preparar en TM7"

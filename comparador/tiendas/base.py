@@ -98,25 +98,50 @@ def fetch_json(pagina, url: str) -> dict | None:
 
 
 class Pausador:
-    """Pausa aleatoria entre peticiones a una misma tienda."""
+    """Pausa aleatoria entre peticiones a una misma tienda.
 
-    def __init__(self, min_s: float, max_s: float, dormir: Callable[[float], None] = time.sleep):
+    Con `esperar(tienda)` la pausa se cuenta desde el fin de la última petición
+    a esa tienda (`registrar(tienda)`): al alternar tiendas, las pausas se solapan.
+    Sin tienda, `esperar()` duerme la pausa completa (sondeo de verificaciones).
+    """
+
+    def __init__(self, min_s: float, max_s: float, dormir: Callable[[float], None] = time.sleep,
+                 reloj: Callable[[], float] = time.monotonic):
         self.min_s = min_s
         self.max_s = max_s
         self._dormir = dormir
+        self._reloj = reloj
+        self._ultima: dict[str, float] = {}
 
-    def esperar(self) -> None:
-        self._dormir(random.uniform(self.min_s, self.max_s))
+    def esperar(self, tienda: str | None = None) -> None:
+        objetivo = random.uniform(self.min_s, self.max_s)
+        if tienda is None:
+            self._dormir(objetivo)
+            return
+        ultima = self._ultima.get(tienda)
+        if ultima is None:
+            return
+        resto = objetivo - (self._reloj() - ultima)
+        if resto > 0:
+            self._dormir(resto)
+
+    def registrar(self, tienda: str) -> None:
+        self._ultima[tienda] = self._reloj()
+
+
+TIEMPO_NAVEGACION_MS = 20_000
+MAX_ERRORES_SEGUIDOS = 3
 
 
 @contextmanager
 def abrir_navegador(dir_perfil: Path) -> Iterator:
-    """Navegador Chromium visible con perfil persistente."""
+    """Navegador Chromium visible con perfil persistente (navegación limitada a 20 s)."""
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
         contexto = p.chromium.launch_persistent_context(
             str(dir_perfil), headless=False, locale="es-ES")
+        contexto.set_default_navigation_timeout(TIEMPO_NAVEGACION_MS)
         try:
             yield contexto
         finally:
@@ -130,11 +155,38 @@ class Consulta:
     antiguos: set[tuple[str, str]] = field(default_factory=set)
     avisos: list[str] = field(default_factory=list)
     preparadas: set[str] = field(default_factory=set)  # tiendas con la pestaña abierta
-    con_peticion: set[str] = field(default_factory=set)  # tiendas que ya recibieron una petición
+    busquedas_cache: int = 0
+    busquedas_red: int = 0
 
 
 def _motivo(exc: Exception) -> str:
     return str(exc) or type(exc).__name__
+
+
+def navegador_cerrado(exc: Exception) -> bool:
+    """Error de Playwright por página, contexto o navegador cerrados (p. ej. ventana cerrada)."""
+    return (type(exc).__name__ == "TargetClosedError"
+            or "has been closed" in str(exc) or "Target closed" in str(exc))
+
+
+class _Errores:
+    """Errores seguidos por tienda: el navegador cerrado o 3 seguidos rompen la tienda."""
+
+    def __init__(self):
+        self._seguidos: dict[str, int] = {}
+
+    def acierto(self, nombre: str) -> None:
+        self._seguidos[nombre] = 0
+
+    def fallo(self, nombre: str, exc: Exception) -> TiendaFallida | None:
+        """TiendaFallida si el error deja la tienda inservible; None si es un error suelto."""
+        if navegador_cerrado(exc):
+            return TiendaFallida(f"navegador cerrado: {_motivo(exc)}")
+        n = self._seguidos.get(nombre, 0) + 1
+        self._seguidos[nombre] = n
+        if n >= MAX_ERRORES_SEGUIDOS:
+            return TiendaFallida(f"{n} errores seguidos: {_motivo(exc)}")
+        return None
 
 
 def _con_verificacion(tienda: Tienda, llamada: Callable[[], object], pausador: Pausador,
@@ -164,16 +216,13 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
               progreso: Callable[[str], None] | None = None) -> Consulta:
     """Busca cada término en cada tienda; un fallo en una tienda no afecta a las demás.
 
+    Una tienda queda fallida por TiendaFallida, por el navegador cerrado o por 3
+    errores seguidos; sus términos restantes usan la última búsqueda guardada.
     `progreso`, si se da, recibe una línea de texto por término.
     """
     pausador = pausador or Pausador(1.5, 3.0)
     consulta = Consulta()
-    preparadas = consulta.preparadas
-    con_peticion = consulta.con_peticion
-
-    def buscar_con_verificacion(tienda: Tienda, termino: str) -> list[Articulo]:
-        return _con_verificacion(tienda, lambda: tienda.buscar(termino), pausador,
-                                 espera_verificacion_s, reloj)
+    errores = _Errores()
 
     def usar_antiguo(nombre: str, termino: str) -> None:
         previo = almacen.ultima_busqueda(nombre, termino)
@@ -193,29 +242,39 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
                 cache = almacen.busqueda_reciente(nombre, termino, max_horas)
                 if cache is not None:
                     consulta.articulos[clave] = cache
+                    consulta.busquedas_cache += 1
                     continue
-            if nombre not in consulta.fallidas and nombre not in preparadas:
+            if nombre not in consulta.fallidas and nombre not in consulta.preparadas:
                 try:
                     tienda.preparar(contexto)
-                    preparadas.add(nombre)
+                    consulta.preparadas.add(nombre)
                 except Exception as exc:
                     consulta.fallidas[nombre] = _motivo(exc)
             if nombre in consulta.fallidas:
                 usar_antiguo(nombre, termino)
                 continue
-            if nombre in con_peticion:
-                pausador.esperar()
-            con_peticion.add(nombre)
+            pausador.esperar(nombre)
+            consulta.busquedas_red += 1
             try:
-                resultado = buscar_con_verificacion(tienda, termino)
+                resultado = _con_verificacion(tienda, lambda: tienda.buscar(termino), pausador,
+                                              espera_verificacion_s, reloj)
             except TiendaFallida as exc:
                 consulta.fallidas[nombre] = _motivo(exc)
                 usar_antiguo(nombre, termino)
                 continue
             except Exception as exc:
-                consulta.articulos[clave] = []
-                consulta.avisos.append(f"{nombre}: error al buscar «{termino}»: {_motivo(exc)}")
+                rota = errores.fallo(nombre, exc)
+                if rota is not None:
+                    consulta.fallidas[nombre] = _motivo(rota)
+                    usar_antiguo(nombre, termino)
+                else:
+                    consulta.articulos[clave] = []
+                    consulta.avisos.append(
+                        f"{nombre}: error al buscar «{termino}»: {_motivo(exc)}")
                 continue
+            finally:
+                pausador.registrar(nombre)
+            errores.acierto(nombre)
             almacen.guardar_busqueda(nombre, termino, resultado)
             consulta.articulos[clave] = resultado
     return consulta
@@ -226,9 +285,9 @@ class LectorFichas:
 
     Usa la caché de fichas del almacén (30 días; `refrescar` la ignora). Un fallo
     nunca para la ejecución: `leer` devuelve None y deja un aviso en `consulta.avisos`.
-    Si una tienda falla del todo al pedir fichas (TiendaFallida), no se le piden más
-    en esta ejecución, pero sus precios siguen valiendo. A las tiendas fallidas en
-    la búsqueda no se les piden fichas (solo se usa la caché).
+    Si una tienda se rompe al pedir fichas (TiendaFallida, navegador cerrado o 3
+    errores seguidos), no se le piden más en esta ejecución, pero sus precios siguen
+    valiendo. A las tiendas fallidas en la búsqueda no se les piden fichas (solo caché).
     """
 
     def __init__(self, consulta: Consulta, almacen: Almacen, contexto=None, *,
@@ -244,19 +303,24 @@ class LectorFichas:
         self.espera_verificacion_s = espera_verificacion_s
         self.reloj = reloj
         self.sin_fichas: dict[str, str] = {}
+        self.fichas_cache = 0
+        self.fichas_red = 0
+        self._errores = _Errores()
 
     def _anular(self, nombre: str, exc: Exception) -> None:
         self.sin_fichas[nombre] = _motivo(exc)
         self.consulta.avisos.append(f"{nombre}: no se pudieron leer más fichas: {_motivo(exc)}")
 
-    def leer(self, tienda: Tienda, articulo: Articulo) -> Ficha | None:
+    def leer(self, tienda: Tienda, articulo: Articulo, red: bool = True) -> Ficha | None:
+        """Ficha del artículo; con `red=False` solo se mira la caché."""
         nombre = tienda.nombre
-        if not self.refrescar:
+        if not self.refrescar or not red:
             cache = self.almacen.ficha_reciente(nombre, articulo.id_tienda, self.max_dias,
                                                 articulo.nombre, articulo.formato)
             if cache is not None:
+                self.fichas_cache += 1
                 return cache
-        if nombre in self.consulta.fallidas or nombre in self.sin_fichas:
+        if not red or nombre in self.consulta.fallidas or nombre in self.sin_fichas:
             return None
         if nombre not in self.consulta.preparadas:
             try:
@@ -265,9 +329,8 @@ class LectorFichas:
                 self._anular(nombre, exc)
                 return None
             self.consulta.preparadas.add(nombre)
-        if nombre in self.consulta.con_peticion:
-            self.pausador.esperar()
-        self.consulta.con_peticion.add(nombre)
+        self.pausador.esperar(nombre)
+        self.fichas_red += 1
         try:
             ficha = _con_verificacion(tienda, lambda: tienda.ficha(articulo), self.pausador,
                                       self.espera_verificacion_s, self.reloj)
@@ -275,9 +338,16 @@ class LectorFichas:
             self._anular(nombre, exc)
             return None
         except Exception as exc:
-            self.consulta.avisos.append(
-                f"{nombre}: no se pudo leer la ficha de «{articulo.nombre}»: {_motivo(exc)}")
+            rota = self._errores.fallo(nombre, exc)
+            if rota is not None:
+                self._anular(nombre, rota)
+            else:
+                self.consulta.avisos.append(
+                    f"{nombre}: no se pudo leer la ficha de «{articulo.nombre}»: {_motivo(exc)}")
             return None
+        finally:
+            self.pausador.registrar(nombre)
+        self._errores.acierto(nombre)
         self.almacen.guardar_ficha(nombre, articulo.id_tienda, ficha, articulo.nombre,
                                    articulo.formato)
         return ficha

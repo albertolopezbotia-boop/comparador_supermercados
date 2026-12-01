@@ -213,18 +213,23 @@ def main_falso(tmp_path, monkeypatch):
     @contextmanager
     def navegador(dir_perfil):
         usadas["perfil"] = dir_perfil
+        if usadas.get("fallo_al_abrir"):
+            raise RuntimeError("Executable doesn't exist")
         yield None
+        if usadas.get("fallo_al_cerrar"):
+            raise RuntimeError("Target page, context or browser has been closed")
 
     def crear(nombres):
         usadas["tiendas"] = list(nombres)
-        return [TiendaRota(n) if n == "condis" else TiendaFixture(n) for n in nombres]
+        rotas = usadas.get("rotas", {"condis"})
+        return [TiendaRota(n) if n in rotas else TiendaFixture(n) for n in nombres]
 
     monkeypatch.setattr(proceso, "abrir_navegador", navegador)
     monkeypatch.setattr(proceso, "crear_tiendas", crear)
     monkeypatch.setattr(proceso, "dir_datos", lambda: tmp_path / "datos")
     monkeypatch.setattr(proceso, "DIR_SALIDAS", tmp_path / "salidas")
     monkeypatch.setattr(proceso, "buscar_ingredientes_off_detalle",
-                        lambda ean, nombre, almacen: (None, None))
+                        lambda ean, nombre, almacen, *a, **kw: (None, None))
     monkeypatch.setattr(proceso.webbrowser, "open", abiertas.append)
     monkeypatch.setattr(proceso, "cargar_ajustes", lambda: dict(AJUSTES))
     return lista, abiertas, usadas
@@ -298,3 +303,126 @@ def test_casera_con_termino_de_receta_en_otra_capitalizacion(tmp_path):
     assert tienda.busquedas == ["Yogur natural", "leche entera"]
     tipos = {o.tipo for o in informe.opciones}
     assert tipos == {"normal", "casera"}
+
+
+def test_main_falla_si_el_navegador_no_arranca(main_falso, capsys):
+    lista, _, usadas = main_falso
+    usadas["fallo_al_abrir"] = True
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"]) == 1
+    salida = capsys.readouterr().out
+    assert "No se pudo abrir el navegador" in salida and "Traceback" not in salida
+
+
+def test_main_falla_sin_ajustes(main_falso, monkeypatch, capsys):
+    lista, _, _ = main_falso
+
+    def sin_ajustes():
+        raise FileNotFoundError("config/ajustes.toml")
+
+    monkeypatch.setattr(proceso, "cargar_ajustes", sin_ajustes)
+    assert proceso.main(["--lista", str(lista), "--sin-abrir"]) == 1
+    assert "ajustes" in capsys.readouterr().out
+
+
+def test_main_error_al_cerrar_el_navegador_no_impide_la_pagina(main_falso, tmp_path, capsys):
+    lista, _, usadas = main_falso
+    usadas["fallo_al_cerrar"] = True
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"]) == 0
+    assert (tmp_path / "salidas" / f"comparador_{date.today().isoformat()}.html").exists()
+    assert "cerrar el navegador" in capsys.readouterr().out
+
+
+def test_main_solo_lidl_no_cuenta_como_exito(main_falso, tmp_path, capsys):
+    lista, _, usadas = main_falso
+    usadas["rotas"] = {"dia", "condis"}
+    assert proceso.main(["--lista", str(lista), "--sin-abrir"]) == 1
+    assert (tmp_path / "salidas" / f"comparador_{date.today().isoformat()}.html").exists()
+    assert "ninguna tienda con cesta" in capsys.readouterr().out.lower()
+
+
+def test_main_imprime_estadisticas(main_falso, capsys):
+    lista, _, _ = main_falso
+    proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"])
+    salida = capsys.readouterr().out
+    assert "Búsquedas:" in salida and "Fichas:" in salida and "Open Food Facts" in salida
+    assert "primera ejecución" in salida.lower()
+
+
+# --- límites de fichas, Lidl y revisar ---
+
+def articulo_sintetico(tienda, id_, nombre, precio, ean=None):
+    return Articulo(
+        tienda=tienda, id_tienda=id_, nombre=nombre, marca=None, formato="200 g",
+        contenido=Cantidad(200, "g"), al_peso=False, precio=precio, precio_unidad_base=None,
+        en_oferta=False, texto_oferta=None, precio_socio=None, disponible=True,
+        url="https://x.es/" + id_, categoria=None, ean=ean, fecha=datetime.now().isoformat())
+
+
+class TiendaSintetica(TiendaFixture):
+    def __init__(self, nombre, articulos):
+        super().__init__(nombre)
+        self.articulos = articulos
+
+    def buscar(self, termino):
+        self.busquedas.append(termino)
+        return list(self.articulos.get(termino, []))
+
+    def ficha(self, articulo):
+        self.fichas.append(articulo.id_tienda)
+        return Ficha("garbanzo, sal", None, self.nombre)
+
+
+def ejecutar_hummus(tmp_path, tiendas, ajustes=AJUSTES, off=None):
+    lista = tmp_path / "lista.csv"
+    lista.parent.mkdir(parents=True, exist_ok=True)
+    lista.write_text("producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas\n"
+                     "Hummus,1,tarrina,Despensa,,si,\n", encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    estadisticas = proceso.Estadisticas()
+    informe = proceso.ejecutar(lista, tiendas, almacen, ajustes, False,
+                               buscar_off=off or OffFalso(), progreso=None,
+                               estadisticas=estadisticas)
+    almacen.cerrar()
+    return informe, estadisticas
+
+
+def test_fichas_solo_de_los_mejores_candidatos(tmp_path):
+    arts = [articulo_sintetico("dia", f"h{i}", f"Hummus clásico {i}", 1 + i) for i in range(5)]
+    dia_t = TiendaSintetica("dia", {"Hummus": arts})
+    informe, est = ejecutar_hummus(tmp_path, [dia_t], {**AJUSTES, "fichas_por_producto": 2})
+    assert dia_t.fichas == ["h0", "h1"]
+    opciones = [o for o in informe.opciones if o.tienda == "dia"]
+    assert len(opciones) == 5
+    assert [o.valoracion.nivel != "sin_datos" for o in opciones] == [True, True, False, False, False]
+    assert (est.fichas_red, est.busquedas_red) == (2, 1)
+
+
+def test_lidl_solo_ficha_del_mas_barato_y_sin_ficha_si_tiene_ean(tmp_path):
+    caro = articulo_sintetico("lidl", "l1", "Hummus clásico", 2.5)
+    barato = articulo_sintetico("lidl", "l2", "Hummus clásico grande", 1.5)
+    lidl_t = TiendaSintetica("lidl", {"Hummus": [caro, barato]})
+    lidl_t.solo_ofertas = True
+    ejecutar_hummus(tmp_path / "a", [lidl_t])
+    assert lidl_t.fichas == ["l2"]
+
+    con_ean = articulo_sintetico("lidl", "l3", "Hummus clásico", 1.0, ean="8410000000001")
+    lidl_t = TiendaSintetica("lidl", {"Hummus": [caro, con_ean]})
+    lidl_t.solo_ofertas = True
+    llamadas = []
+
+    def off(ean, nombre, almacen):
+        llamadas.append(ean)
+        return "garbanzo, aceite de girasol", "off:ean"
+
+    _, est = ejecutar_hummus(tmp_path / "b", [lidl_t], off=off)
+    assert lidl_t.fichas == []
+    assert llamadas == ["8410000000001"]
+    assert est.llamadas_off == 1
+
+
+def test_revisar_solo_en_el_mejor_candidato(entorno):
+    informe, *_ = entorno
+    hummus_dia = [o for o in informe.opciones
+                  if o.producto_id == 3 and o.tienda == "dia" and o.tipo == "normal"]
+    assert len(hummus_dia) == 2  # ambos con puntuación 70 (< umbral_revisar)
+    assert [o.coste.revisar for o in hummus_dia] == [True, False]

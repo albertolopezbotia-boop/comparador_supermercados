@@ -9,15 +9,16 @@ import argparse
 import time
 import tomllib
 import webbrowser
-from dataclasses import replace
+from contextlib import ExitStack
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Callable
 
 from comparador.almacen import Almacen
 from comparador.cestas import (
-    Opcion, _transformacion, cargar_recetas, cargar_transformaciones, construir_cestas,
-    opciones_alternativas,
+    Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
+    transformacion_para,
 )
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
@@ -25,7 +26,7 @@ from comparador.lista import cargar_pesos, leer_lista
 from comparador.modelo import Articulo, ProductoLista
 from comparador.rutas import dir_datos
 from comparador.salida import escribir_csv
-from comparador.salud.open_food_facts import buscar_ingredientes_off_detalle
+from comparador.salud.open_food_facts import _http_urllib, buscar_ingredientes_off_detalle
 from comparador.salud.valorar import Valoracion, cargar_reglas, es_fresco, valorar
 from comparador.tiendas.base import (
     LectorFichas, Pausador, Tienda, abrir_navegador, consultar,
@@ -37,6 +38,7 @@ DIR_CONFIG = RAIZ / "config"
 DIR_SALIDAS = RAIZ / "salidas"
 LISTA_DEFECTO = RAIZ / "lista.csv"
 MAXIMO_CANDIDATOS = 5
+FICHAS_POR_PRODUCTO = 3  # candidatos por producto y tienda con ficha de la web
 MOTIVO_OFF = "ingredientes según Open Food Facts"
 
 
@@ -47,7 +49,7 @@ def _terminos(productos: list[ProductoLista], recetas: dict, transformaciones: l
     terminos: list[str] = []
     for p in productos:
         terminos.append(p.producto)
-        t = _transformacion(p, transformaciones)
+        t = transformacion_para(p, transformaciones)
         tm7 = p.alternativa_tm7 or (t.alternativa if t else None)
         if tm7:
             terminos.append(tm7)
@@ -68,11 +70,28 @@ def _sin_repetir(terminos: list[str]) -> dict[str, str]:
     return buscado
 
 
+@dataclass
+class Estadisticas:
+    """Recuento de la ejecución para el resumen final."""
+    busquedas_cache: int = 0
+    busquedas_red: int = 0
+    fichas_cache: int = 0
+    fichas_red: int = 0
+    llamadas_off: int = 0
+
+    @property
+    def primera_ejecucion(self) -> bool:
+        """Se han leído fichas de la web: la ejecución tarda más que con la caché llena."""
+        return self.fichas_red > 0
+
+
 class _Valorador:
     """Valoración de artículos con ingredientes de la ficha o, si falta, de Open Food Facts.
 
-    Las fichas solo se piden cuando se valora un artículo (candidatos y artículos
-    elegidos para las alternativas), una vez por artículo y ejecución.
+    Con `red=False` solo se usa la caché de fichas (sin web ni OFF). Se lee como
+    mucho una vez por artículo y ejecución (o dos, si primero fue solo de caché).
+    En las tiendas de solo ofertas (Lidl, sin ingredientes en su web) no se pide la
+    ficha si el artículo ya trae EAN: se va directamente a Open Food Facts.
     """
 
     def __init__(self, tiendas: dict[str, Tienda], lector: LectorFichas, almacen: Almacen,
@@ -82,50 +101,79 @@ class _Valorador:
         self.almacen = almacen
         self.reglas = reglas
         self.buscar_off = buscar_off
-        self._ingredientes: dict[tuple[str, str], tuple[str | None, bool]] = {}
+        self._ingredientes: dict[tuple[str, str], tuple[str | None, bool, bool]] = {}
 
-    def _leer_ingredientes(self, articulo: Articulo) -> tuple[str | None, bool]:
+    def _leer_ingredientes(self, articulo: Articulo, red: bool) -> tuple[str | None, bool]:
         """(ingredientes, de_off)."""
         clave = (articulo.tienda, articulo.id_tienda)
-        if clave not in self._ingredientes:
-            tienda = self.tiendas.get(articulo.tienda)
-            ficha = self.lector.leer(tienda, articulo) if tienda is not None else None
-            ingredientes = ficha.ingredientes if ficha else None
-            de_off = False
-            if not ingredientes:
-                ean = (ficha.ean if ficha else None) or articulo.ean
-                ingredientes, fuente = self.buscar_off(ean, articulo.nombre, self.almacen)
-                de_off = bool(ingredientes and fuente)
-            self._ingredientes[clave] = (ingredientes, de_off)
-        return self._ingredientes[clave]
+        previo = self._ingredientes.get(clave)
+        if previo is not None and (previo[2] or not red):
+            return previo[0], previo[1]
+        tienda = self.tiendas.get(articulo.tienda)
+        ficha = None
+        solo_ofertas = getattr(tienda, "solo_ofertas", False)
+        if tienda is not None and not (solo_ofertas and articulo.ean):
+            ficha = self.lector.leer(tienda, articulo, red=red)
+        ingredientes = ficha.ingredientes if ficha else None
+        de_off = False
+        if not ingredientes and red:
+            ean = (ficha.ean if ficha else None) or articulo.ean
+            ingredientes, fuente = self.buscar_off(ean, articulo.nombre, self.almacen)
+            de_off = bool(ingredientes and fuente)
+        self._ingredientes[clave] = (ingredientes, de_off, red)
+        return ingredientes, de_off
 
-    def valorar(self, articulo: Articulo, producto: ProductoLista) -> Valoracion:
+    def valorar(self, articulo: Articulo, producto: ProductoLista, red: bool = True) -> Valoracion:
         integral = "integral" in normalizar(producto.producto)
         if es_fresco(articulo, producto, self.reglas):
             return valorar(None, True, self.reglas, esperado_integral=integral)
-        ingredientes, de_off = self._leer_ingredientes(articulo)
+        ingredientes, de_off = self._leer_ingredientes(articulo, red)
         v = valorar(ingredientes, False, self.reglas, esperado_integral=integral)
         if de_off and v.puntuacion is not None:
             v = Valoracion(v.puntuacion, v.nivel, [*v.motivos, MOTIVO_OFF])
         return v
 
 
+def _off_contado(buscar_off: Callable | None, estadisticas: Estadisticas) -> Callable:
+    """Envuelve la búsqueda en OFF para contar llamadas.
+
+    Con la real se cuentan las peticiones HTTP (las respuestas en caché no cuentan);
+    con una inyectada (tests), cada llamada.
+    """
+    if buscar_off is not None:
+        def contada(ean, nombre, almacen):
+            estadisticas.llamadas_off += 1
+            return buscar_off(ean, nombre, almacen)
+        return contada
+
+    def http(url, cabeceras, timeout):
+        estadisticas.llamadas_off += 1
+        return _http_urllib(url, cabeceras, timeout)
+
+    return lambda ean, nombre, almacen: buscar_ingredientes_off_detalle(
+        ean, nombre, almacen, http)
+
+
 def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict,
              refrescar: bool, *, contexto=None, buscar_off: Callable | None = None,
              dir_config: Path = DIR_CONFIG,
-             progreso: Callable[[str], None] | None = print) -> Informe:
+             progreso: Callable[[str], None] | None = print,
+             estadisticas: Estadisticas | None = None) -> Informe:
     """Todo el proceso sin navegador: devuelve el informe para la página y el CSV.
 
     `buscar_off(ean, nombre, almacen) -> (ingredientes, fuente)` permite sustituir
-    Open Food Facts en los tests; `progreso` recibe líneas de texto para mostrar.
+    Open Food Facts en los tests; `progreso` recibe líneas de texto para mostrar;
+    `estadisticas`, si se da, se rellena con los recuentos de la ejecución.
     """
+    est = estadisticas if estadisticas is not None else Estadisticas()
     avisar = progreso or (lambda texto: None)
-    buscar_off = buscar_off or buscar_ingredientes_off_detalle
+    buscar_off = _off_contado(buscar_off, est)
     pesos = cargar_pesos(dir_config / "pesos_medios.csv")
     reglas = cargar_reglas(dir_config / "penalizaciones.yaml")
     reglas_vida = cargar_vida_util(dir_config / "vida_util.csv")
     recetas = cargar_recetas(dir_config / "recetas.yaml")
     transformaciones = cargar_transformaciones(dir_config / "transformaciones.csv")
+    fichas_por_producto = int(ajustes.get("fichas_por_producto", FICHAS_POR_PRODUCTO))
 
     todos = leer_lista(lista, pesos)
     productos = [p for p in todos if p.comprar]
@@ -146,6 +194,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                           max_dias=ajustes.get("cache_salud_dias", 30), refrescar=refrescar,
                           pausador=pausador, espera_verificacion_s=espera)
     valorador = _Valorador({t.nombre: t for t in tiendas}, lector, almacen, reglas, buscar_off)
+    solo_ofertas = {t.nombre for t in tiendas if getattr(t, "solo_ofertas", False)}
 
     por_termino: dict[str, list[Articulo]] = {
         pedido: [a for t in tiendas for a in consulta.articulos.get((t.nombre, real), [])]
@@ -157,19 +206,32 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
         for t in tiendas:
             articulos = [a for a in consulta.articulos.get((t.nombre, buscado[p.producto]), [])
                          if a.disponible]
-            for a, _, revisar in candidatos(p, articulos, maximo=MAXIMO_CANDIDATOS):
+            elegidos = candidatos(p, articulos, maximo=MAXIMO_CANDIDATOS)
+            costes = []
+            for n, (a, _, revisar) in enumerate(elegidos):
                 coste = coste_semana(
                     p.cantidad, a, vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
                     pesos, unidad_lista=p.unidad_lista)
-                if revisar and not coste.revisar:
+                if n == 0 and revisar and not coste.revisar:  # solo el mejor candidato
                     coste = replace(coste, revisar=True)
+                costes.append(coste)
+            if t.nombre in solo_ofertas:
+                # solo el más barato puede salir en «Ofertas de Lidl»
+                con_red = ({min(range(len(costes)), key=lambda k: costes[k].importe)}
+                           if costes else set())
+            else:
+                con_red = set(range(min(fichas_por_producto, len(costes))))
+            for n, ((a, _, _), coste) in enumerate(zip(elegidos, costes)):
                 opciones.append(Opcion(p.id, t.nombre, a, "normal", coste,
-                                       valorador.valorar(a, p)))
+                                       valorador.valorar(a, p, red=n in con_red)))
         opciones += opciones_alternativas(
             p, por_termino, recetas, transformaciones, pesos, vida,
             valorar_articulo=lambda a, p=p: valorador.valorar(a, p))
 
-    solo_ofertas = {t.nombre for t in tiendas if getattr(t, "solo_ofertas", False)}
+    est.busquedas_cache += consulta.busquedas_cache
+    est.busquedas_red += consulta.busquedas_red
+    est.fichas_cache += lector.fichas_cache
+    est.fichas_red += lector.fichas_red
     cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas)
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
     antiguos = {(tienda, a.id_tienda) for (tienda, termino) in consulta.antiguos
@@ -229,11 +291,44 @@ def _minutos(segundos: float) -> str:
     return f"{m} min {s} s" if m else f"{s} s"
 
 
+def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
+             est: Estadisticas, segundos: float) -> list[str]:
+    lineas = ["", f"Página: {html}", f"CSV: {csv}"]
+    bien = [t.nombre for t in tiendas if t.nombre not in informe.fallidas]
+    lineas.append(f"Tiendas consultadas: {', '.join(bien) or 'ninguna'}")
+    for tienda, motivo in informe.fallidas.items():
+        lineas.append(f"Tienda fallida: {tienda} ({motivo})")
+    nombres_prod = {p.id: p.producto for p in informe.productos}
+    if informe.no_encontrados:
+        lineas.append("Sin encontrar: "
+                      + ", ".join(nombres_prod[i] for i in informe.no_encontrados))
+    if informe.avisos:
+        lineas.append(f"Avisos ({len(informe.avisos)}):")
+        lineas += [f"  - {aviso}" for aviso in informe.avisos]
+    lineas.append(f"Búsquedas: {est.busquedas_cache} en caché, {est.busquedas_red} en la web")
+    lineas.append(f"Fichas: {est.fichas_cache} en caché, {est.fichas_red} en la web")
+    lineas.append(f"Consultas a Open Food Facts: {est.llamadas_off}")
+    tiempo = f"Tiempo total: {_minutos(segundos)}"
+    if est.primera_ejecucion:
+        tiempo += " (primera ejecución: se han leído fichas nuevas de la web, por eso tarda más)"
+    lineas.append(tiempo)
+    return lineas
+
+
 def main(argv: list[str] | None = None) -> int:
-    """0 si se generó la página; 1 si no se pudo leer la lista o no funcionó ninguna tienda."""
+    """0 si se generó la página con al menos una tienda con cesta (no solo ofertas).
+
+    1 si no se pueden leer los ajustes o la lista, si no arranca el navegador o si
+    no funcionó ninguna tienda con cesta (la página se escribe igualmente);
+    2 si se piden tiendas desconocidas.
+    """
     inicio = time.monotonic()
     args = _argumentos(argv)
-    ajustes = cargar_ajustes()
+    try:
+        ajustes = cargar_ajustes()
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        print(f"No se pudieron leer los ajustes (config/ajustes.toml): {exc}")
+        return 1
     nombres = ([n.strip().lower() for n in args.tiendas.split(",") if n.strip()]
                if args.tiendas else list(ajustes.get("tiendas", [])))
     desconocidas = [n for n in nombres if n not in _tiendas_disponibles()]
@@ -249,31 +344,36 @@ def main(argv: list[str] | None = None) -> int:
 
     datos = dir_datos()
     almacen = Almacen(datos / "comparador.sqlite")
+    est = Estadisticas()
+    tiendas = crear_tiendas(nombres)
+    informe = salidas = None
     try:
-        tiendas = crear_tiendas(nombres)
-        with abrir_navegador(datos / "perfil") as contexto:
+        with ExitStack() as pila:
+            try:
+                contexto = pila.enter_context(abrir_navegador(datos / "perfil"))
+            except Exception as exc:
+                print(f"No se pudo abrir el navegador: {exc}")
+                return 1
             informe = ejecutar(args.lista, tiendas, almacen, ajustes, args.refrescar,
-                               contexto=contexto)
+                               contexto=contexto, estadisticas=est)
+            # Se escribe antes de cerrar el navegador: un fallo al cerrar no la pierde.
+            salidas = escribir_salidas(informe, DIR_SALIDAS)
+    except Exception as exc:
+        if salidas is None:
+            raise
+        print(f"Aviso: error al cerrar el navegador: {exc}")
     finally:
         almacen.cerrar()
 
-    html, csv = escribir_salidas(informe, DIR_SALIDAS)
+    html, csv = salidas
     if not args.sin_abrir:
         webbrowser.open(html.resolve().as_uri())
-
-    bien = [t for t in informe.tiendas if t not in informe.fallidas]
-    print()
-    print(f"Página: {html}")
-    print(f"CSV: {csv}")
-    print(f"Tiendas consultadas: {', '.join(bien) or 'ninguna'}")
-    for tienda, motivo in informe.fallidas.items():
-        print(f"Tienda fallida: {tienda} ({motivo})")
-    nombres_prod = {p.id: p.producto for p in informe.productos}
-    if informe.no_encontrados:
-        print("Sin encontrar: " + ", ".join(nombres_prod[i] for i in informe.no_encontrados))
-    if informe.avisos:
-        print(f"Avisos ({len(informe.avisos)}):")
-        for aviso in informe.avisos:
-            print(f"  - {aviso}")
-    print(f"Tiempo total: {_minutos(time.monotonic() - inicio)}")
-    return 0 if bien else 1
+    for linea in _resumen(informe, tiendas, html, csv, est, time.monotonic() - inicio):
+        print(linea)
+    con_cesta = [t.nombre for t in tiendas if not getattr(t, "solo_ofertas", False)
+                 and t.nombre not in informe.fallidas]
+    if not con_cesta:
+        print("No ha funcionado ninguna tienda con cesta (Dia o Condis): "
+              "la página solo tiene datos antiguos u ofertas.")
+        return 1
+    return 0

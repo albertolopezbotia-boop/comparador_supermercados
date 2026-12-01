@@ -391,3 +391,147 @@ def test_consultar_informa_del_progreso_por_termino(almacen):
     consultar([TiendaFalsa("t")], ["leche", "arroz"], almacen, False,
               pausador=pausador_nulo(), progreso=lineas.append)
     assert lineas == ["Buscando «leche» (1/2)", "Buscando «arroz» (2/2)"]
+
+
+# --- pausa por tienda medida desde su última petición ---
+
+def test_pausa_por_tienda_descuenta_el_tiempo_ya_pasado():
+    reloj = Reloj()
+    p = Pausador(2, 2, dormir=reloj.dormir, reloj=reloj.ahora)
+    p.esperar("a")  # sin petición previa: no espera
+    p.registrar("a")
+    reloj.t += 0.5
+    p.esperar("a")
+    assert reloj.esperas == [pytest.approx(1.5)]
+    p.registrar("a")
+    reloj.t += 5
+    p.esperar("a")  # ya pasó más que la pausa
+    assert reloj.esperas == [pytest.approx(1.5)]
+
+
+def test_tres_tiendas_alternas_solapan_las_pausas(almacen):
+    reloj = Reloj()
+    p = Pausador(2, 2, dormir=reloj.dormir, reloj=reloj.ahora)
+    tiendas = [TiendaFalsa("a"), TiendaFalsa("b"), TiendaFalsa("c")]
+    consultar(tiendas, ["x", "y", "z"], almacen, False, pausador=p)
+    # 2 rondas tras la primera: una pausa por ronda, no tres
+    assert sum(reloj.esperas) == pytest.approx(4)
+
+
+# --- tiendas rotas sin TiendaFallida ---
+
+class TargetClosedError(Exception):
+    """Como la de Playwright."""
+
+
+class TiendaRompible(TiendaFichas):
+    def __init__(self, nombre, error=None, desde=0, **kw):
+        super().__init__(nombre, **kw)
+        self.error = error
+        self.desde = desde  # nº de búsquedas buenas antes de romperse
+
+    def buscar(self, termino):
+        if self.error is not None and len(self.busquedas) >= self.desde:
+            self.busquedas.append(termino)
+            raise self.error
+        return super().buscar(termino)
+
+
+def test_navegador_cerrado_marca_fallida_y_usa_antiguos(almacen):
+    t = TiendaRompible("t", TargetClosedError("Target page, context or browser has been closed"),
+                       desde=1)
+    otra = TiendaFalsa("otra")
+    vieja = datetime.now() - timedelta(days=3)
+    almacen.guardar_busqueda("t", "z", [art("t", "z")], ahora=vieja)
+    c = consultar([t, otra], ["x", "y", "z"], almacen, False, pausador=pausador_nulo())
+    assert "has been closed" in c.fallidas["t"]
+    assert t.busquedas == ["x", "y"]  # no se insiste tras el cierre
+    assert ("t", "z") in c.antiguos
+    assert len(otra.busquedas) == 3
+
+
+def test_tres_errores_seguidos_marcan_fallida(almacen):
+    t = TiendaRompible("t", TimeoutError("Timeout 20000ms exceeded"))
+    c = consultar([t], ["a", "b", "c", "d"], almacen, False, pausador=pausador_nulo())
+    assert "Timeout" in c.fallidas["t"] and "3 errores seguidos" in c.fallidas["t"]
+    assert t.busquedas == ["a", "b", "c"]
+    assert c.articulos[("t", "d")] == []
+
+
+def test_errores_no_seguidos_no_marcan_fallida(almacen):
+    t = TiendaFalsa("t", errores={"a", "b", "d", "e"})
+    c = consultar([t], ["a", "b", "c", "d", "e"], almacen, False, pausador=pausador_nulo())
+    assert c.fallidas == {}
+
+
+def test_ficha_con_navegador_cerrado_deja_de_pedir_fichas(almacen):
+    t = TiendaFichas("t", fallos_ficha={"Leche": TargetClosedError("Target closed")})
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    assert lector.leer(t, art("t", "Leche")) is None
+    assert lector.leer(t, art("t", "Arroz")) is None
+    assert t.fichas == ["Leche"]
+
+
+def test_tres_fichas_fallidas_seguidas_dejan_de_pedir_fichas(almacen):
+    errores = {n: RuntimeError("timeout") for n in ("A", "B", "C", "D")}
+    t = TiendaFichas("t", fallos_ficha=errores)
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    for n in "ABCD":
+        lector.leer(t, art("t", n))
+    assert t.fichas == ["A", "B", "C"]
+
+
+# --- fichas solo de caché y contadores ---
+
+def test_ficha_sin_red_solo_usa_la_cache(almacen):
+    t = TiendaFichas("t")
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    a = art("t", "Leche")
+    assert lector.leer(t, a, red=False) is None
+    assert t.fichas == []
+    lector.leer(t, a)
+    assert lector.leer(t, a, red=False) is not None
+    assert (lector.fichas_red, lector.fichas_cache) == (1, 1)
+
+
+def test_contadores_de_busquedas(almacen):
+    t = TiendaFalsa("t")
+    consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    c = consultar([t], ["leche", "arroz"], almacen, False, pausador=pausador_nulo())
+    assert (c.busquedas_cache, c.busquedas_red) == (1, 1)
+
+
+def test_abrir_navegador_limita_la_navegacion_a_20_s(monkeypatch, tmp_path):
+    import sys
+    import types
+    from contextlib import contextmanager
+
+    from comparador.tiendas.base import abrir_navegador
+
+    registro = {}
+
+    class Contexto:
+        def set_default_navigation_timeout(self, ms):
+            registro["timeout"] = ms
+
+        def close(self):
+            registro["cerrado"] = True
+
+    class Chromium:
+        def launch_persistent_context(self, perfil, headless, locale):
+            registro["headless"] = headless
+            return Contexto()
+
+    @contextmanager
+    def sync_playwright():
+        yield types.SimpleNamespace(chromium=Chromium())
+
+    modulo = types.ModuleType("playwright.sync_api")
+    modulo.sync_playwright = sync_playwright
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", modulo)
+    with abrir_navegador(tmp_path / "perfil"):
+        pass
+    assert registro == {"timeout": 20_000, "headless": False, "cerrado": True}
