@@ -249,6 +249,20 @@ def test_rechazar_cookies():
     assert p.clics == []
 
 
+def test_rechazar_cookies_con_selector_propio():
+    from comparador.tiendas.base import rechazar_cookies
+    p = _Pag()
+    rechazar_cookies(p, "#otro")
+    assert p.clics == ["#otro"]
+
+
+def test_texto_html():
+    from comparador.tiendas.base import texto_html
+    assert texto_html("<br>TOMATE, SAL.</br>") == "TOMATE, SAL."
+    assert texto_html("<p>Agua</p><p><b>Huevo</b> ( 2 %) .</p>") == "Agua Huevo ( 2 %)."
+    assert texto_html("a&amp;b&nbsp;c") == "a&b c"
+
+
 def test_clasificar_estado():
     from comparador.tiendas.base import clasificar_estado
     clasificar_estado(_Resp(200))

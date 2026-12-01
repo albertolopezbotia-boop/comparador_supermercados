@@ -1,6 +1,5 @@
 """Tienda Dia (dia.es): búsqueda por API JSON con respaldo en la página, y fichas."""
 
-import html as _html
 import json
 import re
 from datetime import datetime
@@ -10,7 +9,7 @@ from comparador.formatos import interpretar_formato
 from comparador.modelo import Articulo, Ficha
 from comparador.tiendas.base import (
     TiendaFallida, VerificacionPendiente, clasificar_estado, fetch_json,
-    rechazar_cookies,
+    rechazar_cookies, texto_html,
 )
 
 BASE = "https://www.dia.es"
@@ -88,14 +87,6 @@ def extraer_articulos(html: str, fecha: str) -> list[Articulo]:
     return extraer_articulos_json(datos, fecha)
 
 
-def _texto_html(fragmento: str) -> str:
-    bloques = re.sub(r"</?(?:p|br|li|ul|ol|div|h\d)\b[^>]*>", " ", fragmento, flags=re.IGNORECASE)
-    sin_etiquetas = re.sub(r"<[^>]+>", "", bloques)
-    texto = _html.unescape(sin_etiquetas).replace("\xa0", " ")
-    texto = re.sub(r"\s+", " ", texto).strip()
-    return re.sub(r"\s+([,.;:)])", r"\1", texto)
-
-
 def extraer_ficha(html: str) -> Ficha:
     try:
         producto = _estado(html)["product"]
@@ -107,7 +98,7 @@ def extraer_ficha(html: str) -> Ficha:
     if not isinstance(ingredientes_json, dict):
         raise TiendaFallida("dia: ingredients inesperado en la ficha")
     bruto = ingredientes_json.get("text")
-    ingredientes = _texto_html(bruto) if bruto else None
+    ingredientes = texto_html(bruto) if bruto else None
     return Ficha(ingredientes=ingredientes or None, ean=None, fuente="dia.es")
 
 

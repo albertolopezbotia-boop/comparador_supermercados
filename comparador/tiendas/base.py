@@ -1,7 +1,9 @@
 """Base de tiendas: protocolo, pausas, navegador y consulta con aislamiento de fallos."""
 
+import html as _html
 import json
 import random
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -53,13 +55,22 @@ JS_FETCH = """async (url) => {
 }"""
 
 
-def rechazar_cookies(pagina) -> None:
-    """Pulsa «Rechazar» en el banner OneTrust si aparece; sin banner no hace nada."""
+def rechazar_cookies(pagina, selector: str = BOTON_RECHAZAR) -> None:
+    """Pulsa «Rechazar» en el banner de cookies (OneTrust por defecto); sin banner no hace nada."""
     try:
-        pagina.wait_for_selector(BOTON_RECHAZAR, state="visible", timeout=5000)
+        pagina.wait_for_selector(selector, state="visible", timeout=5000)
     except Exception:
         return
-    pagina.click(BOTON_RECHAZAR)
+    pagina.click(selector)
+
+
+def texto_html(fragmento: str) -> str:
+    """HTML mínimo a texto plano: los bloques separan con espacio, las etiquetas en línea no."""
+    bloques = re.sub(r"</?(?:p|br|li|ul|ol|div|h\d)\b[^>]*>", " ", fragmento, flags=re.IGNORECASE)
+    sin_etiquetas = re.sub(r"<[^>]+>", "", bloques)
+    texto = _html.unescape(sin_etiquetas).replace("\xa0", " ")
+    texto = re.sub(r"\s+", " ", texto).strip()
+    return re.sub(r"\s+([,.;:)])", r"\1", texto)
 
 
 def clasificar_estado(respuesta) -> None:
