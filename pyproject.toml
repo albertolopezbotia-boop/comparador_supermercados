@@ -13,8 +13,11 @@ dependencies = ["playwright", "jinja2", "rapidfuzz", "pyyaml"]
 [project.optional-dependencies]
 dev = ["pytest"]
 
-[tool.setuptools]
-packages = ["comparador"]
+[tool.setuptools.packages.find]
+include = ["comparador*"]
+
+[tool.setuptools.package-data]
+"comparador.web" = ["*.j2", "*.css", "*.js"]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not en_vivo'"

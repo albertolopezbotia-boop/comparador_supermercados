@@ -383,3 +383,16 @@ def test_dia_en_vivo_tomate(tmp_path):
         arts = d.buscar("tomate")
     assert len(arts) > 0
     assert any(a.precio > 0 for a in arts)
+
+
+def test_aprox_sin_peso_ni_precio_por_kilo_se_descarta():
+    def item(nombre, sku, **precios):
+        return {"display_name": nombre, "sku_id": sku, "url": f"/p/{sku}", "brand": "",
+                "units_in_stock": 5, "l2_category_description": "Frutas",
+                "prices": {"discount_percentage": 0, "is_promo_price": False, **precios}}
+    items = [item("Melón aprox.", "1", price=3.5),
+             item("Tomate a granel", "2", price=1.1),
+             item("Tomate a granel", "3", price=1.1, price_per_unit=2.89),
+             item("Leche 1 l", "4", price=1.0, price_per_unit=1.0)]
+    arts = extraer_articulos_json({"search_items": items}, FECHA)
+    assert [a.id_tienda for a in arts] == ["3", "4"]

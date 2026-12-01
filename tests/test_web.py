@@ -278,7 +278,8 @@ def test_clave_guardada_corrupta_no_rompe_los_chips(tmp_path):
         pag.click('[data-f="sano"]')
         assert not errores
         assert pag.locator("#productos .cmp:not([hidden])").count() == 1
-        assert pag.is_visible('.resumen[data-cesta="combinada:saludable"]') or True
+        # la cesta guardada es inválida: se cae a la cesta por defecto, solo una visible
+        assert pag.locator(".resumen[data-cesta]:not([hidden])").count() == 1
         nav.close()
 
 
@@ -330,3 +331,17 @@ def test_escribir_salidas_pasa_dir_config(tmp_path):
     pagina, _ = proceso.escribir_salidas(informe_ejemplo(), tmp_path / "s",
                                          dir_config=tmp_path / "no_existe")
     assert "No se pudo leer config/vida_util.csv" in pagina.read_text(encoding="utf-8")
+
+
+def test_unidad_base_se_calcula_del_precio_y_el_contenido():
+    from comparador.modelo import Articulo, Cantidad
+    from comparador.web.generar import unidad_base
+
+    def art(precio, contenido, base, al_peso=False):
+        return Articulo("t", "1", "x", None, "x", contenido, al_peso, precio, base, False,
+                        None, None, True, "http://x", None, None, "2026-12-01")
+    assert unidad_base(art(3.69, Cantidad(12, "ud"), 3.69)) == "0,31 €/ud"
+    assert unidad_base(art(1.87, Cantidad(4, "ud"), 7.48)) == "0,47 €/ud"
+    assert unidad_base(art(1.5, Cantidad(500, "g"), 9.9)) == "3,00 €/kg"
+    assert unidad_base(art(2.89, None, 2.89, al_peso=True)) == "2,89 €/kg"
+    assert unidad_base(art(2.0, None, None)) == ""

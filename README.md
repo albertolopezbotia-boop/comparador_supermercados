@@ -12,3 +12,44 @@ py -3.14 -m venv .venv
 .venv\Scripts\playwright install chromium
 .venv\Scripts\pytest
 ```
+
+## Uso
+
+```
+.venv\Scripts\python -m comparador
+```
+
+Opciones:
+
+- `--lista RUTA`: otra lista de la compra (por defecto `lista.csv`, en la raíz del proyecto).
+- `--refrescar`: ignora la caché y vuelve a consultar tiendas y fichas.
+- `--tiendas dia,lidl,condis`: solo esas tiendas.
+- `--sin-abrir`: no abre la página de resultados al terminar.
+
+### Dónde está cada cosa
+
+- `lista.csv`: la lista de la compra (producto, cantidad, unidad, sección...).
+- `config/`: ajustes que se pueden tocar sin programar.
+  - `ajustes.toml`: código postal, tiendas, pausas, esperas y duración de la caché.
+  - `sinonimos.yaml`: sinónimos, palabras excluyentes y parámetros del emparejado.
+  - `penalizaciones.yaml`: reglas de valoración de ingredientes.
+  - `pesos_medios.csv`: gramos de una pieza (para pasar «3 ud» a gramos).
+  - `vida_util.csv`: semanas que dura cada producto (reparte el coste de lo que sobra).
+  - `recetas.yaml` y `transformaciones.csv`: recetas caseras (TM7) y alternativas.
+- `salidas/`: la página `comparador_AAAA-MM-DD.html` y el CSV `resultado_AAAA-MM-DD.csv`.
+- Datos y caché: `%LOCALAPPDATA%\comparador_super\`.
+
+### Primera ejecución y siguientes
+
+La primera vez se consultan las tiendas y se leen las fichas (ingredientes) de los
+candidatos: tarda bastante. Las siguientes reutilizan la caché (precios 12 h, fichas
+30 días) y son rápidas. Tras cambiar algo en `config/`, usa `--refrescar`.
+
+### Mientras se ejecuta
+
+La ventana del navegador que se abre debe quedarse abierta: si la cierras, las tiendas
+que falten se dan por fallidas. Si una tienda pide una verificación anti-robot, resuélvela
+a mano en esa ventana; el programa espera y sigue solo.
+
+Los cambios que hagas en la página de resultados (cesta, cantidades, elecciones) se guardan
+en el propio navegador.

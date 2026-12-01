@@ -28,7 +28,7 @@ def _estado(html: str) -> dict:
         raise TiendaFallida("dia: vike_pageContext ilegible") from None
 
 
-def _a_articulo(item: dict, fecha: str) -> Articulo:
+def _a_articulo(item: dict, fecha: str) -> Articulo | None:
     precios = item["prices"]
     nombre = item["display_name"]
     contenido, al_peso = interpretar_formato(nombre)
@@ -47,6 +47,11 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
         # sin peso, o con precio igual al €/kg (suelto), se vende al peso.
         if contenido is None or precio == por_kilo:
             contenido, al_peso = None, True
+            if por_kilo is not None:
+                precio = por_kilo
+    if al_peso and por_kilo is None:
+        # «aprox.»/granel sin peso ni €/kg: no sabemos qué se paga por kilo
+        return None
     precio_socio = None
     if precios.get("is_club_price"):
         precio_socio = precios["price"]
@@ -78,7 +83,8 @@ def _articulos(items, fecha: str) -> list[Articulo]:
     if not isinstance(items, list):
         raise TiendaFallida("dia: la búsqueda no trae search_items")
     try:
-        return [_a_articulo(i, fecha) for i in items]
+        articulos = [_a_articulo(i, fecha) for i in items]
+        return [a for a in articulos if a is not None]
     except (KeyError, TypeError) as exc:
         raise TiendaFallida(f"dia: artículo con estructura inesperada ({exc})") from None
 

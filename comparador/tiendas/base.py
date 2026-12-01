@@ -25,6 +25,10 @@ class TiendaFallida(Exception):
     """La tienda no se puede usar en esta ejecución."""
 
 
+class TiendaBloqueada(TiendaFallida):
+    """Fallo que inutiliza la tienda de inmediato (verificación anti-robot sin resolver)."""
+
+
 class Tienda(Protocol):
     nombre: str
 
@@ -202,12 +206,12 @@ def _con_verificacion(tienda: Tienda, llamada: Callable[[], object], pausador: P
     inicio = reloj()
     while not tienda.verificacion_resuelta():
         if reloj() - inicio >= espera_verificacion_s:
-            raise TiendaFallida(MOTIVO_VERIFICACION)
+            raise TiendaBloqueada(MOTIVO_VERIFICACION)
         pausador.esperar()
     try:
         return llamada()
     except VerificacionPendiente:
-        raise TiendaFallida(MOTIVO_VERIFICACION)
+        raise TiendaBloqueada(MOTIVO_VERIFICACION)
 
 
 _UNIDADES = {"g", "gr", "kg", "mg", "l", "lt", "ml", "cl", "ud", "uds", "x"}
@@ -308,11 +312,13 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
         try:
             resultado = _con_verificacion(tienda, lambda: tienda.buscar(q), pausador,
                                           espera_verificacion_s, reloj)
-        except TiendaFallida as exc:
+        except TiendaBloqueada as exc:
             consulta.fallidas[nombre] = _motivo(exc)
             usar_antiguo(nombre, original)
             return None
         except Exception as exc:
+            # una TiendaFallida suelta (404, estructura rara en un término) cuenta como
+            # error normal: aviso y 3 seguidos rompen la tienda
             rota = errores.fallo(nombre, exc)
             if rota is not None:
                 consulta.fallidas[nombre] = _motivo(rota)

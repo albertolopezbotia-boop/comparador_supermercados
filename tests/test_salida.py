@@ -39,3 +39,13 @@ def test_url_no_http_se_deja_vacia_y_formulas_se_neutralizan(tmp_path):
     d = dict(zip(COLUMNAS, filas[0]))
     assert d["url"] == "" and d["artículo"] == "'=CMD()" and d["marca"] == "'@x"
     assert d["coste_semana"] == "1,89"
+
+
+def test_csv_precio_unidad_base_calculado_con_el_helper(tmp_path):
+    inf = informe_ejemplo()
+    a = inf.opciones[0].articulo
+    inf.opciones[0].articulo = a.__class__(
+        **{**a.__dict__, "precio": 3.69, "precio_unidad_base": 3.69,
+           "contenido": a.contenido.__class__(12, "ud")})
+    d = dict(zip(COLUMNAS, leer(escribir_csv(inf, tmp_path / "r.csv"))[1]))
+    assert d["precio_unidad_base"] == "0,31"

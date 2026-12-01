@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from comparador.cestas import Cesta, Cestas, Opcion
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
+from comparador.formatos import precio_base
 from comparador.lista import cargar_pesos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.ofertas import parsear_oferta
@@ -73,16 +74,12 @@ def nombre_tienda(clave: str) -> str:
 
 
 def unidad_base(a: Articulo) -> str:
-    """Texto «x,xx €/kg» según el contenido; vacío si no hay precio por unidad base."""
-    if a.precio_unidad_base is None:
+    """Texto «x,xx €/kg» calculado del precio y el contenido; vacío si no se puede."""
+    base = precio_base(a)
+    if base is None:
         return ""
-    if a.al_peso or (a.contenido and a.contenido.unidad == "g"):
-        sufijo = "kg"
-    elif a.contenido and a.contenido.unidad == "ml":
-        sufijo = "l"
-    else:
-        sufijo = "ud"
-    return f"{euros(a.precio_unidad_base)}/{sufijo}"
+    valor, sufijo = base
+    return f"{euros(valor)}/{sufijo}" if sufijo else euros(valor)
 
 
 # --- Vista ------------------------------------------------------------------------------

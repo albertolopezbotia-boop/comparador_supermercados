@@ -110,3 +110,11 @@ def test_lista_real_cantidades_concretas():
     assert por_nombre["Pan integral"].cantidad == Cantidad(2, "ud")
     assert por_nombre["Huevos"].cantidad == Cantidad(22, "ud")
     assert por_nombre["Parmesano"].alternativa_tm7 == "parmesano cuña"
+
+
+def test_contenedores_unica_fuente_y_lista_acepta_sobre_malla_botellin():
+    from comparador import costes, lista
+    assert not hasattr(lista, "_ENVASES")
+    assert costes.CONTENEDORES >= {"sobre", "malla", "botellín", "bandeja"}
+    for palabra in ("sobre", "malla", "botellín"):
+        assert interpretar_cantidad("3", palabra, "x", PESOS) == Cantidad(3, "ud")

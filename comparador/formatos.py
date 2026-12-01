@@ -59,3 +59,25 @@ def interpretar_precio(texto: str) -> float:
     if not m:
         raise ValueError(f"No se encontró ningún precio en el texto: {texto!r}")
     return _numero(m.group(0))
+
+
+def precio_base(articulo) -> tuple[float, str] | None:
+    """(precio, sufijo) por unidad base, calculado del precio y el contenido.
+
+    g -> €/kg, ml -> €/l, ud -> €/ud; al peso, el precio ya es €/kg. No se fía del
+    `precio_unidad_base` de la tienda (a veces es €/docena o €/kg con contenido en ud).
+    Sin contenido y sin ser al peso solo queda el valor de la tienda, con sufijo vacío
+    (unidad desconocida); sin él, None.
+    """
+    if articulo.al_peso:
+        return articulo.precio, "kg"
+    c = articulo.contenido
+    if c is not None and c.valor > 0:
+        if c.unidad == "g":
+            return articulo.precio / c.valor * 1000, "kg"
+        if c.unidad == "ml":
+            return articulo.precio / c.valor * 1000, "l"
+        return articulo.precio / c.valor, "ud"
+    if articulo.precio_unidad_base is not None:
+        return articulo.precio_unidad_base, ""
+    return None

@@ -664,3 +664,42 @@ def test_tienda_de_solo_ofertas_no_reintenta(almacen):
     t = TiendaSinResultadosLargos("t", solo_ofertas=True)
     consultar([t], ["Queso fresco batido 0 %"], almacen, False, pausador=pausador_nulo())
     assert t.busquedas == ["Queso fresco batido 0 %"]
+
+
+class TiendaUnaMala(TiendaFalsa):
+    """Una búsqueda concreta lanza TiendaFallida (404, estructura rara...)."""
+
+    def __init__(self, nombre, mala, error=None):
+        super().__init__(nombre)
+        self.mala = set(mala)
+        self.error = error or TiendaFallida("la web respondió 404")
+
+    def buscar(self, termino):
+        if termino in self.mala:
+            self.busquedas.append(termino)
+            raise self.error
+        return super().buscar(termino)
+
+
+def test_una_tienda_fallida_suelta_no_desactiva_la_tienda(almacen):
+    t = TiendaUnaMala("t", {"b"})
+    c = consultar([t], ["a", "b", "c"], almacen, False, pausador=pausador_nulo())
+    assert c.fallidas == {}
+    assert t.busquedas == ["a", "b", "c"]
+    assert c.articulos[("t", "b")] == [] and any("«b»" in a for a in c.avisos)
+    assert c.articulos[("t", "c")]
+
+
+def test_tres_tienda_fallida_seguidas_desactivan_la_tienda(almacen):
+    t = TiendaUnaMala("t", {"a", "b", "c"})
+    c = consultar([t], ["a", "b", "c", "d"], almacen, False, pausador=pausador_nulo())
+    assert "3 errores seguidos" in c.fallidas["t"]
+    assert t.busquedas == ["a", "b", "c"]
+
+
+def test_verificacion_sin_resolver_sigue_siendo_inmediata(almacen):
+    t = TiendaFalsa("t", pendiente=5)
+    c = consultar([t], ["a", "b"], almacen, False, pausador=pausador_nulo(),
+                  espera_verificacion_s=0)
+    assert "verificación" in c.fallidas["t"]
+    assert t.busquedas_pendientes == 1

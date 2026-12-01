@@ -74,3 +74,41 @@ def test_interpretar_contenido_ignora_granel():
     assert interpretar_contenido("Tomate pera granel 900 g aprox.") == Cantidad(900, "g")
     assert interpretar_contenido("Tomate a granel") is None
     assert interpretar_formato("Tomate pera granel 900 g aprox.") == (None, True)
+
+
+# --- precio por unidad base calculado, no el de la tienda ---
+
+def _art(precio, contenido, al_peso=False, base=None):
+    from comparador.modelo import Articulo
+    return Articulo(
+        tienda="t", id_tienda="1", nombre="x", marca=None, formato="x", contenido=contenido,
+        al_peso=al_peso, precio=precio, precio_unidad_base=base, en_oferta=False,
+        texto_oferta=None, precio_socio=None, disponible=True, url="http://x",
+        categoria=None, ean=None, fecha="2026-12-01")
+
+
+def test_precio_base_huevos_docena_es_por_unidad_no_por_docena():
+    from comparador.formatos import precio_base
+    from comparador.modelo import Cantidad
+    # la tienda da 3,69 €/docena; el precio base correcto es por huevo
+    assert precio_base(_art(3.69, Cantidad(12, "ud"), base=3.69)) == (pytest.approx(0.3075), "ud")
+
+
+def test_precio_base_yogures_pack_de_4_es_por_unidad():
+    from comparador.formatos import precio_base
+    from comparador.modelo import Cantidad
+    assert precio_base(_art(1.87, Cantidad(4, "ud"), base=7.48)) == (pytest.approx(0.4675), "ud")
+
+
+def test_precio_base_peso_volumen_y_al_peso():
+    from comparador.formatos import precio_base
+    from comparador.modelo import Cantidad
+    assert precio_base(_art(1.5, Cantidad(500, "g"), base=9.9)) == (pytest.approx(3.0), "kg")
+    assert precio_base(_art(1.2, Cantidad(750, "ml"))) == (pytest.approx(1.6), "l")
+    assert precio_base(_art(2.89, None, al_peso=True)) == (2.89, "kg")
+
+
+def test_precio_base_sin_contenido_usa_el_de_la_tienda_o_nada():
+    from comparador.formatos import precio_base
+    assert precio_base(_art(2.0, None, base=5.0)) == (5.0, "")
+    assert precio_base(_art(2.0, None)) is None

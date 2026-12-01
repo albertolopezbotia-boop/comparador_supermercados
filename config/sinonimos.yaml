@@ -10,6 +10,7 @@ sinonimos:
   fajitas: [tortillas de trigo, tortillas]
   levadura quimica: [preparado para hornear, gasificante]
   semillas de calabaza: [pipas de calabaza]
+  avena: [copos de avena]
 
 # Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
 # penalizan si están en el artículo y no en el producto.

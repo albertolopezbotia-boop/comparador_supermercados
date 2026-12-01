@@ -4,11 +4,11 @@ import csv
 import re
 from pathlib import Path
 
+from comparador.costes import CONTENEDORES
 from comparador.modelo import Cantidad, ProductoLista
 
 _PESO_VOLUMEN = {"g": ("g", 1), "kg": ("g", 1000), "ml": ("ml", 1), "l": ("ml", 1000)}
 _PIEZAS = {"ud", "pieza", "cabeza", "manojo"}
-_ENVASES = {"bandeja", "bolsa", "bote", "brik", "tarrina", "paquete", "lata", "botellín"}
 _GRAMOS_CUCHARADA = 15
 _FRACCIONES = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3}
 
@@ -52,7 +52,7 @@ def interpretar_cantidad(
     if u in _PESO_VOLUMEN:
         base, factor = _PESO_VOLUMEN[u]
         return Cantidad(valor * factor, base)
-    if u in _ENVASES:
+    if u in CONTENEDORES:
         return Cantidad(valor, "ud")
     if u == "cucharada":
         return Cantidad(valor * _GRAMOS_CUCHARADA, "g")

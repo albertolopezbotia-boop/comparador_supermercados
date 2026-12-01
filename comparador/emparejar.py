@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 from rapidfuzz import fuzz
 
+from comparador.formatos import precio_base
 from comparador.modelo import Articulo, ProductoLista
 
 RUTA_SINONIMOS = Path(__file__).resolve().parent.parent / "config" / "sinonimos.yaml"
@@ -338,10 +339,10 @@ def candidatos(
     validos = [(a, s, ap) for a, s, ap in evaluados if s >= umbral and s > 0]
     unidades = {a.contenido.unidad if a.contenido else None for a, _, _ in validos}
     por_unidad = (len(unidades) == 1 and None not in unidades
-                  and all(a.precio_unidad_base is not None for a, _, _ in validos))
+                  and all(a.contenido.valor > 0 for a, _, _ in validos))
 
     def precio(a: Articulo) -> float:
-        return a.precio_unidad_base if por_unidad else a.precio
+        return precio_base(a)[0] if por_unidad else a.precio
 
     def clave(x: tuple[Articulo, float, bool]) -> tuple:
         a, s, _ = x

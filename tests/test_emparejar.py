@@ -395,3 +395,14 @@ def test_fajitas_no_aceptan_tortilla_de_patata_con_nota_completa():
 def test_presentacion_no_rompe_el_rechazo_de_ingredientes():
     p = _prod("Espinaca baby", "Verdura y fruta")
     assert candidatos(p, [_art("Salsa de espinaca baby", None)]) == []
+
+
+def test_avena_acepta_copos_de_avena_por_sinonimo():
+    p = _producto("Avena")
+    assert puntuar(p, _articulo("Copos de avena Hacendado 500 g")) >= 60
+
+
+def test_cocido_solo_penaliza_si_el_producto_no_lo_pide():
+    assert puntuar(_producto("Jamón cocido"), _articulo("Jamón cocido extra 200 g")) >= 100
+    assert puntuar(_producto("Jamón"), _articulo("Jamón serrano 200 g")) >= 60
+    assert puntuar(_producto("Jamón"), _articulo("Jamón cocido 200 g")) < 60

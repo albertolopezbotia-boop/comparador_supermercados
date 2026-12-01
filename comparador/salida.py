@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 
+from comparador.formatos import precio_base
 from comparador.web.generar import Informe, url_segura
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
@@ -12,6 +13,11 @@ COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "e
 
 def _dec(x: float | None) -> str:
     return "" if x is None else f"{x:.2f}".replace(".", ",")
+
+
+def _base(a) -> float | None:
+    b = precio_base(a)
+    return None if b is None else b[0]
 
 
 def _num(x: float) -> str:
@@ -35,7 +41,7 @@ def escribir_csv(informe: Informe, ruta: Path) -> Path:
             sobra = f"{_num(c.sobra.valor)} {c.sobra.unidad}" if c.sobra else ""
             w.writerow([
                 _texto(nombres.get(o.producto_id, "")), o.tienda, o.tipo, _texto(a.nombre),
-                _texto(a.marca or ""), _texto(a.formato), c.envases, _dec(c.importe), _dec(a.precio_unidad_base), sobra,
+                _texto(a.marca or ""), _texto(a.formato), c.envases, _dec(c.importe), _dec(_base(a)), sobra,
                 "sí" if a.en_oferta else "no", _num(o.valoracion.puntuacion)
                 if o.valoracion.puntuacion is not None else "",
                 _texto(" | ".join(o.valoracion.motivos)), "sí" if c.revisar else "no", a.fecha, url_segura(a.url) or ""])
