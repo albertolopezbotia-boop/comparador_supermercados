@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "comparador"
+version = "0.1.0"
+description = "Comparador de precios de supermercados"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = ["playwright", "jinja2", "rapidfuzz", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools]
+packages = ["comparador"]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not en_vivo'"
+markers = ["en_vivo: pruebas contra las webs reales de las tiendas (excluidas por defecto)"]

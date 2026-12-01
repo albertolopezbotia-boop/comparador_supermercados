@@ -5,3 +5,4 @@ salidas/
 .pytest_cache/
 tests/fixtures/**/*.har
 .superpowers/
+*.egg-info/
