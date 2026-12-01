@@ -56,6 +56,16 @@ def test_tomate_pera():
     assert not a.en_oferta and a.texto_oferta is None and a.precio_socio is None
 
 
+def test_aprox_con_peso_y_precio_de_pieza_es_envase():
+    item = {"display_name": "Pechuga de pollo 400 g aprox.", "sku_id": "1", "url": "/p/1",
+            "brand": "", "units_in_stock": 5, "l2_category_description": "Pollo",
+            "prices": {"price": 3.98, "price_per_unit": 9.95, "measure_unit": "KILO",
+                       "discount_percentage": 0, "is_promo_price": False}}
+    a = extraer_articulos_json({"search_items": [item]}, FECHA)[0]
+    assert a.contenido == Cantidad(400, "g") and not a.al_peso
+    assert a.precio == 3.98 and a.precio_unidad_base == 9.95
+
+
 def test_granel_al_peso():
     arts = extraer_articulos(leer("busqueda_tomate.html"), FECHA)
     a = next(x for x in arts if x.nombre == "Tomate ensalada granel 1 Kg aprox.")

@@ -143,3 +143,8 @@ Los 10 existen en Condis. Además se vieron, con las búsquedas del brief: **hum
 - `netWeight` es inconsistente: «300» (g) en unos, «0.115» (kg) en otros (pechuga de pavo 115 g), «0.175» (risotto 175 g), «520» (huevos 8 ud). Mejor no fiarse de él para `contenido` y extraer del nombre; úsalo solo de apoyo.
 - `rows` > 24 no probado; con `start`+`rows=24` paginan igual que la web. Para la lista de Alberto basta la primera página por término.
 - La URL de la ficha en la API ya incluye locale (`/es_ES`).
+
+## Decisiones de implementación (backend)
+
+- Artículo con `on_sale` y `on_promotion` a la vez: `precio` es el `current` (ya rebajado) y `texto_oferta` es el texto de la promoción.
+- Peso variable / «APROX.» con peso en el nombre («4 UNIDADES 800G APROX.»): es un envase, `contenido` del nombre, `al_peso=False`, `precio` = precio del envase. Sin peso en el nombre (o «granel»): `al_peso=True` y `precio` = €/kg de `pum` (sin `pum`, el item se descarta). `current <= 0` se descarta.

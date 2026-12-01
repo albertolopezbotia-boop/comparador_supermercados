@@ -27,7 +27,6 @@ _RE_SCRIPT_NEXT = re.compile(r"<script[^>]*>\s*self\.__next_f\.push\((.*?)\)\s*<
 _RE_PUM = re.compile(r"€\s*/\s*([a-záéíóú]+)", re.IGNORECASE)
 _UNIDADES_PUM = {"kilo", "kg", "litro", "l", "lt", "docena", "unidad", "ud"}
 _RE_APROX = re.compile(r"\baprox\b", re.IGNORECASE)
-_RE_MULTIPACK = re.compile(r"(\d+)\s*unidades?\s*[x×]\s*", re.IGNORECASE)
 _SIN_INGREDIENTES = {"", "ver en el embalaje"}
 _ERRORES_ESTRUCTURA = (KeyError, TypeError, AttributeError, ValueError, IndexError)
 
@@ -58,10 +57,19 @@ def _oferta(item: dict, precio: dict) -> tuple[bool, str | None]:
 def _a_articulo(item: dict, fecha: str) -> Articulo:
     precio = item["price"]
     actual = float(precio["current"])
+    if actual <= 0:
+        raise ValueError("precio no positivo")
     nombre = " ".join(item["description"].split())
-    contenido, al_peso = interpretar_formato(_RE_MULTIPACK.sub(r"\1 x ", nombre))
-    if item.get("variable_weight") == 1 or _RE_APROX.search(nombre):
-        contenido, al_peso = None, True
+    contenido, al_peso = interpretar_formato(nombre)
+    precio_unidad_base = _precio_unidad_base(item.get("pum"))
+    if contenido is None and not al_peso and (
+            item.get("variable_weight") == 1 or _RE_APROX.search(nombre)):
+        al_peso = True  # peso variable sin peso en el nombre
+    if al_peso:
+        # Contrato de Articulo: con al_peso, precio es el €/kg real.
+        if precio_unidad_base is None:
+            raise ValueError("pieza al peso sin precio por kilo")
+        actual = precio_unidad_base
     marca = (item.get("brand") or "").strip()
     en_oferta, texto_oferta = _oferta(item, precio)
     categoria = item.get("category")
@@ -78,7 +86,7 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
         contenido=contenido,
         al_peso=al_peso,
         precio=actual,
-        precio_unidad_base=_precio_unidad_base(item.get("pum")),
+        precio_unidad_base=precio_unidad_base,
         en_oferta=en_oferta,
         texto_oferta=texto_oferta,
         precio_socio=None,

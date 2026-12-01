@@ -51,6 +51,8 @@ def test_interpretar_precio(texto, esperado):
         ("Sal 1 gramo", (Cantidad(1, "g"), False)),
         ("Yogur 0% 4 x 125 g", (Cantidad(500, "g"), False)),
         ("Papel Higiénico 4+2", (None, False)),
+        ("TOMATE FRITO 3 UNIDADES X 212 G", (Cantidad(636, "g"), False)),
+        ("CERVEZA 6 UNIDADES X 33 CL", (Cantidad(1980, "ml"), False)),
         ("Pan 400g 2 u", (Cantidad(400, "g"), False)),
     ],
 )

@@ -57,12 +57,52 @@ def test_producto_normal():
                      "/hummus-condis-receta-clásica-200-g/p/122218/es_ES")
 
 
-def test_sin_marca_y_al_peso():
-    a = por_id(articulos_api(), "191204")
+def test_sin_marca_y_aprox_con_peso_es_envase():
+    a = por_id(articulos_api(), "191204")  # «5 UNIDADES 1 KG APROX.»
     assert a.marca is None
-    assert a.al_peso and a.contenido is None
+    assert a.contenido == Cantidad(1000, "g") and not a.al_peso
     assert a.precio == 4.75 and a.precio_unidad_base == 4.75
     assert not a.en_oferta and a.texto_oferta is None  # «Novedad» no es oferta
+
+
+def test_aprox_con_peso_mantiene_precio_del_envase():
+    a = uno(description="TOMATE VERDE 4 UNIDADES 800G APROX.", variable_weight=1,
+            price={"current": 2.36, "regular": 2.36}, pum="2,95€/Kg")
+    assert a.contenido == Cantidad(800, "g") and not a.al_peso
+    assert a.precio == 2.36 and a.precio_unidad_base == 2.95
+    a = uno(description="PECHUGA DE POLLO 400 G APROX.", variable_weight=1,
+            price={"current": 3.98, "regular": 3.98}, pum="9,95€/Kg")
+    assert a.contenido == Cantidad(400, "g") and not a.al_peso and a.precio == 3.98
+
+
+def test_sin_peso_en_el_nombre_es_al_peso_con_precio_por_kilo():
+    a = uno(description="TOMATE RAMA", variable_weight=1,
+            price={"current": 1.5, "regular": 1.5}, pum="4,75€/Kg")
+    assert a.al_peso and a.contenido is None
+    assert a.precio == 4.75 and a.precio_unidad_base == 4.75
+    a = uno(description="TOMATE A GRANEL", price={"current": 1.5, "regular": 1.5},
+            pum="3,00€/Kg")
+    assert a.al_peso and a.precio == 3.0
+
+
+def test_al_peso_sin_pum_se_descarta():
+    datos = {"catalog": {"content": [sintetico(description="TOMATE RAMA", variable_weight=1,
+                                               pum=None), sintetico()]}}
+    assert [a.id_tienda for a in extraer_articulos_json(datos, FECHA)] == ["1"]
+
+
+def test_precio_no_positivo_se_descarta():
+    datos = {"catalog": {"content": [sintetico(price={"current": 0, "regular": 1}),
+                                     sintetico(id="2")]}}
+    assert [a.id_tienda for a in extraer_articulos_json(datos, FECHA)] == ["2"]
+
+
+def test_oferta_y_promocion_a_la_vez():
+    # El precio es el rebajado (current); el texto es el de la promoción.
+    a = uno(on_sale=True, on_promotion=True, promotion_text="Segunda Unidad 50%",
+            price={"current": 1.5, "regular": 2.0, "discounted": 1.5})
+    assert a.en_oferta and a.precio == 1.5
+    assert a.texto_oferta == "Segunda Unidad 50%"
 
 
 def test_oferta_antes_x_euros():

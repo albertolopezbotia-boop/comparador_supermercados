@@ -7,7 +7,7 @@ from comparador.modelo import Cantidad
 _NUM_TXT = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
 _NUM = rf"({_NUM_TXT})"
 _UNIDAD = r"(kg|gramos?|gr?|ml|cl|dl|l|lt|litros?)(?![a-záéíóúñ])"
-_RE_MULT = re.compile(rf"(\d+)\s*[x×]\s*{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
+_RE_MULT = re.compile(rf"(\d+)\s*(?:unidades?\s*)?[x×]\s*{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_MEDIDA = re.compile(rf"{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_UDS = re.compile(r"(\d+)\s*(?:unidades|unidad|uds?|u)\b\.?", re.IGNORECASE)
 _RE_DOCENA = re.compile(r"\bdocena\b", re.IGNORECASE)

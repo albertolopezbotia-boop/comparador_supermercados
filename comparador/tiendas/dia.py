@@ -32,9 +32,12 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
     precios = item["prices"]
     nombre = item["display_name"]
     contenido, al_peso = interpretar_formato(nombre)
-    if not al_peso and re.search(r"\baprox\b", nombre, re.IGNORECASE):
-        contenido, al_peso = None, True
     precio = precios["price"]
+    if not al_peso and re.search(r"\baprox\b", nombre, re.IGNORECASE):
+        # «aprox.» con peso en el nombre y precio de pieza: es un envase normal;
+        # sin peso, o con precio igual al €/kg (suelto), se vende al peso.
+        if contenido is None or precio == precios.get("price_per_unit"):
+            contenido, al_peso = None, True
     precio_socio = None
     if precios.get("is_club_price"):
         precio_socio = precios["price"]
