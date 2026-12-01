@@ -3,7 +3,7 @@
 import csv
 from pathlib import Path
 
-from comparador.web.generar import Informe
+from comparador.web.generar import Informe, url_segura
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
             "coste_semana", "precio_unidad_base", "sobra", "en_oferta", "valoración",
@@ -18,6 +18,11 @@ def _num(x: float) -> str:
     return (str(int(x)) if x == int(x) else f"{x:.2f}").replace(".", ",")
 
 
+def _texto(valor: str) -> str:
+    """Evita que Excel interprete texto como fórmula (=, +, -, @, tab, CR)."""
+    return "'" + valor if valor.startswith(("=", "+", "-", "@", chr(9), chr(13))) else valor
+
+
 def escribir_csv(informe: Informe, ruta: Path) -> Path:
     nombres = {p.id: p.producto for p in informe.productos + informe.basicos}
     ruta = Path(ruta)
@@ -29,9 +34,9 @@ def escribir_csv(informe: Informe, ruta: Path) -> Path:
             a, c = o.articulo, o.coste
             sobra = f"{_num(c.sobra.valor)} {c.sobra.unidad}" if c.sobra else ""
             w.writerow([
-                nombres.get(o.producto_id, ""), o.tienda, o.tipo, a.nombre, a.marca or "",
-                a.formato, c.envases, _dec(c.importe), _dec(a.precio_unidad_base), sobra,
+                _texto(nombres.get(o.producto_id, "")), o.tienda, o.tipo, _texto(a.nombre),
+                _texto(a.marca or ""), _texto(a.formato), c.envases, _dec(c.importe), _dec(a.precio_unidad_base), sobra,
                 "sí" if a.en_oferta else "no", _num(o.valoracion.puntuacion)
                 if o.valoracion.puntuacion is not None else "",
-                " | ".join(o.valoracion.motivos), "sí" if c.revisar else "no", a.fecha, a.url])
+                _texto(" | ".join(o.valoracion.motivos)), "sí" if c.revisar else "no", a.fecha, url_segura(a.url) or ""])
     return ruta

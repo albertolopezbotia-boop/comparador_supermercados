@@ -27,6 +27,7 @@ class Informe:
     no_encontrados: list[int]
     basicos: list[ProductoLista]
     avisos: list[str] = field(default_factory=list)
+    articulos_antiguos: set[tuple[str, str]] = field(default_factory=set)  # (tienda, id_tienda)
 
 
 # --- Formato español ----------------------------------------------------------------
@@ -94,8 +95,19 @@ def _linea(o: Opcion, nombres: dict[int, str]) -> dict:
             "antiguo": None, "tipo": o.tipo}
 
 
-def _fecha_antigua(o: Opcion, hoy: str) -> str | None:
-    return fecha_es(o.articulo.fecha) if o.articulo.fecha[:10] < hoy[:10] else None
+def _fecha_antigua(o: Opcion, antiguos: set[tuple[str, str]]) -> str | None:
+    """Fecha para mostrar si el artículo viene de un respaldo antiguo (no por comparar fechas)."""
+    if (o.tienda, o.articulo.id_tienda) in antiguos:
+        return fecha_es(o.articulo.fecha)
+    return None
+
+
+def url_segura(url: str | None) -> str | None:
+    """Solo enlaces http(s); cualquier otro esquema (javascript:, data:...) se descarta."""
+    if not url:
+        return None
+    url = url.strip()
+    return url if url.lower().startswith(("http://", "https://")) else None
 
 
 def _listas(informe: Informe, nombres: dict[int, str]) -> list[dict]:
@@ -111,7 +123,7 @@ def _listas(informe: Informe, nombres: dict[int, str]) -> list[dict]:
         grupos: dict[str, list[dict]] = {}
         for o in cesta.lineas:
             linea = _linea(o, nombres)
-            linea["antiguo"] = _fecha_antigua(o, informe.fecha)
+            linea["antiguo"] = _fecha_antigua(o, informe.articulos_antiguos)
             grupos.setdefault(o.tienda, []).append(linea)
         listas.append({
             "clave": f"{clave}:{modo}", "titulo": f"{titulo}, la más "
@@ -153,18 +165,26 @@ def _secciones(informe: Informe, elegida: Cesta | None) -> list[dict]:
     secciones: dict[str, list[dict]] = {}
     for p in informe.productos:
         ops = [{"o": o, "val": _val(o), "en_cesta": id(o) in en_cesta, "info": solo_info(o),
-                "antiguo": _fecha_antigua(o, informe.fecha), "tipo": TIPOS[o.tipo]}
+                "antiguo": _fecha_antigua(o, informe.articulos_antiguos), "tipo": TIPOS[o.tipo]}
                for o in informe.opciones if o.producto_id == p.id]
         secciones.setdefault(p.seccion, []).append({
             "p": p, "opciones": ops, "no_encontrado": p.id in informe.no_encontrados})
     return [{"nombre": n, "productos": ps} for n, ps in secciones.items()]
 
 
+def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
+    cuenta: dict[str, int] = {}
+    for o in informe.opciones:
+        if (o.tienda, o.articulo.id_tienda) in informe.articulos_antiguos:
+            cuenta[o.tienda] = cuenta.get(o.tienda, 0) + 1
+    return cuenta
+
+
 def _entorno() -> Environment:
     entorno = Environment(loader=FileSystemLoader(DIRECTORIO), autoescape=True,
                           trim_blocks=True, lstrip_blocks=True)
     entorno.filters.update(euros=euros, num=num, fecha=fecha_es, cant=cantidad,
-                           tienda=nombre_tienda, unidad_base=unidad_base)
+                           tienda=nombre_tienda, unidad_base=unidad_base, url_segura=url_segura)
     return entorno
 
 
@@ -183,7 +203,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "lidl": _lidl(informe, nombres), "val": _val,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
-        "antiguos": sum(1 for o in informe.opciones if _fecha_antigua(o, informe.fecha)),
+        "antiguos": _antiguos_por_tienda(informe),
     }
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)

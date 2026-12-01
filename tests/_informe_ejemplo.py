@@ -47,4 +47,5 @@ def informe_ejemplo(nombre_hostil="Arroz integral") -> Informe:
     return Informe(
         fecha="2026-12-01", tiendas=["dia", "condis", "lidl"],
         fallidas={"condis": "no respondió"}, productos=productos[:4], opciones=opciones,
-        cestas=cestas, no_encontrados=[4], basicos=[productos[4]])
+        cestas=cestas, no_encontrados=[4], basicos=[productos[4]],
+        articulos_antiguos={("condis", "Arroz Condis"), ("dia", "Hummus clásico")})

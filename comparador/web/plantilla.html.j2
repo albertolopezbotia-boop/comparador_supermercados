@@ -31,7 +31,7 @@
     {% for t, motivo in informe.fallidas.items() %}
     <div class="aviso"><b>&#9888; Tienda con fallos:</b> {{ t|tienda }}: {{ motivo }}. Se usa el último precio guardado, marcado como «precio antiguo».</div>
     {% endfor %}
-    {% if antiguos %}<div class="aviso"><b>&#9201; Precios antiguos ({{ antiguos }}):</b> hay opciones con el último precio guardado, no el de hoy.</div>{% endif %}
+    {% for t, n in antiguos.items() %}<div class="aviso"><b>&#9201; Precios antiguos de {{ t|tienda }} ({{ n }}):</b> se usa el último precio guardado, no el de hoy.</div>{% endfor %}
     {% if no_encontrados %}<div class="aviso"><b>&#9888; Sin encontrar ({{ no_encontrados|length }}):</b> {{ no_encontrados|join(', ') }}.</div>{% endif %}
     {% if revisar %}<div class="aviso"><b>&#9888; Para revisar ({{ revisar|length }}):</b> {{ revisar|unique|join(', ') }}.</div>{% endif %}
     {% for a in informe.avisos %}<div class="aviso">{{ a }}</div>{% endfor %}
@@ -85,7 +85,7 @@
             {% if o.tipo != 'casera' and (a|unidad_base) %}<span>{{ a|unidad_base }}</span>{% endif %}
             <span>Sobra: {{ o.coste.sobra|cant if o.coste.sobra else 'nada' }}</span>
             {% if x.info and a.precio_socio is not none %}<span>Lidl Plus: {{ a.precio_socio|euros }} (no se aplica)</span>{% endif %}
-            {% if a.url %}<a href="{{ a.url }}">Ver ficha</a>{% endif %}
+            {% set enlace = a.url|url_segura %}{% if enlace %}<a href="{{ enlace }}">Ver ficha</a>{% endif %}
           </div>
           {{ valoracion(x.val) }}
           {% if o.valoracion.motivos %}<p class="motivo">{{ o.valoracion.motivos|join(' ') }}</p>

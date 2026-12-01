@@ -28,3 +28,14 @@ def test_una_fila_por_opcion_con_decimales_con_coma(tmp_path):
     assert d["coste_semana"] == "5,80" and d["envases"] == "2"
     assert d["en_oferta"] == "sí" and d["revisar"] == "sí"
     assert d["valoración"] == "3" and "conservante" in d["motivos"]
+
+
+def test_url_no_http_se_deja_vacia_y_formulas_se_neutralizan(tmp_path):
+    inf = informe_ejemplo()
+    a = inf.opciones[0].articulo
+    inf.opciones[0].articulo = a.__class__(
+        **{**a.__dict__, "url": "javascript:alert(1)", "nombre": "=CMD()", "marca": "@x"})
+    filas = leer(escribir_csv(inf, tmp_path / "r.csv"))[1:]
+    d = dict(zip(COLUMNAS, filas[0]))
+    assert d["url"] == "" and d["artículo"] == "'=CMD()" and d["marca"] == "'@x"
+    assert d["coste_semana"] == "1,89"

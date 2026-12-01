@@ -77,3 +77,29 @@ def test_filtros_numericos():
     from comparador.web.generar import euros
     assert euros(1234.5) == "1.234,50 €"
     assert euros(64.2) == "64,20 €"
+
+
+def test_antiguo_solo_si_esta_en_el_conjunto(tmp_path):
+    inf = informe_ejemplo()
+    # mismo dia pero en el conjunto -> marcado
+    assert "Precio antiguo (01/12/2026)" in html(tmp_path, inf)
+    # fecha de ayer pero fuera del conjunto -> no marcado
+    inf.articulos_antiguos = set()
+    h = html(tmp_path, inf)
+    assert "Precio antiguo" not in h.split("<body>")[1].replace("«precio antiguo»", "")
+
+
+def test_cabecera_cuenta_antiguos_por_tienda(tmp_path):
+    h = html(tmp_path)
+    assert "Precios antiguos de Condis (1)" in h
+    assert "Precios antiguos de Dia (1)" in h
+
+
+def test_url_peligrosa_no_es_enlace(tmp_path):
+    from comparador.web.generar import url_segura
+    assert url_segura(" HTTPS://x.es/a ") == "HTTPS://x.es/a"
+    assert url_segura("javascript:alert(1)") is None and url_segura(None) is None
+    inf = informe_ejemplo()
+    inf.opciones[0].articulo = inf.opciones[0].articulo.__class__(
+        **{**inf.opciones[0].articulo.__dict__, "url": "javascript:alert(1)"})
+    assert "javascript:" not in html(tmp_path, inf)
