@@ -153,3 +153,27 @@ def test_transformacion_para_es_publica():
     assert transformacion_para(p, [t]) == t
     otro = ProductoLista(2, "Leche", Cantidad(1, "ud"), "Lácteos", None, True, "")
     assert transformacion_para(otro, [t]) is None
+
+
+def test_alternativas_no_entran_en_cestas():
+    p = [prod(1)]
+    ops = [op(1, "dia", 3.0, 5), op(1, "dia", 0.5, 10, "casera"),
+           op(1, "condis", 0.6, 10, "tm7"), op(1, "condis", 4.0, 6)]
+    c = construir_cestas(p, ops)
+    cestas = [c.combinada] + [c.por_tienda[t] for t in c.por_tienda]
+    for porm in cestas:
+        for m in ("barata", "saludable"):
+            assert all(o.tipo == "normal" for o in porm[m].lineas)
+    assert c.combinada["barata"].total == 3.0
+    assert any(o.tipo in ("tm7", "casera") for o in ops)  # siguen en la lista de opciones
+
+
+def test_cestas_elegibles():
+    p = [prod(1)]
+    ops = [op(1, "dia", 1.0, 5), op(1, "condis", 2.0, 7), op(1, "lidl", 0.5, 5)]
+    c = construir_cestas(p, ops, tiendas_solo_ofertas={"lidl"})
+    assert c.elegibles() == [("combinada", "Dia + Condis"), ("dia", "Solo Dia"),
+                             ("condis", "Solo Condis")]
+    for clave, _ in c.elegibles():
+        cestas = c.combinada if clave == "combinada" else c.por_tienda[clave]
+        assert set(cestas) == {"barata", "saludable"}

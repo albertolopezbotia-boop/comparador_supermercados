@@ -45,6 +45,14 @@ class Cestas:
     etiquetas: dict[str, list[str]]  # clave «tienda:modo» o «combinada:modo»
     ofertas_solo: list[Opcion] = field(default_factory=list)
 
+    def elegibles(self) -> list[tuple[str, str]]:
+        """Cestas que Alberto puede elegir: combinada y cada tienda completa, en orden estable."""
+        orden = [t for t in ("dia", "condis") if t in self.por_tienda]
+        orden += sorted(t for t in self.por_tienda if t not in orden)
+        nombres = [t.capitalize() for t in orden]
+        res = [("combinada", " + ".join(nombres) if nombres else "Combinada")]
+        return res + [(t, f"Solo {n}") for t, n in zip(orden, nombres)]
+
 
 @dataclass(frozen=True)
 class Transformacion:
@@ -224,7 +232,9 @@ def construir_cestas(
 ) -> Cestas:
     productos = [p for p in productos if p.comprar]
     ids = {p.id for p in productos}
-    normales = [o for o in opciones if o.producto_id in ids and o.tienda not in tiendas_solo_ofertas]
+    # Las alternativas (TM7, casera) son solo sugerencias: no entran en ninguna cesta.
+    normales = [o for o in opciones if o.producto_id in ids and o.tienda not in tiendas_solo_ofertas
+                and o.tipo not in ("tm7", "casera")]
     tiendas = sorted({o.tienda for o in normales})
     por_tienda: dict[str, dict[Modo, Cesta]] = {}
     for t in tiendas:
