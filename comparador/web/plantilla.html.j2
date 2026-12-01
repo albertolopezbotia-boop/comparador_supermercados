@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+{# Plantilla provisional (boceto pendiente de Alberto): el aspecto vive en estilos.css y esta plantilla. #}
+{% macro valoracion(v) %}<span class="val {{ v.clase }}"><span aria-hidden="true">{{ v.icono }}</span> {% if v.punt is not none %}{{ v.punt|num }}/10 &middot; {% endif %}{{ v.texto }}</span>{% endmacro %}
+{% macro tarjeta(t, titulo) %}
+<article class="card cesta{% if t.clave == elegida %} elegida{% endif %}">
+  <div class="tit"><span class="tienda">{{ titulo }}</span>{% if t.clave == elegida %}<span class="elegida-badge">&#10003; Cesta elegida</span>{% endif %}</div>
+  {% for e in t.etiquetas %}{% if not e.startswith('valoración') %}<span class="etq {{ 'barata' if t.modo == 'barata' else 'sana' }}">{{ e }}</span>{% endif %}{% endfor %}
+  <div class="total nowrap">{{ t.cesta.total|euros }}</div>
+  {% if t.cesta.valoracion_media is not none %}<span class="val {{ 'ok' if t.cesta.valoracion_media >= 8 else 'mid' if t.cesta.valoracion_media >= 5 else 'bad' }}">Valoración media {{ t.cesta.valoracion_media|num }}/10</span>{% endif %}
+  {% for tienda, productos in t.resumen.items() %}<p class="pie">{{ tienda|tienda }}: {{ productos|join(', ') }}</p>{% endfor %}
+  {% if t.faltan %}<p class="aviso"><b>&#9888; Faltan:</b> {{ t.faltan|join(', ') }}</p>{% endif %}
+</article>
+{% endmacro %}
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Comparador de supermercados - {{ informe.fecha|fecha }}</title>
+<style>
+{% include "estilos.css" %}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top" id="cabecera">
+  <h1>Comparador de supermercados</h1>
+  <p class="sub">Precios del <strong>{{ dia_semana }} {{ informe.fecha|fecha }}</strong> &middot; Tiendas consultadas: {{ informe.tiendas|map('tienda')|join(', ') }}</p>
+  <div class="avisos" role="region" aria-label="Avisos">
+    {% for t, motivo in informe.fallidas.items() %}
+    <div class="aviso"><b>&#9888; Tienda con fallos:</b> {{ t|tienda }}: {{ motivo }}. Se usa el último precio guardado, marcado como «precio antiguo».</div>
+    {% endfor %}
+    {% if antiguos %}<div class="aviso"><b>&#9201; Precios antiguos ({{ antiguos }}):</b> hay opciones con el último precio guardado, no el de hoy.</div>{% endif %}
+    {% if no_encontrados %}<div class="aviso"><b>&#9888; Sin encontrar ({{ no_encontrados|length }}):</b> {{ no_encontrados|join(', ') }}.</div>{% endif %}
+    {% if revisar %}<div class="aviso"><b>&#9888; Para revisar ({{ revisar|length }}):</b> {{ revisar|unique|join(', ') }}.</div>{% endif %}
+    {% for a in informe.avisos %}<div class="aviso">{{ a }}</div>{% endfor %}
+  </div>
+</header>
+
+<nav class="idx" aria-label="Secciones">
+  <a href="#cestas">Cestas</a><a href="#productos">Producto a producto</a><a href="#lista">Lista de la compra</a><a href="#lidl">Ofertas Lidl</a><a href="#basicos">Básicos</a>
+</nav>
+
+<section id="cestas" aria-labelledby="h-cestas">
+  <h2 id="h-cestas">Cestas</h2>
+  <p class="sub">Lidl no tiene cesta: solo ofertas.</p>
+  <div class="destacadas">
+    {% for t in tarjetas.combinada %}{{ tarjeta(t, 'Combinación de tiendas') }}{% endfor %}
+  </div>
+  <h3 style="margin-top:18px">Por tienda</h3>
+  <div class="grid c2" style="margin-top:8px">
+    {% for tienda, ts in tarjetas.tiendas.items() %}{% for t in ts %}{{ tarjeta(t, tienda|tienda) }}{% endfor %}{% endfor %}
+  </div>
+</section>
+
+<section id="productos" aria-labelledby="h-prod">
+  <h2 id="h-prod">Producto a producto</h2>
+  <div class="sortbar" role="group" aria-label="Ordenar opciones">
+    <span>Ordenar opciones por:</span>
+    <button type="button" data-orden="precio" aria-pressed="true">Precio</button>
+    <button type="button" data-orden="val" aria-pressed="false">Valoración</button>
+  </div>
+  {% for s in secciones %}
+  <details class="sec" open>
+    <summary>{{ s.nombre }} <small>({{ s.productos|length }} productos)</small></summary>
+    {% for item in s.productos %}
+    <div class="prod card">
+      <header><h3>{{ item.p.producto }}</h3><span class="necesita">Necesitas {{ item.p.cantidad|cant }}</span></header>
+      {% if item.no_encontrado or not item.opciones %}<p class="nota">Producto no encontrado en las tiendas consultadas.</p>{% endif %}
+      <ul class="ops">
+        {% for x in item.opciones %}{% set o = x.o %}{% set a = o.articulo %}
+        <li class="op{% if x.en_cesta %} enlacesta{% endif %}" data-precio="{{ o.coste.importe }}" data-val="{{ x.val.punt if x.val.punt is not none else -1 }}">
+          <div class="l1"><div><span class="tienda">{{ o.tienda|tienda }}</span>
+            {% if x.en_cesta %}<span class="tag cesta">En tu cesta</span>{% endif %}
+            {% if x.info %}<span class="tag info">Solo informativa</span>{% endif %}
+            {% if x.tipo %}<span class="tag prep">{{ x.tipo }}</span>{% endif %}
+            {% if a.en_oferta %}<span class="tag oferta">% {{ a.texto_oferta or 'Oferta' }}</span>{% endif %}
+            {% if x.antiguo %}<span class="tag viejo">&#9201; Precio antiguo ({{ x.antiguo }})</span>{% endif %}
+            {% if o.coste.revisar %}<span class="tag viejo">Revisar</span>{% endif %}
+            <p class="art">{{ a.nombre }}{% if a.marca %} &middot; {{ a.marca }}{% endif %}{% if a.formato %} &middot; {{ a.formato }}{% endif %}</p></div>
+            <span class="precio nowrap">{{ o.coste.importe|euros }}</span></div>
+          <div class="datos">
+            <span>{{ o.coste.envases }} envase{{ 's' if o.coste.envases != 1 }}</span>
+            {% if o.tipo != 'casera' and (a|unidad_base) %}<span>{{ a|unidad_base }}</span>{% endif %}
+            <span>Sobra: {{ o.coste.sobra|cant if o.coste.sobra else 'nada' }}</span>
+            {% if x.info and a.precio_socio is not none %}<span>Lidl Plus: {{ a.precio_socio|euros }} (no se aplica)</span>{% endif %}
+            {% if a.url %}<a href="{{ a.url }}">Ver ficha</a>{% endif %}
+          </div>
+          {{ valoracion(x.val) }}
+          {% if o.valoracion.motivos %}<p class="motivo">{{ o.valoracion.motivos|join(' ') }}</p>
+          {% elif x.val.clase == 'nod' %}<p class="motivo">No se puede valorar: faltan los ingredientes.</p>{% endif %}
+          {% if o.coste.aviso %}<p class="nota">{{ o.coste.aviso }}</p>{% endif %}
+          {% if o.preparacion %}<p class="nota prep"><strong>Hay que prepararlo:</strong> {{ o.preparacion }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </details>
+  {% endfor %}
+</section>
+
+<section id="lista" aria-labelledby="h-lista">
+  <h2 id="h-lista">Lista de la compra</h2>
+  <div class="lista-sel"><label for="sel-lista">Cesta para la lista: </label>
+    <select id="sel-lista">
+      {% for l in listas %}<option value="{{ l.clave }}"{% if l.clave == elegida %} selected{% endif %}>{{ l.titulo }} ({{ l.total|euros }})</option>{% endfor %}
+    </select></div>
+  {% for l in listas %}
+  <div data-cesta="{{ l.clave }}"{% if l.clave != elegida %} hidden{% endif %}>
+    <p class="sub">Según la cesta: <strong>{{ l.titulo }} ({{ l.total|euros }})</strong>.</p>
+    <div class="grid c2">
+      {% for g in l.tiendas %}
+      <article class="card">
+        <h3>{{ g.tienda|tienda }} <span class="sub">&middot; {{ g.total|euros }}</span></h3>
+        <ul class="chk">
+          {% for ln in g.lineas %}
+          <li><input type="checkbox" id="l{{ loop.index }}-{{ g.tienda }}-{{ l.clave|replace(':', '-') }}"><label for="l{{ loop.index }}-{{ g.tienda }}-{{ l.clave|replace(':', '-') }}">{{ ln.detalle }} × {{ ln.envases }} <small>({{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %})</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</section>
+
+<section id="lidl" aria-labelledby="h-lidl">
+  <h2 id="h-lidl">Ofertas de Lidl esta semana</h2>
+  <p class="sub">Artículos de Lidl que casan con tu lista. Lidl Plus no se aplica en ninguna cesta.</p>
+  {% if lidl %}
+  <div class="card">
+    <table class="lidl">
+      <thead><tr><th>Producto</th><th>Artículo Lidl</th><th>Precio normal</th><th>Con Lidl Plus</th><th>Frente a la mejor de Dia/Condis</th></tr></thead>
+      <tbody>
+        {% for f in lidl %}{% set a = f.opcion.articulo %}
+        <tr><td data-h="Producto">{{ f.producto }}</td><td data-h="Artículo">{{ a.nombre }}</td>
+          <td data-h="Normal" class="nowrap">{{ f.opcion.coste.importe|euros }}</td>
+          <td data-h="Lidl Plus" class="nowrap">{{ a.precio_socio|euros if a.precio_socio is not none else '-' }}</td>
+          <td data-h="Diferencia">{% if f.dif is none %}Sin opción en Dia/Condis{% elif f.dif < 0 %}<span class="dif-menos">&#8595; {{ (-f.dif)|euros }} más barato</span>{% elif f.dif > 0 %}<span class="dif-mas">&#8593; {{ f.dif|euros }} más caro</span>{% else %}Igual de caro{% endif %}{% if f.mejor %} (normal) &middot; Mejor de {{ f.mejor.tienda|tienda }}: {{ f.mejor.coste.importe|euros }}{% endif %}{% if f.val.punt is none %}. Sin valoración.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="sub">Sin ofertas de Lidl que casen con tu lista.</p>{% endif %}
+</section>
+
+<section id="basicos" aria-labelledby="h-bas">
+  <h2 id="h-bas">Básicos para mirar en casa</h2>
+  <div class="card">
+    <p class="sub" style="margin-top:0">No se compran por defecto. Mira si te quedan.</p>
+    <ul class="chk">
+      {% for b in informe.basicos %}
+      <li><input type="checkbox" id="b{{ loop.index }}"><label for="b{{ loop.index }}">{{ b.producto }} <small>({{ b.cantidad|cant }})</small></label></li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+
+<footer>Leyenda de valoración: &#10003; Buena (8-10) &middot; &#9650; Regular (5-7) &middot; &#10006; Mala (0-4) &middot; ? Sin datos. Generado el {{ informe.fecha|fecha }}.</footer>
+</div>
+<script>
+{% include "orden.js" %}
+</script>
+</body>
+</html>
