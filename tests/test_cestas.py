@@ -177,3 +177,24 @@ def test_cestas_elegibles():
     for clave, _ in c.elegibles():
         cestas = c.combinada if clave == "combinada" else c.por_tienda[clave]
         assert set(cestas) == {"barata", "saludable"}
+
+
+def test_alternativas_ignoran_articulos_que_no_casan_con_el_termino():
+    """Un artículo buscado para «parmesano cuña» que no es parmesano nunca da opción tm7."""
+    trans = cargar_transformaciones(RAIZ / "config" / "transformaciones.csv")
+    patata = art("lidl", "Patata granel", Cantidad(1000, "g"), 1.0)
+    cuna = art("dia", "Parmesano cuña", Cantidad(200, "g"), 3.5)
+    p = prod(1, "Parmesano", Cantidad(80, "g"), alt="parmesano cuña")
+    ops = opciones_alternativas(p, {"parmesano cuña": [patata, cuna]}, {}, trans)
+    assert [o.tienda for o in ops] == ["dia"]
+
+
+def test_casera_ignora_ingredientes_que_no_casan():
+    recetas = cargar_recetas(RAIZ / "config" / "recetas.yaml")
+    leche = art("dia", "Leche entera", Cantidad(1000, "ml"), 0.95)
+    mal = art("lidl", "Detergente líquido", Cantidad(1000, "ml"), 0.5)
+    yogur = art("dia", "Yogur natural pack 4", Cantidad(4, "ud"), 1.20)
+    ops = opciones_alternativas(
+        prod(1, "Yogur natural", Cantidad(8, "ud")),
+        {"leche entera": [leche, mal], "yogur natural": [yogur]}, recetas, [])
+    assert [o.tienda for o in ops] == ["dia"]

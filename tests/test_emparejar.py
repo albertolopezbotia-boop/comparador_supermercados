@@ -241,3 +241,38 @@ def test_porcentaje_del_producto_sin_el_en_el_articulo_va_a_revisar():
     assert s1 == 100 and not r1
     (_, s2, r2), = candidatos(p, [_articulo("Queso fresco batido Dia 500 g")])
     assert r2 and s2 < 100
+
+
+# --- reglas generales de la tarea 18a, ronda 3 ---
+
+RONDA3_RECHAZAR = [
+    ("Arándanos", "YOGUR GRANGES MONTSENY CABRA ARANDANOS 125 G"),
+    ("Arándanos", "QUESO LE ROULE ARANDANOS 125 G"),
+    ("Calabacín", "CALABACÍN MAHESO FRIES PALITOS 300 G"),
+    ("Arroz integral", "TORTITAS BICENTURY ARROZ INTEGRAL 130 G"),
+    ("Espinaca baby", "ENSALADA HC ESPINACA BABY 100 G"),
+    ("Bebida de coco", "BEBIDA YOSOY ARROZ Y COCO 1 L"),
+    ("Tomate", "Tomates y pimientos"),
+    ("Salmón", "SALMON ROYAL AHUM. ISLANDIA 60 G"),
+    ("Salmón", "Suprema Findus salmón 200 g"),
+    ("Salmón", "Salmón teriyaki 250 g"),
+    ("Pechuga de pollo", "Pechuga de pollo 95% Dia Nuestra Alacena 120 g"),
+]
+RONDA3_ACEPTAR = [
+    ("Yogur natural", "Danone yogur natural 4 x 125 g"),
+    ("Yogur natural", "Alpro yogur natural"),
+    ("Salmón", "Salmón en porciones Norway seafood 500 g"),
+    ("Pan integral", "Pan de molde 100% integral Bimbo 460 g"),
+    ("Yogur natural 0 %", "Yogur natural 0% Danone"),
+    ("Yogur natural", "Yogur natural 0% Danone"),
+]
+
+
+@pytest.mark.parametrize("producto, nombre", RONDA3_RECHAZAR)
+def test_ronda3_se_rechaza(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)]) == []
+
+
+@pytest.mark.parametrize("producto, nombre", RONDA3_ACEPTAR)
+def test_ronda3_se_acepta(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)])

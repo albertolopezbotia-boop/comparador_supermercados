@@ -202,7 +202,7 @@ class Condis:
 
     def ficha(self, articulo: Articulo) -> Ficha:
         # La API da la URL con «%» sin codificar («100%integral»): la web responde 400
-        return extraer_ficha(self._get(articulo.url.replace("%", "%25")))
+        return extraer_ficha(self._get(re.sub(r"%(?![0-9A-Fa-f]{2})", "%25", articulo.url)))
 
     def verificacion_resuelta(self) -> bool:
         return "condis" in (self._pagina.title() or "").lower()

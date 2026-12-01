@@ -298,7 +298,7 @@ def test_casera_varios_lotes_igual_que_cestas(tmp_path):
     from dataclasses import replace
     recetas = cargar_recetas(CONFIG / "recetas.yaml")
     arts = {"leche entera": [articulo("dia", "Leche entera", 0.83, contenido=Cantidad(1000, "ml"))],
-            "yogur natural": [articulo("dia", "Yogur suelto", 0.37, contenido=Cantidad(1, "ud"))]}
+            "yogur natural": [articulo("dia", "Yogur natural suelto", 0.37, contenido=Cantidad(1, "ud"))]}
     informe = _informe()
     casera = opciones_alternativas(PRODUCTOS[0], arts, recetas, [])[0]
     assert casera.tipo == "casera"

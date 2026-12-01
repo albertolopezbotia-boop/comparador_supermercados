@@ -11,6 +11,7 @@ from typing import Literal
 import yaml
 
 from comparador.costes import Coste, _norm, cantidad_envase, coste_semana, redondear
+from comparador.emparejar import candidatos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.salud.valorar import Valoracion
 
@@ -108,6 +109,19 @@ def _peor(valoraciones: list[Valoracion]) -> Valoracion:
     return min(valoraciones, key=lambda v: v.puntuacion)
 
 
+def _que_casan(termino: str, articulos: list[Articulo]) -> list[Articulo]:
+    """Artículos que el emparejado acepta para el término («a/b» vale con cualquiera de sus partes)."""
+    buenos: list[Articulo] = []
+    for parte in (p.strip() for p in termino.split("/")):
+        if not parte:
+            continue
+        pseudo = ProductoLista(0, parte, Cantidad(1, "ud"), "", None, True, "")
+        for a, _, _ in candidatos(pseudo, articulos, maximo=len(articulos)):
+            if a not in buenos:
+                buenos.append(a)
+    return buenos
+
+
 def opciones_alternativas(
     producto: ProductoLista,
     articulos_por_termino: dict[str, list[Articulo]],
@@ -133,7 +147,7 @@ def opciones_alternativas(
     termino = producto.alternativa_tm7 or (t.alternativa if t else None)
     if termino:
         preparacion = t.preparacion if t else "preparar en TM7"
-        mejores = _mas_barato_por_tienda(articulos_por_termino.get(termino, []),
+        mejores = _mas_barato_por_tienda(_que_casan(termino, articulos_por_termino.get(termino, [])),
                                          producto.cantidad, vida_util_semanas, pesos,
                                          producto.unidad_lista)
         for tienda, (a, c) in mejores.items():
@@ -150,7 +164,7 @@ def _casera(producto, receta, articulos_por_termino, valorar_articulo) -> list[O
     por_ingrediente = []  # por ingrediente: {tienda: (articulo, coste del lote)}
     for ing in receta["ingredientes"]:
         mejores: dict[str, tuple[Articulo, float]] = {}
-        for a in articulos_por_termino.get(ing["termino"], []):
+        for a in _que_casan(ing["termino"], articulos_por_termino.get(ing["termino"], [])):
             envase = cantidad_envase(ing["unidad"], a)
             if not a.disponible or a.al_peso or not envase:
                 continue

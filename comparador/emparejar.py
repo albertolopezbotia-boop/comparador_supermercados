@@ -83,6 +83,28 @@ def _config() -> tuple[dict[str, list[str]], list[list[str]], dict[str, float]]:
 
 
 @lru_cache(maxsize=1)
+def _tipos() -> frozenset[str]:
+    """Sustantivos de tipo de producto (yogur, queso, tortita...) de `tipos_producto`."""
+    datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
+    return frozenset(p for e in datos.get("tipos_producto") or [] for p in _palabras(str(e)))
+
+
+def _tipo_inicial_ajeno(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
+    """«Tortitas de arroz»: el artículo empieza por un tipo de producto que no es el pedido.
+
+    «Queso parmesano» (el producto justo después del tipo) sí vale.
+    """
+    contenido = [i for i, w in enumerate(palabras) if w not in _VACIAS]
+    if not contenido:
+        return False
+    primera = palabras[contenido[0]]
+    if not (_formas(primera) & _tipos()) or _mejor(primera, ptoks, fuzzy):
+        return False
+    siguiente = palabras[contenido[0] + 1 : contenido[0] + 2]
+    return not (siguiente and _mejor(siguiente[0], ptoks, fuzzy))
+
+
+@lru_cache(maxsize=1)
 def _ignoradas() -> frozenset[str]:
     datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
     lista = (datos.get("emparejamiento") or {}).get("palabras_ignoradas", _IGNORADAS_DEFECTO)
@@ -149,14 +171,17 @@ def _conector_tras_nucleo(ptoks: list[str], palabras: list[str], fuzzy: float) -
 
 
 def _mezcla(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
-    """«Coco y lemon», «tomate y pimiento»: el producto es uno de varios sabores/ingredientes."""
+    """«Coco y lemon», «arroz y coco»: el producto es uno de los dos lados de una mezcla."""
     for i, w in enumerate(palabras):
-        if w not in _LISTADO or i == 0 or not _mejor(palabras[i - 1], ptoks, fuzzy):
+        if w not in _LISTADO or i == 0:
             continue
         j = i + 1
         while j < len(palabras) and palabras[j] in _ARTICULOS:
             j += 1
-        if j < len(palabras) and not _mejor(palabras[j], ptoks, fuzzy):
+        if j >= len(palabras):
+            continue
+        antes, despues = _mejor(palabras[i - 1], ptoks, fuzzy), _mejor(palabras[j], ptoks, fuzzy)
+        if bool(antes) != bool(despues):
             return True
     return False
 
@@ -169,6 +194,13 @@ def _falta_porcentaje(producto: str, articulo: str) -> bool:
     pedidos = {m.replace(",", ".") for m in _PORCENTAJE.findall(producto)}
     dados = {m.replace(",", ".") for m in _PORCENTAJE.findall(articulo)}
     return bool(pedidos - dados)
+
+
+def _porcentaje_ajeno(producto: str, articulo: str) -> bool:
+    """El artículo trae un porcentaje que no es del producto ni 0 % ni 100 % («pechuga 95 %»)."""
+    pedidos = {m.replace(",", ".") for m in _PORCENTAJE.findall(producto)}
+    dados = {m.replace(",", ".") for m in _PORCENTAJE.findall(articulo)}
+    return any(float(d) not in (0.0, 100.0) for d in dados - pedidos)
 
 
 def _penalizacion(
@@ -208,6 +240,8 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
             niveles[0] == 0
             or _es_ingrediente(ptoks, art_palabras, fuzzy)
             or _mezcla(ptoks, art_palabras, fuzzy)
+            or _tipo_inicial_ajeno(ptoks, art_palabras, fuzzy)
+            or _porcentaje_ajeno(producto.producto, articulo.nombre)
         ):
             continue
         cobertura = sum(1 for n in niveles if n) / len(ptoks)
