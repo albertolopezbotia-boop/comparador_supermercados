@@ -202,6 +202,11 @@ def test_sin_gluten_no_oculta_lo_siguiente(reglas):
     assert v.motivos == ["azúcar añadido", "aceite refinado (palma)"]
 
 
+def test_ingrediente_concreto_tras_alegacion_penaliza(reglas):
+    v = valorar("sin azúcares añadidos, aceite de girasol", False, reglas)
+    assert v.motivos == ["aceite refinado (girasol)"]
+
+
 def test_negacion_se_detiene_en_el_primer_no_penalizable(reglas):
     v = valorar("sin azúcares añadidos, cacao, aceite de girasol", False, reglas)
     assert v.motivos == ["aceite refinado (girasol)"]

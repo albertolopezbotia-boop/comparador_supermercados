@@ -51,6 +51,23 @@ elaborados:
   - zumo*
   - batido*
 
+# Palabras genéricas de las alegaciones («sin colorantes, conservantes ni aromas»): una
+# negación continúa por la enumeración mientras los elementos sean de esta lista. Un
+# ingrediente concreto (aceite de girasol, azúcar, E-202...) corta la negación.
+negacion_continua:
+  - colorante*
+  - conservante*
+  - aroma*
+  - edulcorante*
+  - azúcares
+  - grasas hidrogenadas
+  - potenciador*
+  - aditivo*
+  - gluten
+  - lactosa
+  - alérgeno*
+  - grasas trans
+
 categorias:
   # --- Fuertes (-4) ---
   azucares:

@@ -46,6 +46,7 @@ class Reglas:
     motivo_ingredientes: str
     secciones_frescas: set[str]
     elaborados: list[re.Pattern]
+    negacion_continua: list[re.Pattern] = field(default_factory=list)
 
 
 def _norm(texto: str) -> str:
@@ -95,6 +96,7 @@ def cargar_reglas(ruta: Path) -> Reglas:
         motivo_ingredientes=im["motivo"],
         secciones_frescas={_norm(s).strip() for s in d["secciones_frescas"]},
         elaborados=[_patron(p) for p in d["elaborados"]],
+        negacion_continua=[_patron(p) for p in d.get("negacion_continua", [])],
     )
 
 
@@ -136,16 +138,11 @@ def _segmento(t: str, ini: int, fin: int) -> str:
     return t[a + 1:(min(cortes) if cortes else len(t))]
 
 
-def _es_termino_penalizable(t: str, a: int, b: int, reglas: "Reglas") -> bool:
-    if _CODIGO_E.search(t, a, b):
-        return True
-    return any(pat.search(t, a, b) for cat in reglas.categorias for _, pat in cat.frases)
-
-
 def _zonas_negadas(t: str, reglas: "Reglas") -> list[tuple[int, int]]:
-    """Zonas anuladas por «sin», «no contiene»...: el elemento siguiente y, solo si ese
-    elemento es un término penalizable, los siguientes separados por coma, «ni», «y» u
-    «o» que también lo sean (se detiene en el primero que no)."""
+    """Zonas anuladas por «sin», «no contiene»...: el elemento siguiente y, tras él, los
+    elementos separados por coma, «ni», «y» u «o» mientras sean palabras genéricas de
+    `negacion_continua` («colorantes», «gluten»...). Un ingrediente concreto detiene la
+    negación y se evalúa con normalidad."""
     zonas = []
     for m in _NEGACION.finditer(t):
         fin = _FIN_FRASE.search(t, m.end())
@@ -153,8 +150,11 @@ def _zonas_negadas(t: str, reglas: "Reglas") -> list[tuple[int, int]]:
         ini = m.end()
         for sep in list(_SEPARADOR.finditer(t, ini, limite)) + [None]:
             fin_item = sep.start() if sep else limite
-            zonas.append((ini, fin_item))
-            if sep is None or not _es_termino_penalizable(t, ini, fin_item, reglas):
+            if ini == m.end() or any(p.search(t, ini, fin_item) for p in reglas.negacion_continua):
+                zonas.append((ini, fin_item))
+            else:
+                break
+            if sep is None:
                 break
             ini = sep.end()
     return zonas
