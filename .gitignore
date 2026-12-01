@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+salidas/
+*.sqlite
+.pytest_cache/
+tests/fixtures/**/*.har
+.superpowers/
