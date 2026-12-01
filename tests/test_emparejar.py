@@ -1,0 +1,102 @@
+import json
+from pathlib import Path
+
+from comparador.emparejar import candidatos, puntuar
+from comparador.modelo import Articulo, Cantidad, ProductoLista
+from comparador.tiendas import condis, lidl
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _producto(nombre: str) -> ProductoLista:
+    return ProductoLista(1, nombre, Cantidad(1, "ud"), "Despensa", None, True, "")
+
+
+def _articulo(nombre: str, marca: str | None = None, categoria: str | None = None) -> Articulo:
+    return Articulo(
+        "Test", nombre, nombre, marca, "", None, False, 1.0, None, False, None,
+        None, True, "", categoria, None, "2026-01-01T00:00:00",
+    )
+
+
+def test_tomate_cherry_prefiere_el_tomate_a_la_salsa():
+    p = _producto("Tomate cherry")
+    cherry = _articulo("Tomate cherry 500g")
+    salsa = _articulo("Salsa de tomate receta artesana")
+    assert puntuar(p, cherry) > puntuar(p, salsa)
+    res = candidatos(p, [salsa, cherry])
+    assert res[0][0] is cherry
+    assert salsa not in [a for a, _, _ in res]
+
+
+def test_tomate_no_se_deja_enganar_por_ingrediente():
+    p = _producto("Tomate")
+    assert puntuar(p, _articulo("Salsa de tomate")) < 60
+    assert puntuar(p, _articulo("Pizza de tomate")) < 60
+    assert puntuar(p, _articulo("Tomate pera")) >= 75
+
+
+def test_garbanzos_cocidos_descarta_secos():
+    p = _producto("Garbanzos cocidos")
+    assert candidatos(p, [_articulo("Garbanzos secos")]) == []
+    assert candidatos(p, [_articulo("Garbanzos cocidos 400 g")])
+
+
+def test_yogur_natural_marca_blanca_y_danone_por_igual():
+    p = _producto("Yogur natural")
+    a = _articulo("Yogur natural", marca="Hacendado")
+    b = _articulo("Yogur natural", marca="Danone")
+    assert puntuar(p, a) == puntuar(p, b)
+    assert puntuar(p, a) >= 75
+
+
+def test_parmesano_empareja_con_grana_padano_por_sinonimos():
+    p = _producto("Parmesano")
+    res = candidatos(p, [_articulo("Grana Padano rallado")])
+    assert len(res) == 1 and res[0][1] >= 60
+
+
+def test_judia_verde_y_bebida_de_coco_por_sinonimos():
+    assert puntuar(_producto("Judía verde"), _articulo("Judías verdes planas")) >= 75
+    assert puntuar(_producto("Bebida de coco"), _articulo("Coco bebida 1 L")) >= 60
+
+
+def test_acentos_y_mayusculas_no_importan():
+    assert puntuar(_producto("Canónigos"), _articulo("CANONIGOS bolsa 100 g")) >= 75
+
+
+def test_producto_sin_candidatos():
+    p = _producto("Tomate cherry")
+    assert candidatos(p, [_articulo("Detergente líquido ropa"), _articulo("Taladro 500W")]) == []
+
+
+def test_revisar_cuando_puntuacion_menor_de_75_y_orden():
+    p = _producto("Atún al natural")
+    a = _articulo("Atún al natural lata")
+    b = _articulo("Atún al natural lata")
+    res = candidatos(p, [a, b])
+    assert [r[0] for r in res] == [a, b]  # empate: orden de entrada
+    assert all(not r[2] for r in res)
+    res2 = candidatos(_producto("Judía verde"), [_articulo("Judías verdes")], umbral=0)
+    assert isinstance(res2[0][2], bool)
+
+
+def test_maximo():
+    p = _producto("Tomate")
+    arts = [_articulo(f"Tomate {i}") for i in range(10)]
+    assert len(candidatos(p, arts, maximo=3)) == 3
+
+
+def test_lidl_sin_resultados_no_da_candidatos():
+    datos = json.loads((FIXTURES / "lidl" / "api_busqueda_sin_resultados.json").read_text("utf-8"))
+    arts = lidl.extraer_articulos_json(datos, "2026-01-01T00:00:00")
+    assert candidatos(_producto("Tomate cherry"), arts) == []
+
+
+def test_condis_tomate_no_elige_tomate_frito():
+    datos = json.loads((FIXTURES / "condis" / "api_busqueda_tomate.json").read_text("utf-8"))
+    arts = condis.extraer_articulos_json(datos, "2026-01-01T00:00:00")
+    for _, _, _ in candidatos(_producto("Tomate"), arts):
+        pass
+    nombres = [a.nombre.lower() for a, _, _ in candidatos(_producto("Tomate"), arts)]
+    assert not any("frito" in n or "salsa" in n for n in nombres)
