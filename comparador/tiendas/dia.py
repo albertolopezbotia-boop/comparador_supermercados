@@ -5,7 +5,7 @@ import re
 from datetime import datetime
 from urllib.parse import quote
 
-from comparador.formatos import interpretar_formato
+from comparador.formatos import interpretar_contenido, interpretar_formato
 from comparador.modelo import Articulo, Ficha
 from comparador.tiendas.base import (
     TiendaFallida, VerificacionPendiente, clasificar_estado, fetch_json,
@@ -33,10 +33,19 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
     nombre = item["display_name"]
     contenido, al_peso = interpretar_formato(nombre)
     precio = precios["price"]
-    if not al_peso and re.search(r"\baprox\b", nombre, re.IGNORECASE):
+    por_kilo = precios.get("price_per_unit")
+    granel = al_peso
+    if granel:
+        # «granel 900 g aprox.» es una pieza de ~900 g al precio de la pieza;
+        # solo sin peso en el nombre se vende al peso y el precio es el €/kg.
+        contenido = interpretar_contenido(nombre)
+        al_peso = contenido is None
+        if al_peso and por_kilo is not None:
+            precio = por_kilo
+    if not granel and not al_peso and re.search(r"\baprox\b", nombre, re.IGNORECASE):
         # «aprox.» con peso en el nombre y precio de pieza: es un envase normal;
         # sin peso, o con precio igual al €/kg (suelto), se vende al peso.
-        if contenido is None or precio == precios.get("price_per_unit"):
+        if contenido is None or precio == por_kilo:
             contenido, al_peso = None, True
     precio_socio = None
     if precios.get("is_club_price"):

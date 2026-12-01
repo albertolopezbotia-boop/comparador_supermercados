@@ -33,19 +33,24 @@ def _medida(valor: str, unidad: str, veces: int = 1) -> Cantidad:
     return Cantidad(int(total) if total == int(total) else total, base)
 
 
+def interpretar_contenido(texto: str) -> Cantidad | None:
+    """Contenido del texto ignorando «granel»: peso/volumen antes que recuento."""
+    if m := _RE_MULT.search(texto):
+        return _medida(m.group(2), m.group(3), int(m.group(1)))
+    if m := _RE_MEDIDA.search(texto):
+        return _medida(m.group(1), m.group(2))
+    if m := _RE_UDS.search(texto):
+        return Cantidad(int(m.group(1)), "ud")
+    if _RE_DOCENA.search(texto):
+        return Cantidad(12, "ud")
+    return None
+
+
 def interpretar_formato(texto: str) -> tuple[Cantidad | None, bool]:
     """Devuelve (contenido, al_peso). El peso/volumen prevalece sobre el recuento."""
     if _RE_GRANEL.search(texto):
         return None, True
-    if m := _RE_MULT.search(texto):
-        return _medida(m.group(2), m.group(3), int(m.group(1))), False
-    if m := _RE_MEDIDA.search(texto):
-        return _medida(m.group(1), m.group(2)), False
-    if m := _RE_UDS.search(texto):
-        return Cantidad(int(m.group(1)), "ud"), False
-    if _RE_DOCENA.search(texto):
-        return Cantidad(12, "ud"), False
-    return None, False
+    return interpretar_contenido(texto), False
 
 
 def interpretar_precio(texto: str) -> float:

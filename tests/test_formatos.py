@@ -1,6 +1,6 @@
 import pytest
 
-from comparador.formatos import interpretar_formato, interpretar_precio
+from comparador.formatos import interpretar_contenido, interpretar_formato, interpretar_precio
 from comparador.modelo import Cantidad
 
 
@@ -68,3 +68,9 @@ def test_precio_primer_numero():
 def test_precio_sin_numero(texto):
     with pytest.raises(ValueError, match="precio"):
         interpretar_precio(texto)
+
+
+def test_interpretar_contenido_ignora_granel():
+    assert interpretar_contenido("Tomate pera granel 900 g aprox.") == Cantidad(900, "g")
+    assert interpretar_contenido("Tomate a granel") is None
+    assert interpretar_formato("Tomate pera granel 900 g aprox.") == (None, True)

@@ -11,7 +11,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from urllib.parse import quote
 
-from comparador.formatos import interpretar_formato, interpretar_precio
+from comparador.formatos import interpretar_contenido, interpretar_formato, interpretar_precio
 from comparador.modelo import Articulo, Ficha
 from comparador.tiendas.base import (
     JS_FETCH, TiendaFallida, VerificacionPendiente, clasificar_estado,
@@ -62,6 +62,9 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
     nombre = " ".join(item["description"].split())
     contenido, al_peso = interpretar_formato(nombre)
     precio_unidad_base = _precio_unidad_base(item.get("pum"))
+    if al_peso:  # «granel»: con peso en el nombre es un envase
+        contenido = interpretar_contenido(nombre)
+        al_peso = contenido is None
     if contenido is None and not al_peso and (
             item.get("variable_weight") == 1 or _RE_APROX.search(nombre)):
         al_peso = True  # peso variable sin peso en el nombre

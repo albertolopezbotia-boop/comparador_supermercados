@@ -85,6 +85,12 @@ def test_sin_peso_en_el_nombre_es_al_peso_con_precio_por_kilo():
     assert a.al_peso and a.precio == 3.0
 
 
+def test_granel_con_peso_en_el_nombre_es_envase():
+    a = uno(description="TOMATE PERA GRANEL 900 G APROX.", variable_weight=1,
+            price={"current": 2.24, "regular": 2.24}, pum="2,49€/Kg")
+    assert a.contenido == Cantidad(900, "g") and not a.al_peso and a.precio == 2.24
+
+
 def test_al_peso_sin_pum_se_descarta():
     datos = {"catalog": {"content": [sintetico(description="TOMATE RAMA", variable_weight=1,
                                                pum=None), sintetico()]}}
@@ -353,16 +359,6 @@ def test_verificacion_resuelta_solo_inspecciona():
     assert p.visitas == ["https://compraonline.condis.es/"]
 
 
-@pytest.mark.en_vivo
-def test_en_vivo_buscar_tomate():
-    from comparador.tiendas.base import abrir_navegador
-    import tempfile
-    with tempfile.TemporaryDirectory() as d, abrir_navegador(Path(d)) as ctx:
-        t = Condis()
-        t.preparar(ctx)
-        assert len(t.buscar("tomate")) > 0
-
-
 def test_buscar_cae_a_request_si_fetch_falla_por_cors():
     class Peticion:
         def __init__(self):
@@ -378,3 +374,13 @@ def test_buscar_cae_a_request_si_fetch_falla_por_cors():
     arts = condis_con(p).buscar("hummus")
     assert len(arts) == 6
     assert "query=hummus" in p.request.urls[0] and "store=718" in p.request.urls[0]
+
+
+@pytest.mark.en_vivo
+def test_en_vivo_buscar_tomate():
+    from comparador.tiendas.base import abrir_navegador
+    import tempfile
+    with tempfile.TemporaryDirectory() as d, abrir_navegador(Path(d)) as ctx:
+        t = Condis()
+        t.preparar(ctx)
+        assert len(t.buscar("tomate")) > 0

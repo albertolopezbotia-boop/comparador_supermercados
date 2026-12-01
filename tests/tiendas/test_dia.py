@@ -66,11 +66,28 @@ def test_aprox_con_peso_y_precio_de_pieza_es_envase():
     assert a.precio == 3.98 and a.precio_unidad_base == 9.95
 
 
-def test_granel_al_peso():
+def test_granel_con_peso_en_el_nombre_es_envase():
     arts = extraer_articulos(leer("busqueda_tomate.html"), FECHA)
-    a = next(x for x in arts if x.nombre == "Tomate ensalada granel 1 Kg aprox.")
-    assert a.al_peso and a.contenido is None
+    por_nombre = {x.nombre: x for x in arts}
+    a = por_nombre["Tomate pera granel 900 g aprox."]
+    assert a.contenido == Cantidad(900, "g") and not a.al_peso
+    assert a.precio == 2.24 and a.precio_unidad_base == 2.49
+    a = por_nombre["Pimiento verde freír granel 500 g aprox."]
+    assert a.contenido == Cantidad(500, "g") and not a.al_peso
+    assert a.precio == 1.5 and a.precio_unidad_base == 2.99
+    a = por_nombre["Tomate ensalada granel 1 Kg aprox."]
+    assert a.contenido == Cantidad(1000, "g") and not a.al_peso
     assert a.precio == 2.89
+
+
+def test_granel_sin_peso_es_al_peso_con_precio_por_kilo():
+    item = {"display_name": "Tomate a granel", "sku_id": "2", "url": "/p/2",
+            "brand": "", "units_in_stock": 5, "l2_category_description": "Tomates",
+            "prices": {"price": 1.1, "price_per_unit": 2.89, "measure_unit": "KILO",
+                       "discount_percentage": 0, "is_promo_price": False}}
+    a = extraer_articulos_json({"search_items": [item]}, FECHA)[0]
+    assert a.al_peso and a.contenido is None
+    assert a.precio == 2.89 and a.precio_unidad_base == 2.89
 
 
 def test_api_json_mapea_igual_que_html():
