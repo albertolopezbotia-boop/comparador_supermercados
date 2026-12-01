@@ -55,3 +55,23 @@ def test_podar_json_busqueda_quita_analitica():
          "gridbox": {"data": {"fullTitle": "T", "searchHubClicks": "c", "price": {"price": 2}}}}]})
     r = j.loads(podar_json_busqueda(crudo))
     assert r == {"numFound": 1, "items": [{"code": "1", "gridbox": {"data": {"fullTitle": "T", "price": {"price": 2}}}}]}
+
+
+def test_limpiar_html_redacta_ids_escapados_de_condis():
+    s = r'{\"customerId\":\"cf8e-1\",\"ssId\":\"0e54\",\"sessionIdInformation\":\"edf8\",\"token\":\"\",\"brand\":\"Condis\"}'
+    assert valores_sin_limpiar(s) == ["customerId", "ssId", "sessionIdInformation"]
+    r = limpiar_html(s)
+    assert r"\"customerId\":\"REDACTED\"" in r and r"\"token\":\"\"" in r and r"\"brand\":\"Condis\"" in r
+    assert "cf8e-1" not in r and "edf8" not in r
+    assert valores_sin_limpiar(r) == []
+
+
+def test_podar_json_condis_quita_seguimiento_y_facetas():
+    import json as j
+
+    from tests.fixtures.limpiar import podar_json_condis
+
+    crudo = j.dumps({"catalog": {"numFound": 1, "facets": [{"x": 1}], "content": [
+        {"id": "1", "tagging": {"click": "u"}, "price": {"current": 1.5, "regular": 2}}]}})
+    assert j.loads(podar_json_condis(crudo)) == {"catalog": {"numFound": 1, "content": [
+        {"id": "1", "price": {"current": 1.5, "regular": 2}}]}}

@@ -5,6 +5,9 @@ Uso:
     python tests/fixtures/limpiar.py --recortar-lidl-busqueda FICHERO.html [...]
     python tests/fixtures/limpiar.py --recortar-lidl-ficha FICHERO.html [...]
     python tests/fixtures/limpiar.py --podar-json FICHERO.json [...]
+    python tests/fixtures/limpiar.py --podar-condis-json FICHERO.json [...]
+    python tests/fixtures/limpiar.py --recortar-condis-ficha FICHERO.html [...]
+    python tests/fixtures/limpiar.py --compactar-condis-busqueda FICHERO.html [...]
 
 Los modos --recortar/--podar reducen el fixture a lo que lleva datos de producto.
 """
@@ -24,6 +27,9 @@ _RE_IDS = re.compile(r'"(%s)"\s*:\s*(?:%s)' % ("|".join(_IDS), _VALOR))
 _RE_AK = re.compile(r'"(%s)"\s*:\s*(?:%s)' % ("|".join(re.escape(k) for k in _AKAMAI), _VALOR))
 _RE_COOKIE = re.compile(r'(\b(?:%s)=)[^;"\\\s<]+' % "|".join(_COOKIES))
 _RE_COOKIE_JSON = re.compile(r'"(%s)"\s*:\s*"(?:[^"\\]|\\.)+"' % "|".join(_COOKIES))
+# Condis: el estado de Next.js va como cadena JSON escapada (\"clave\":\"valor\") dentro de <script>.
+_IDS_ESCAPADOS = ("customerId", "sessionIdInformation", "ssId", "token", "sessionToken")
+_RE_IDS_ESC = re.compile(r'\\"(%s)\\":\\"([^\\"]*)\\"' % "|".join(_IDS_ESCAPADOS))
 
 
 def limpiar_html(texto: str) -> str:
@@ -31,6 +37,7 @@ def limpiar_html(texto: str) -> str:
     texto = _RE_AK.sub(lambda m: '"%s":""' % m.group(1), texto)
     texto = _RE_COOKIE.sub(lambda m: m.group(1) + "REDACTED", texto)
     texto = _RE_COOKIE_JSON.sub(lambda m: '"%s":"REDACTED"' % m.group(1), texto)
+    texto = _RE_IDS_ESC.sub(lambda m: '\\"%s\\":\\"%s\\"' % (m.group(1), "REDACTED" if m.group(2) else ""), texto)
     return texto
 
 
@@ -58,6 +65,28 @@ def podar_json(obj, claves=CLAVES_ANALITICA):
     if isinstance(obj, list):
         return [podar_json(v, claves) for v in obj]
     return obj
+
+
+# Condis (api.empathy.co): URLs de seguimiento por producto y facetas de filtros.
+CLAVES_ANALITICA_CONDIS = ("tagging", "facets")
+PATRONES_FICHA_CONDIS = (
+    r'<h1[^>]*>.*?</h1>',
+    r'<script>self\.__next_f\.push\((?:(?!</script>).)*productInformation(?:(?!</script>).)*</script>',
+)
+
+
+def podar_json_condis(texto: str) -> str:
+    """Poda una respuesta de la API de busqueda de Condis (Empathy)."""
+    datos = podar_json(json.loads(texto), CLAVES_ANALITICA_CONDIS)
+    return json.dumps(datos, ensure_ascii=False, separators=(",", ":"))
+
+
+def compactar_condis_busqueda(texto: str) -> str:
+    """Quita de las tarjetas de producto de Condis lo que no lleva datos (imagenes, botones, estilos)."""
+    texto = re.sub(r"<svg.*?</svg>", "", texto, flags=re.S)
+    texto = re.sub(r"<button.*?</button>", "", texto, flags=re.S)
+    texto = re.sub(r'\s(?:srcset|style|loading|decoding|data-nimg|width|height)="[^"]*"', "", texto)
+    return texto
 
 
 def _quitar_regiones_repetidas(items_datos: list[dict]) -> None:
@@ -116,6 +145,9 @@ def valores_sin_limpiar(texto: str) -> list[str]:
     for m in _RE_COOKIE_JSON.finditer(texto):
         if not m.group(0).endswith('"REDACTED"'):
             malos.append(m.group(1))
+    for m in _RE_IDS_ESC.finditer(texto):
+        if m.group(2) not in ("", "REDACTED"):
+            malos.append(m.group(1))
     return malos
 
 
@@ -132,6 +164,12 @@ if __name__ == "__main__":
             texto = recortar_html(texto, PATRONES_FICHA)
         elif modo == "--podar-json":
             texto = podar_json_busqueda(texto)
+        elif modo == "--podar-condis-json":
+            texto = podar_json_condis(texto)
+        elif modo == "--recortar-condis-ficha":
+            texto = recortar_html(texto, PATRONES_FICHA_CONDIS)
+        elif modo == "--compactar-condis-busqueda":
+            texto = compactar_condis_busqueda(texto)
         elif modo is not None:
             raise SystemExit(f"modo desconocido: {modo}")
         ruta.write_text(limpiar_html(texto), encoding="utf-8", newline="")
