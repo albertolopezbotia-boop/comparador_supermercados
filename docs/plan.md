@@ -63,7 +63,7 @@ class Ficha: ingredientes: str | None; ean: str | None; fuente: str
 
 ---
 
-### Tarea 1: Esqueleto del proyecto, repositorio y agentes — *orquestador*
+### Task 1: Esqueleto del proyecto, repositorio y agentes — *orquestador*
 
 **Ficheros:**
 - Crear: `pyproject.toml`, `.gitignore`, `README.md`, `comparador/__init__.py`, `tests/__init__.py`, `tests/test_humo.py`
@@ -85,7 +85,7 @@ class Ficha: ingredientes: str | None; ean: str | None; fuente: str
   - `verificador-precios`: contrasta una muestra de la salida con la web de cada tienda (solo lectura) y escribe un informe en `docs/`.
 - [ ] **Paso 8:** Commit «chore: esqueleto del proyecto y agentes».
 
-### Tarea 2: Modelo y lista de la compra — *backend*
+### Task 2: Modelo y lista de la compra — *backend*
 
 **Ficheros:** crear `comparador/modelo.py`, `comparador/lista.py`, `config/pesos_medios.csv`, `lista.csv`; test `tests/test_lista.py`.
 
@@ -107,7 +107,7 @@ class Ficha: ingredientes: str | None; ean: str | None; fuente: str
 - [ ] **Paso 5:** Test `test_lista_real_se_lee_entera`: `leer_lista("lista.csv")` devuelve 78 productos sin excepción y 7 con `comprar=False`. Ejecutar todo: PASA.
 - [ ] **Paso 6:** Commit.
 
-### Tarea 3: Interpretar formatos y precios — *backend*
+### Task 3: Interpretar formatos y precios — *backend*
 
 **Ficheros:** crear `comparador/formatos.py`; test `tests/test_formatos.py`.
 
@@ -126,7 +126,7 @@ class Ficha: ingredientes: str | None; ean: str | None; fuente: str
   - Precios: `"1,95 €"` → 1.95; `"2.29€"` → 2.29; `"1.234,50 €"` → 1234.5.
 - [ ] **Paso 2:** Ejecutar: FALLA. **Paso 3:** Implementar con expresiones regulares. «granel», «al peso» y «a granel» → `al_peso`. **Paso 4:** PASA. **Paso 5:** Commit.
 
-### Tarea 4: Almacén SQLite y caché — *backend*
+### Task 4: Almacén SQLite y caché — *backend*
 
 **Ficheros:** crear `comparador/almacen.py`; test `tests/test_almacen.py`.
 
@@ -148,7 +148,7 @@ Esquema: las tablas de `docs/diseno.md` §6.8. Las fechas se pasan como parámet
   - `test_historico_conserva_precios`: dos búsquedas en días distintos dejan dos filas en `precios`.
 - [ ] **Pasos 2–4:** FALLA → implementar → PASA. **Paso 5:** Commit.
 
-### Tarea 5: Base de tiendas, navegador y aislamiento de fallos — *backend*
+### Task 5: Base de tiendas, navegador y aislamiento de fallos — *backend*
 
 **Ficheros:** crear `comparador/tiendas/__init__.py`, `comparador/tiendas/base.py`; test `tests/test_tiendas_base.py`.
 
@@ -167,7 +167,7 @@ Esquema: las tablas de `docs/diseno.md` §6.8. Las fechas se pasan como parámet
   - `test_pausador_respeta_rango`, con un `dormir` falso.
 - [ ] **Pasos 2–4:** FALLA → implementar (alternando tiendas por término) → PASA. **Paso 5:** Commit.
 
-### Tarea 6: Investigación de Dia — *investigador-tiendas*
+### Task 6: Investigación de Dia — *investigador-tiendas*
 
 **Ficheros:** crear `docs/tiendas/dia.md` y `tests/fixtures/dia/busqueda_tomate.html`, `busqueda_clara.html`, `busqueda_sin_resultados.html`, `ficha_hummus.html` y `ficha_tomate_frito.html`.
 
@@ -175,7 +175,7 @@ Esquema: las tablas de `docs/diseno.md` §6.8. Las fechas se pasan como parámet
 - [ ] **Paso 2:** Documentar en `dia.md`: dónde están los artículos (verificar `vike_pageContext` → `INITIAL_STATE.header.searchData.search_items`), qué campos hay y cómo se mapean a `Articulo`, dónde están los ingredientes y el EAN en la ficha, si hace falta CP y cómo se fija, si buscar desde la página con `fetch` a `/api/v1/search-back/...` funciona (enfoque C) o hay que cargar la página (B), y qué señal indica una verificación anti-robot.
 - [ ] **Paso 3:** Commit.
 
-### Tarea 7: Tienda Dia — *backend*
+### Task 7: Tienda Dia — *backend*
 
 **Ficheros:** crear `comparador/tiendas/dia.py`; test `tests/tiendas/test_dia.py`.
 
@@ -191,21 +191,27 @@ Esquema: las tablas de `docs/diseno.md` §6.8. Las fechas se pasan como parámet
 - [ ] **Paso 5:** Test `en_vivo` `test_dia_en_vivo_tomate` (se ejecuta con `pytest -m en_vivo`): devuelve más de 0 artículos con precio > 0.
 - [ ] **Paso 6:** Commit.
 
-### Tareas 8–9: Investigación y tienda Lidl — *investigador-tiendas*, luego *backend*
+### Task 8: Investigación de Lidl — *investigador-tiendas*
 
-Como las Tareas 6 y 7, con `lidl` y `https://www.lidl.es/q/search?q=…`. Además, el investigador documenta:
+Como la Tarea 6, con `lidl` y `https://www.lidl.es/q/search?q=…` (fixtures en `tests/fixtures/lidl/`, documento `docs/tiendas/lidl.md`). Además, el investigador documenta:
 - si la búsqueda muestra todo el surtido de alimentación o solo una parte, comparando 10 productos de la lista;
 - si el precio depende de la tienda o zona y cómo fijar 08830;
 - si la ficha trae ingredientes;
 - cómo distinguir el precio normal del de Lidl Plus.
 
-Test clave: en «tomate», `"Tomate ensalada granel"` sale con `al_peso=True`, `precio == 2.39` (precio sin Lidl Plus) y `precio_socio == 2.29` (o los valores de la fixture guardada).
+### Task 9: Tienda Lidl — *backend*
 
-### Tareas 10–11: Investigación y tienda Condis — *investigador-tiendas*, luego *backend*
+Como la Tarea 7, con `comparador/tiendas/lidl.py`, `tests/tiendas/test_lidl.py` y `class Lidl(Tienda)`. Test clave: en «tomate», `"Tomate ensalada granel"` sale con `al_peso=True`, `precio == 2.39` (precio sin Lidl Plus) y `precio_socio == 2.29` (o los valores de la fixture guardada).
 
-Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador documenta además el CP o la tienda de recogida (08830), la ficha (ingredientes y EAN) y el formato de las promociones. Test clave: `texto_oferta` recoge «Segunda Unidad 50%», y en una oferta «Antes X €», `en_oferta=True` con el precio rebajado.
+### Task 10: Investigación de Condis — *investigador-tiendas*
 
-### Tarea 12: Emparejamiento — *backend*
+Como la Tarea 6, con `https://compraonline.condis.es` (fixtures en `tests/fixtures/condis/`, documento `docs/tiendas/condis.md`). El investigador documenta además el CP o la tienda de recogida (08830), la ficha (ingredientes y EAN) y el formato de las promociones.
+
+### Task 11: Tienda Condis — *backend*
+
+Como la Tarea 7, con `comparador/tiendas/condis.py`, `tests/tiendas/test_condis.py` y `class Condis(Tienda)`. Test clave: `texto_oferta` recoge «Segunda Unidad 50%», y en una oferta «Antes X €», `en_oferta=True` con el precio rebajado.
+
+### Task 12: Emparejamiento — *backend*
 
 **Ficheros:** crear `comparador/emparejar.py` y `config/sinonimos.yaml`; test `tests/test_emparejar.py`.
 
@@ -219,7 +225,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
   - `test_producto_sin_candidatos`: ningún candidato por encima del umbral → `[]`.
 - [ ] **Pasos 2–4:** FALLA → implementar con `rapidfuzz.fuzz.token_set_ratio`, tras normalizar acentos y minúsculas, con una penalización si el artículo tiene palabras excluyentes (`secos`, `salsa`, `frito`…) que el producto no tiene, y un ajuste por categoría → PASA. **Paso 5:** Commit.
 
-### Tarea 13: Valoración saludable y Open Food Facts — *backend*
+### Task 13: Valoración saludable y Open Food Facts — *backend*
 
 **Ficheros:** crear `comparador/salud/valorar.py`, `comparador/salud/open_food_facts.py` y `config/penalizaciones.yaml`; tests `tests/test_valorar.py` y `tests/test_off.py`.
 
@@ -243,7 +249,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
   - OFF: un 503 simulado → `None`; la segunda llamada usa la caché.
 - [ ] **Pasos 2–4:** FALLA → implementar → PASA. **Paso 5:** Commit.
 
-### Tarea 14: Costes, ofertas, alternativas y cestas — *backend*
+### Task 14: Costes, ofertas, alternativas y cestas — *backend*
 
 **Ficheros:** crear `comparador/costes.py`, `comparador/cestas.py`, `config/vida_util.csv`, `config/transformaciones.csv` y `config/recetas.yaml`; tests `tests/test_costes.py` y `tests/test_cestas.py`.
 
@@ -276,7 +282,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
   - `sin_datos` se ordena detrás de los valorados.
 - [ ] **Pasos 4–6:** FALLA → implementar → PASA. **Paso 7:** Commit.
 
-### Tarea 15: Bocetos de la página — *ux* (decisión de Alberto)
+### Task 15: Bocetos de la página — *ux* (decisión de Alberto)
 
 **Ficheros:** crear `docs/ux/boceto.html` (estático, con datos de ejemplo de 5 productos y 3 tiendas) y `docs/ux/notas.md`.
 
@@ -284,7 +290,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
 - [ ] **Paso 2:** El orquestador se lo envía a Alberto. **Esta es una de las pocas paradas: el aspecto lo decide él.** Mientras tanto, el resto de tareas sigue adelante.
 - [ ] **Paso 3:** Aplicar sus cambios y hacer commit.
 
-### Tarea 16: Generación de la página y del CSV — *frontend*
+### Task 16: Generación de la página y del CSV — *frontend*
 
 **Ficheros:** crear `comparador/web/plantilla.html.j2`, `comparador/web/generar.py` y `comparador/salida.py`; tests `tests/test_web.py` y `tests/test_salida.py`.
 
@@ -304,7 +310,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
   - El CSV tiene estas columnas (producto, tienda, opción, artículo, marca, formato, envases, coste_semana, precio_unidad_base, sobra, en_oferta, valoración, motivos, revisar, fecha, url).
 - [ ] **Pasos 2–4:** FALLA → implementar siguiendo el boceto aprobado (o el provisional si Alberto aún no ha contestado) → PASA. **Paso 5:** Commit.
 
-### Tarea 17: Comando principal — *backend*
+### Task 17: Comando principal — *backend*
 
 **Ficheros:** crear `comparador/__main__.py` y `comparador/proceso.py`; test `tests/test_proceso.py`.
 
@@ -316,7 +322,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
 - [ ] **Paso 1:** Test de extremo a extremo con 3 tiendas falsas que leen las fixtures de las Tareas 7, 9 y 11, y 5 productos. Comprueba que se genera el informe, que las tres cestas tienen total y que una tienda falsa que falla aparece en `fallidas`.
 - [ ] **Pasos 2–4:** FALLA → implementar → PASA. **Paso 5:** Commit.
 
-### Tarea 18: Prueba real y verificación — *orquestador* y *verificador-precios*
+### Task 18: Prueba real y verificación — *orquestador* y *verificador-precios*
 
 - [ ] **Paso 1:** Crear `lista_prueba.csv` con los 20 productos de `docs/diseno.md` §6.10 (filtrando `lista.csv`).
 - [ ] **Paso 2:** Ejecutar `.venv\Scripts\python -m comparador --lista lista_prueba.csv`. Si aparece una verificación anti-robot, avisar a Alberto (parada de seguridad). Ajustar el umbral de emparejamiento y los pesos con lo que salga, y anotar las decisiones en el registro.
@@ -324,7 +330,7 @@ Como las Tareas 6 y 7, con `https://compraonline.condis.es`. El investigador doc
 - [ ] **Paso 4:** Ejecutar con `lista.csv` completa dos veces: la primera para llenar la caché y la segunda cronometrada, que debe tardar menos de 10 minutos. Apuntar los dos tiempos.
 - [ ] **Paso 5:** Ejecutar `pytest`: todos pasan. Revisión final de la fase (revisor). Commit.
 
-### Tarea 19: Repositorio en GitHub — *orquestador* (requiere a Alberto)
+### Task 19: Repositorio en GitHub — *orquestador* (requiere a Alberto)
 
 - [ ] **Paso 1:** Pedir a Alberto que cree el repositorio privado (o que instale `gh` e inicie sesión él) y que dé su confirmación para subir.
 - [ ] **Paso 2:** `git remote add origin …` y `git push -u origin main`, solo con su sí.
