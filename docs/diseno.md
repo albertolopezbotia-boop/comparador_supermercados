@@ -106,6 +106,8 @@ La valoración se calcula a partir de la lista de ingredientes, penalizando lo q
 
 La versión TM7 y la hecha en casa se comparan como opciones del mismo producto. Su coste es el de lo que se compra (en la receta, prorrateado por rendimiento) y llevan un aviso de que hay que prepararlas.
 
+**[decidido por Alberto el 01/12/2026]** Las alternativas TM7 y casera son **solo sugerencias**: no entran nunca en las cestas calculadas. Se muestran en su producto, y Alberto puede elegirlas a mano en la página (§6.6).
+
 ### 6.5 Cestas
 
 - **Cesta por tienda**: para cada tienda, la mejor opción de cada producto, en dos versiones: la más barata y la más saludable. Total, valoración media y productos que esa tienda no tiene (marcados, sin inventar su coste).
@@ -113,6 +115,7 @@ La versión TM7 y la hecha en casa se comparan como opciones del mismo producto.
 - **Combinación entre tiendas**: la más barata y la más saludable eligiendo la mejor tienda de cada producto.
 - **Etiquetas comparativas**: «la más barata», «la más saludable», «X € más cara que la más barata», «valoración X/10».
 - Desempates: en la versión saludable, el más barato; en la barata, el más saludable.
+- **Elección de cesta [decidido por Alberto el 01/12/2026]**: no hay cesta fija por defecto. Alberto elige entre las tres cestas (combinación Dia + Condis, solo Dia, solo Condis), cada una en su versión más sana o más barata. La lista de la compra sale de la cesta elegida. Mientras no elija, la página abre en la combinación más sana, y recuerda su última elección en el navegador.
 
 ### 6.6 La página web **[decidido en lo esencial; detalle de UX a cargo del agente UX]**
 
@@ -125,6 +128,15 @@ Un único `comparador_AAAA-MM-DD.html` autocontenido en `salidas/`, que se abre 
 5. **Básicos para mirar en casa**.
 
 Pensada «mobile-first» aunque se valide en el PC. Sin dependencias externas en tiempo de ejecución.
+
+**Aspecto [decidido por Alberto el 01/12/2026]**: el del boceto v2 (`docs/ux/boceto-v2.html`). Es un formato app de una columna con barra de pestañas abajo (Cestas, Productos, Lista, Lidl). Los productos se muestran en tarjetas «cara a cara» con la diferencia en grande, hay chips de filtro con contador y el color principal es verde. Las secciones anteriores se reparten entre esas pestañas.
+
+**Edición en la página [decidido por Alberto el 01/12/2026]**: sobre la cesta elegida, Alberto puede:
+- quitar un producto de la lista;
+- cambiar un producto por otra de sus opciones, incluida su alternativa TM7 o casera (por ejemplo, queso rallado → cuña);
+- reducir o aumentar las unidades (por ejemplo, de 8 a 6 yogures).
+
+Los totales, los envases y la lista se recalculan al momento con JavaScript dentro del propio HTML, sin servidor. Para ello la página lleva incrustados los datos de cada opción: precio por envase, contenido, oferta aplicable y valoración. Los cambios se guardan en el navegador (localStorage, por fecha de la página) y hay un botón para deshacerlos. Si el navegador no guarda nada, la página sigue funcionando sin recordar los cambios. El recálculo de envases y ofertas en JavaScript sigue las mismas reglas que `costes.py`, y un test compara ambos resultados con los mismos datos.
 
 También se genera `resultado.csv` (una fila por producto × tienda × opción) para quien quiera los datos en crudo.
 

@@ -323,7 +323,38 @@ Como la Tarea 7, con `comparador/tiendas/condis.py`, `tests/tiendas/test_condis.
 - [ ] **Paso 1:** Test de extremo a extremo con 3 tiendas falsas que leen las fixtures de las Tareas 7, 9 y 11, y 5 productos. Comprueba que se genera el informe, que las tres cestas tienen total y que una tienda falsa que falla aparece en `fallidas`.
 - [ ] **Pasos 2–4:** FALLA → implementar → PASA. **Paso 5:** Commit.
 
+### Task 20: Alternativas solo como sugerencia y tres cestas elegibles — *backend*
+
+Decisión de Alberto del 01/12/2026 (`docs/diseno.md` §6.4, §6.5).
+
+**Ficheros:** modificar `comparador/cestas.py`; tests en `tests/test_cestas.py`.
+
+- [ ] **Paso 1:** Tests:
+  - `test_alternativas_no_entran_en_cestas`: con una opción casera más barata y más sana que la comprada, ninguna cesta (por tienda ni combinada) contiene opciones de tipo `tm7` o `casera`, pero siguen en `opciones`.
+  - `test_cestas_elegibles`: `Cestas` expone las tres cestas elegibles en orden (combinada, cada tienda completa), cada una con sus versiones `barata` y `saludable`.
+- [ ] **Pasos 2–4:** FALLA → implementar → PASA. **Paso 5:** Commit.
+
+### Task 21: Página con el aspecto del boceto v2 y edición de la lista — *ux* y *frontend*
+
+Decisión de Alberto del 01/12/2026 (`docs/diseno.md` §6.6).
+
+**Ficheros:** modificar `comparador/web/plantilla.html.j2`, `estilos.css`, `orden.js` (o crear `edicion.js`) y `generar.py`; tests en `tests/test_web.py` y `tests/test_edicion_js.py`.
+
+**Interfaces:** la página incrusta un `<script type="application/json" id="datos">` con, por producto, sus opciones: id, tienda, tipo, precio por envase, contenido, al_peso, oferta interpretada, valoración, preparación y cantidad necesaria. Los nombres van escapados para JSON dentro de HTML: `<`, `>` y `&` en forma `<`, `>` y `&`.
+
+- [ ] **Paso 1:** Rehacer la plantilla con el aspecto de `docs/ux/boceto-v2.html`. Pestañas Cestas, Productos, Lista y Lidl. Selector de las tres cestas × más sana/más barata. Tarjetas cara a cara y chips de filtro con contador. Los tests de `test_web.py` siguen pasando, adaptados donde cambie el marcado.
+- [ ] **Paso 2:** Edición en la lista de la cesta elegida: quitar un producto, cambiarlo por otra opción (incluidas TM7 y casera) y cambiar las unidades. Los envases, el coste, el total por tienda y el total general se recalculan en JavaScript. Los cambios se guardan en localStorage con la clave de la fecha de la página, siempre dentro de try/catch, y un botón «Deshacer cambios» los borra.
+- [ ] **Paso 3:** `tests/test_edicion_js.py` abre la página generada en Chromium headless de Playwright, sin red, como fichero local. Comprueba:
+  - Que cambiar 8 → 6 yogures con un pack de 4 deja 2 envases y el importe que da `coste_semana` para 6.
+  - Que quitar un producto resta su importe del total.
+  - Que cambiar «parmesano rallado» por su alternativa TM7 actualiza la lista y el total.
+  - Que con una oferta «2ª unidad 50 %» el JS da el mismo importe que `coste_semana`.
+  - Que los cambios se mantienen tras recargar la página.
+- [ ] **Paso 4:** Commit.
+
 ### Task 18: Prueba real y verificación — *orquestador* y *verificador-precios*
+
+(Se ejecuta después de las Tareas 20 y 21.)
 
 - [ ] **Paso 1:** Crear `lista_prueba.csv` con los 20 productos de `docs/diseno.md` §6.10 (filtrando `lista.csv`).
 - [ ] **Paso 2:** Ejecutar `.venv\Scripts\python -m comparador --lista lista_prueba.csv`. Si aparece una verificación anti-robot, avisar a Alberto (parada de seguridad). Ajustar el umbral de emparejamiento y los pesos con lo que salga, y anotar las decisiones en el registro.
