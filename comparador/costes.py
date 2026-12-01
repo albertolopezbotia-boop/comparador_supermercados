@@ -1,0 +1,158 @@
+"""Coste de la semana de un artículo: envases enteros, sobrante y ofertas."""
+
+import csv
+import math
+import re
+import unicodedata
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
+
+from comparador.modelo import Articulo, Cantidad
+from comparador.ofertas import Oferta, parsear_oferta
+
+_PIEZAS = [
+    re.compile(r"(\d+)\s*x\s*\d"),
+    re.compile(r"(\d+)\s*(?:unidades|uds?|unid)\b"),
+]
+_DOCENA = re.compile(r"\bdocena\b")
+
+
+@dataclass
+class Coste:
+    envases: int
+    importe: float
+    sobra: Cantidad | None
+    oferta_aplicada: str | None
+    aviso: str | None
+    revisar: bool
+
+
+def _norm(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", texto.lower())
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def redondear(x: float) -> float:
+    """Redondeo comercial a céntimos (evita 3.585 -> 3.58 por error binario)."""
+    return float(Decimal(repr(round(x, 6))).quantize(Decimal("0.01"), ROUND_HALF_UP))
+
+
+def _num(x: float) -> str:
+    return (str(int(x)) if round(x, 1) == int(round(x, 1)) else f"{x:.1f}").replace(".", ",")
+
+
+def _eur(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",") + " €"
+
+
+def _techo(x: float) -> int:
+    return math.ceil(round(x, 9))
+
+
+def _piezas(articulo: Articulo) -> int | None:
+    texto = _norm(f"{articulo.nombre} {articulo.formato}")
+    for patron in _PIEZAS:
+        if m := patron.search(texto):
+            return int(m.group(1))
+    return 12 if _DOCENA.search(texto) else None
+
+
+def _peso_pieza(articulo: Articulo, pesos: dict) -> float | None:
+    nombre = articulo.nombre.lower()
+    return next((g for clave, g in pesos.items() if clave in nombre), None)
+
+
+def cantidad_envase(unidad: str, articulo: Articulo, pesos: dict | None = None) -> float | None:
+    """Cuánto trae un envase expresado en `unidad` (g, ml o ud); None si no se sabe."""
+    c = articulo.contenido
+    if c is None or c.valor <= 0:
+        return None
+    if c.unidad == unidad:
+        return c.valor
+    if unidad == "ud":
+        # El pack trae g/ml pero se necesitan piezas: contar piezas; si no, 1 ud = 1 envase.
+        return float(_piezas(articulo) or 1)
+    if unidad == "g" and c.unidad == "ud" and pesos:
+        peso = _peso_pieza(articulo, pesos)
+        return c.valor * peso if peso else None
+    return None
+
+
+def _precio_oferta(oferta: Oferta, envases: int, precio: float) -> float:
+    grupos, resto = divmod(envases, oferta.unidades)
+    return grupos * oferta.pago * precio + resto * precio
+
+
+def coste_semana(necesario: Cantidad, articulo: Articulo, vida_util_semanas: float,
+                 pesos: dict | None = None) -> Coste:
+    if articulo.al_peso:
+        if necesario.unidad != "g":
+            return Coste(1, redondear(articulo.precio), None, None, None, True)
+        return Coste(1, redondear(necesario.valor / 1000 * articulo.precio),
+                     None, None, None, False)
+    c = cantidad_envase(necesario.unidad, articulo, pesos)
+    if c is None or necesario.valor <= 0:
+        return Coste(1, redondear(articulo.precio), None, None,
+                     _aviso_oferta(articulo), True)
+    n = max(1, _techo(necesario.valor / c))
+    precio = articulo.precio
+    oferta = parsear_oferta(articulo.texto_oferta)
+    envases, importe, aplicada, aviso = n, n * precio, None, None
+    if oferta is not None:
+        if oferta.tipo == "descuento_unidad":
+            importe = n * max(precio - oferta.descuento, 0)
+            aplicada = oferta.texto
+        elif oferta.tipo == "multiunidad":
+            envases, importe, aplicada, aviso = _multiunidad(
+                oferta, n, c, necesario, precio, vida_util_semanas)
+        elif oferta.tipo == "desconocida":
+            aviso = f"Oferta no interpretada, no se aplica: «{oferta.texto}»"
+    sobra = envases * c - necesario.valor
+    return Coste(
+        envases, redondear(importe),
+        Cantidad(round(sobra, 6), necesario.unidad) if sobra > 1e-9 else None,
+        aplicada, aviso, False,
+    )
+
+
+def _multiunidad(oferta, n, c, necesario, precio, vida):
+    """(envases, importe, oferta_aplicada, aviso) de una promoción por unidades."""
+    sin_oferta = (n, n * precio, None)
+    m = max(n, oferta.unidades)
+    semanas = m * c / necesario.valor
+    if n < oferta.unidades and semanas > vida:
+        return (*sin_oferta, (
+            f"{oferta.texto}: no aplicada, {m} envases te duran {_num(semanas)} semanas "
+            f"y caducan antes ({_num(vida)} de vida útil)"))
+    importe = _precio_oferta(oferta, m, precio)
+    ahorro = m * precio - importe
+    return (m, importe, oferta.texto, (
+        f"{oferta.texto}: compra {m}, te dura {_num(semanas)} semanas, "
+        f"ahorras {_eur(ahorro)}"))
+
+
+def _aviso_oferta(articulo: Articulo) -> str | None:
+    oferta = parsear_oferta(articulo.texto_oferta)
+    if oferta is not None and oferta.tipo in ("multiunidad", "descuento_unidad", "desconocida"):
+        return f"Oferta no aplicada (formato no interpretable): «{oferta.texto}»"
+    return None
+
+
+def cargar_vida_util(ruta: Path) -> list[tuple[str, float]]:
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        return [(_norm(r["palabra"].strip()), float(r["semanas"])) for r in csv.DictReader(f)]
+
+
+def vida_util_para(seccion: str | None, categoria: str | None, nombre: str,
+                   tabla: list[tuple[str, float]], defecto: float = 1.0) -> float:
+    """Semanas de vida útil: primero por el nombre, luego por categoría y por sección."""
+    for texto in (nombre, categoria, seccion):
+        if not texto:
+            continue
+        t = _norm(texto)
+        for palabra, semanas in tabla:
+            fin = r"\b" if len(palabra) <= 3 else ""
+            if re.search(rf"\b{re.escape(palabra)}{fin}", t):
+                return semanas
+    return defecto

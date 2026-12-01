@@ -1,0 +1,13 @@
+# Recetas caseras comparables con el producto comprado.
+# rendimiento: unidades (de `unidad`) que salen de un lote con los ingredientes indicados.
+yogur natural:
+  rendimiento: 8
+  unidad: ud
+  preparacion: "Yogur casero: calentar la leche, añadir 1 yogur natural y dejar fermentar en el TM7 (8 yogures)"
+  ingredientes:
+    - termino: leche entera
+      cantidad: 1000
+      unidad: ml
+    - termino: yogur natural
+      cantidad: 1
+      unidad: ud

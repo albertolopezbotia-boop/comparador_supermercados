@@ -1,0 +1,225 @@
+"""Opciones por producto (normal, TM7, casera) y construcción de cestas."""
+
+import csv
+import math
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Literal
+
+import yaml
+
+from comparador.costes import Coste, cantidad_envase, coste_semana, redondear
+from comparador.modelo import Articulo, Cantidad, ProductoLista
+from comparador.salud.valorar import Valoracion
+
+Modo = Literal["barata", "saludable"]
+MODOS: tuple[Modo, ...] = ("barata", "saludable")
+_SIN_DATOS = Valoracion(None, "sin_datos", [])
+
+
+@dataclass
+class Opcion:
+    producto_id: int
+    tienda: str
+    articulo: Articulo
+    tipo: Literal["normal", "tm7", "casera"]
+    coste: Coste
+    valoracion: Valoracion
+    preparacion: str | None = None
+
+
+@dataclass
+class Cesta:
+    lineas: list[Opcion]
+    total: float
+    valoracion_media: float | None
+    faltan: list[int]
+
+
+@dataclass
+class Cestas:
+    por_tienda: dict[str, dict[Modo, Cesta]]
+    combinada: dict[Modo, Cesta]
+    etiquetas: dict[str, list[str]]  # clave «tienda:modo» o «combinada:modo»
+    ofertas_solo: list[Opcion] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Transformacion:
+    producto: str
+    alternativa: str  # término con el que se buscan los artículos
+    preparacion: str
+
+
+def cargar_recetas(ruta: Path) -> dict[str, dict]:
+    return yaml.safe_load(Path(ruta).read_text(encoding="utf-8")) or {}
+
+
+def cargar_transformaciones(ruta: Path) -> list[Transformacion]:
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        return [Transformacion(r["producto"].strip().lower(), r["alternativa"].strip(),
+                               r["preparacion"].strip()) for r in csv.DictReader(f)]
+
+
+# --- Alternativas -----------------------------------------------------------------
+
+def _mas_barato_por_tienda(articulos: list[Articulo], necesario: Cantidad, vida: float,
+                           pesos: dict | None) -> dict[str, tuple[Articulo, Coste]]:
+    mejores: dict[str, tuple[Articulo, Coste]] = {}
+    for a in articulos:
+        if not a.disponible:
+            continue
+        c = coste_semana(necesario, a, vida, pesos)
+        if a.tienda not in mejores or c.importe < mejores[a.tienda][1].importe:
+            mejores[a.tienda] = (a, c)
+    return mejores
+
+
+def _peor(valoraciones: list[Valoracion]) -> Valoracion:
+    if not valoraciones or any(v.puntuacion is None for v in valoraciones):
+        return _SIN_DATOS
+    return min(valoraciones, key=lambda v: v.puntuacion)
+
+
+def opciones_alternativas(
+    producto: ProductoLista,
+    articulos_por_termino: dict[str, list[Articulo]],
+    recetas: dict[str, dict],
+    transformaciones: list[Transformacion],
+    pesos: dict | None = None,
+    vida_util_semanas: float = 1.0,
+    valorar_articulo: Callable[[Articulo], Valoracion] | None = None,
+) -> list[Opcion]:
+    """Opciones TM7 y caseras del producto, una por tienda que tenga todo lo necesario."""
+    valorar_articulo = valorar_articulo or (lambda a: _SIN_DATOS)
+    nombre = producto.producto.lower()
+    opciones: list[Opcion] = []
+    for t in transformaciones:
+        if t.producto in nombre or nombre in t.producto:
+            mejores = _mas_barato_por_tienda(articulos_por_termino.get(t.alternativa, []),
+                                             producto.cantidad, vida_util_semanas, pesos)
+            for tienda, (a, c) in mejores.items():
+                opciones.append(Opcion(producto.id, tienda, a, "tm7", c,
+                                       valorar_articulo(a), t.preparacion))
+    for clave, receta in recetas.items():
+        if clave.lower() in nombre and receta["unidad"] == producto.cantidad.unidad:
+            opciones += _casera(producto, receta, articulos_por_termino, valorar_articulo)
+    return opciones
+
+
+def _casera(producto, receta, articulos_por_termino, valorar_articulo) -> list[Opcion]:
+    lotes = max(1, math.ceil(round(producto.cantidad.valor / receta["rendimiento"], 9)))
+    por_ingrediente = []  # por ingrediente: {tienda: (articulo, coste del lote)}
+    for ing in receta["ingredientes"]:
+        mejores: dict[str, tuple[Articulo, float]] = {}
+        for a in articulos_por_termino.get(ing["termino"], []):
+            envase = cantidad_envase(ing["unidad"], a)
+            if not a.disponible or a.al_peso or not envase:
+                continue
+            coste = a.precio * ing["cantidad"] / envase  # prorrateado
+            if a.tienda not in mejores or coste < mejores[a.tienda][1]:
+                mejores[a.tienda] = (a, coste)
+        por_ingrediente.append(mejores)
+    tiendas = set.intersection(*(set(m) for m in por_ingrediente)) if por_ingrediente else set()
+    opciones = []
+    for tienda in sorted(tiendas):
+        elegidos = [m[tienda] for m in por_ingrediente]
+        importe = redondear(lotes * sum(c for _, c in elegidos))
+        aviso = "Hay que prepararlo en casa: " + receta["preparacion"]
+        opciones.append(Opcion(
+            producto.id, tienda, elegidos[0][0], "casera",
+            Coste(lotes, importe, None, None, aviso, False),
+            _peor([valorar_articulo(a) for a, _ in elegidos]), receta["preparacion"],
+        ))
+    return opciones
+
+
+# --- Cestas -----------------------------------------------------------------------
+
+def _clave(modo: Modo, o: Opcion) -> tuple:
+    sin = o.valoracion.puntuacion is None
+    punt = -(o.valoracion.puntuacion or 0)
+    if modo == "barata":
+        return (o.coste.importe, sin, punt)
+    return (sin, punt, o.coste.importe)
+
+
+def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],
+           modo: Modo) -> Cesta:
+    lineas, faltan = [], []
+    for p in productos:
+        opciones = por_producto.get(p.id)
+        if opciones:
+            lineas.append(min(opciones, key=lambda o: _clave(modo, o)))
+        else:
+            faltan.append(p.id)
+    notas = [o.valoracion.puntuacion for o in lineas if o.valoracion.puntuacion is not None]
+    return Cesta(
+        lineas, round(sum(o.coste.importe for o in lineas), 2),
+        round(sum(notas) / len(notas), 2) if notas else None, faltan,
+    )
+
+
+def _eur(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",") + " €"
+
+
+def _etiquetar(cestas: dict[str, Cesta], modo: Modo) -> dict[str, list[str]]:
+    """Etiquetas de las cestas de un modo; `cestas` va de «tienda|combinada» a Cesta."""
+    etiquetas: dict[str, list[str]] = {f"{k}:{modo}": [] for k in cestas}
+    if not cestas:
+        return etiquetas
+    barata = min(cestas, key=lambda k: (len(cestas[k].faltan), cestas[k].total))
+    saludable = min(cestas, key=lambda k: (
+        cestas[k].valoracion_media is None, -(cestas[k].valoracion_media or 0),
+        len(cestas[k].faltan), cestas[k].total))
+    for k, c in cestas.items():
+        et = etiquetas[f"{k}:{modo}"]
+        if modo == "barata":
+            if k == barata:
+                et.append("la más barata")
+            else:
+                dif = round(c.total - cestas[barata].total, 2)
+                if dif > 0:
+                    et.append(f"{_eur(dif)} más cara que la más barata")
+        elif k == saludable and c.valoracion_media is not None:
+            et.append("la más saludable")
+        if c.valoracion_media is not None:
+            et.append(f"valoración {c.valoracion_media:.1f}/10".replace(".", ","))
+    return etiquetas
+
+
+def construir_cestas(
+    productos: list[ProductoLista],
+    opciones: list[Opcion],
+    tiendas_solo_ofertas: set[str] | frozenset[str] = frozenset(),
+) -> Cestas:
+    productos = [p for p in productos if p.comprar]
+    ids = {p.id for p in productos}
+    normales = [o for o in opciones if o.producto_id in ids and o.tienda not in tiendas_solo_ofertas]
+    tiendas = sorted({o.tienda for o in normales})
+    por_tienda: dict[str, dict[Modo, Cesta]] = {}
+    for t in tiendas:
+        agrupadas: dict[int, list[Opcion]] = defaultdict(list)
+        for o in normales:
+            if o.tienda == t:
+                agrupadas[o.producto_id].append(o)
+        por_tienda[t] = {m: _cesta(productos, agrupadas, m) for m in MODOS}
+    todas: dict[int, list[Opcion]] = defaultdict(list)
+    for o in normales:
+        todas[o.producto_id].append(o)
+    combinada = {m: _cesta(productos, todas, m) for m in MODOS}
+    etiquetas: dict[str, list[str]] = {}
+    for m in MODOS:
+        cestas = {t: por_tienda[t][m] for t in tiendas}
+        if tiendas:
+            cestas["combinada"] = combinada[m]
+        etiquetas.update(_etiquetar(cestas, m))
+    solo: dict[int, Opcion] = {}
+    for o in opciones:
+        if o.producto_id in ids and o.tienda in tiendas_solo_ofertas:
+            if o.producto_id not in solo or o.coste.importe < solo[o.producto_id].coste.importe:
+                solo[o.producto_id] = o
+    return Cestas(por_tienda, combinada, etiquetas, list(solo.values()))

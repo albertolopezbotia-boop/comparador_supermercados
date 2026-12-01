@@ -1,0 +1,128 @@
+from pathlib import Path
+
+from comparador.cestas import (
+    Cestas, Opcion, cargar_recetas, cargar_transformaciones, construir_cestas,
+    opciones_alternativas,
+)
+from comparador.costes import Coste
+from comparador.modelo import Articulo, Cantidad, ProductoLista
+from comparador.salud.valorar import Valoracion
+
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def prod(id, nombre="Leche", cant=Cantidad(1000, "ml"), alt=None):
+    return ProductoLista(id, nombre, cant, "Lácteos", alt, True, "")
+
+
+def art(tienda="dia", nombre="X", contenido=Cantidad(1000, "ml"), precio=1.0):
+    return Articulo(
+        tienda=tienda, id_tienda="1", nombre=nombre, marca=None, formato="",
+        contenido=contenido, al_peso=False, precio=precio, precio_unidad_base=None,
+        en_oferta=False, texto_oferta=None, precio_socio=None, disponible=True,
+        url="", categoria=None, ean=None, fecha="2026-12-01",
+    )
+
+
+def val(p):
+    if p is None:
+        return Valoracion(None, "sin_datos", [])
+    return Valoracion(p, "verde" if p >= 8 else "ambar", [])
+
+
+def op(pid, tienda, importe, punt, tipo="normal"):
+    return Opcion(pid, tienda, art(tienda), tipo,
+                  Coste(1, importe, None, None, None, False), val(punt), None)
+
+
+def test_saludable_elige_mejor_valoracion_aunque_cara_y_desempata_por_precio():
+    p = [prod(1)]
+    c = construir_cestas(p, [op(1, "dia", 1.0, 5), op(1, "dia", 3.0, 9), op(1, "dia", 2.0, 9)])
+    assert c.por_tienda["dia"]["saludable"].lineas[0].coste.importe == 2.0
+
+
+def test_barata_elige_menor_importe_y_desempata_por_valoracion():
+    p = [prod(1)]
+    c = construir_cestas(p, [op(1, "dia", 1.0, 5), op(1, "dia", 1.0, 8), op(1, "dia", 3.0, 10)])
+    linea = c.por_tienda["dia"]["barata"].lineas[0]
+    assert linea.coste.importe == 1.0 and linea.valoracion.puntuacion == 8
+
+
+def test_cesta_lista_faltantes():
+    p = [prod(1), prod(2)]
+    c = construir_cestas(p, [op(1, "dia", 1.0, 5), op(2, "dia", 2.0, 5), op(1, "condis", 1.5, 5)])
+    cc = c.por_tienda["condis"]["barata"]
+    assert cc.faltan == [2] and cc.total == 1.5
+    assert c.por_tienda["dia"]["barata"].faltan == []
+
+
+def test_combinada_elige_tienda_por_producto():
+    p = [prod(1), prod(2)]
+    ops = [op(1, "dia", 1.0, 5), op(1, "condis", 2.0, 5),
+           op(2, "dia", 5.0, 5), op(2, "condis", 3.0, 5)]
+    c = construir_cestas(p, ops)
+    comb = c.combinada["barata"]
+    assert comb.total == 4.0 and {o.tienda for o in comb.lineas} == {"dia", "condis"}
+
+
+def test_lidl_solo_ofertas():
+    p = [prod(1)]
+    ops = [op(1, "dia", 2.0, 5), op(1, "lidl", 0.5, 5), op(1, "lidl", 0.8, 5)]
+    c = construir_cestas(p, ops, tiendas_solo_ofertas={"lidl"})
+    assert "lidl" not in c.por_tienda
+    assert c.combinada["barata"].total == 2.0
+    assert [o.coste.importe for o in c.ofertas_solo] == [0.5]
+
+
+def test_etiquetas():
+    p = [prod(1)]
+    c = construir_cestas(p, [op(1, "dia", 1.0, 6), op(1, "condis", 1.5, 9)])
+    assert "la más barata" in c.etiquetas["dia:barata"]
+    assert "0,50 € más cara que la más barata" in c.etiquetas["condis:barata"]
+    assert "la más saludable" in c.etiquetas["condis:saludable"]
+    assert "valoración 9,0/10" in c.etiquetas["condis:saludable"]
+
+
+def test_sin_datos_detras_de_los_valorados():
+    p = [prod(1)]
+    c = construir_cestas(p, [op(1, "dia", 1.0, None), op(1, "dia", 5.0, 3)])
+    assert c.por_tienda["dia"]["saludable"].lineas[0].valoracion.puntuacion == 3
+    ops = [op(1, "dia", 1.0, None), op(1, "dia", 1.0, 3)]
+    assert construir_cestas(p, ops).por_tienda["dia"]["barata"].lineas[0].valoracion.puntuacion == 3
+
+
+def test_media_ignora_sin_datos():
+    p = [prod(1), prod(2)]
+    c = construir_cestas(p, [op(1, "dia", 1, 8), op(2, "dia", 1, None)])
+    assert c.por_tienda["dia"]["barata"].valoracion_media == 8
+
+
+def test_yogur_casero():
+    recetas = cargar_recetas(RAIZ / "config" / "recetas.yaml")
+    leche = art("dia", "Leche entera", Cantidad(1000, "ml"), 0.95)
+    yogur = art("dia", "Yogur natural pack 4", Cantidad(4, "ud"), 1.20)
+    ops = opciones_alternativas(
+        prod(1, "Yogur natural", Cantidad(8, "ud")),
+        {"leche entera": [leche], "yogur natural": [yogur]}, recetas, [],
+    )
+    assert len(ops) == 1
+    o = ops[0]
+    assert o.tipo == "casera" and o.coste.importe == 1.25 and o.preparacion
+    assert o.tienda == "dia"
+
+
+def test_parmesano_tm7():
+    trans = cargar_transformaciones(RAIZ / "config" / "transformaciones.csv")
+    cuna = art("dia", "Parmesano cuña", Cantidad(200, "g"), 3.5)
+    ops = opciones_alternativas(
+        prod(1, "Parmesano", Cantidad(80, "g")),
+        {"parmesano/grana padano en cuña": [cuna]}, {}, trans,
+    )
+    assert len(ops) == 1
+    o = ops[0]
+    assert o.tipo == "tm7" and o.preparacion == "rallar en TM7"
+    assert o.coste.envases == 1 and o.coste.sobra == Cantidad(120, "g")
+
+
+def test_sin_alternativa_para_otros_productos():
+    assert opciones_alternativas(prod(1, "Arroz", Cantidad(100, "g")), {}, {}, []) == []
