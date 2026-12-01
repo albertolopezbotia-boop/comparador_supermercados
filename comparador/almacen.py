@@ -1,0 +1,214 @@
+"""Almacén SQLite: histórico de precios y caché de búsquedas, fichas e ingredientes."""
+
+import sqlite3
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from comparador.modelo import Articulo, Cantidad, Ficha
+
+_ESQUEMA = """
+CREATE TABLE IF NOT EXISTS articulos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tienda TEXT NOT NULL,
+    id_tienda TEXT NOT NULL,
+    nombre TEXT NOT NULL,
+    marca TEXT,
+    formato TEXT NOT NULL,
+    contenido_valor REAL,
+    contenido_unidad TEXT,
+    al_peso INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    categoria TEXT,
+    ean TEXT,
+    UNIQUE (tienda, id_tienda)
+);
+CREATE TABLE IF NOT EXISTS precios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    articulo_id INTEGER NOT NULL REFERENCES articulos(id),
+    fecha TEXT NOT NULL,
+    precio_lineal REAL NOT NULL,
+    precio_unidad_base REAL,
+    en_oferta INTEGER NOT NULL,
+    texto_oferta TEXT,
+    precio_socio REAL,
+    disponible INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_precios_articulo ON precios(articulo_id, fecha);
+CREATE TABLE IF NOT EXISTS busquedas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tienda TEXT NOT NULL,
+    termino TEXT NOT NULL,
+    fecha TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_busquedas ON busquedas(tienda, termino, fecha);
+CREATE TABLE IF NOT EXISTS busqueda_articulos (
+    busqueda_id INTEGER NOT NULL REFERENCES busquedas(id),
+    posicion INTEGER NOT NULL,
+    precio_id INTEGER NOT NULL REFERENCES precios(id),
+    PRIMARY KEY (busqueda_id, posicion)
+);
+CREATE TABLE IF NOT EXISTS fichas (
+    tienda TEXT NOT NULL,
+    id_tienda TEXT NOT NULL,
+    nombre TEXT NOT NULL,
+    formato TEXT NOT NULL,
+    ingredientes TEXT,
+    ean TEXT,
+    fuente TEXT NOT NULL,
+    fecha TEXT NOT NULL,
+    PRIMARY KEY (tienda, id_tienda)
+);
+CREATE TABLE IF NOT EXISTS off (
+    clave TEXT PRIMARY KEY,
+    ingredientes TEXT,
+    fecha TEXT NOT NULL
+);
+"""
+
+
+def _ahora(ahora: datetime | None) -> datetime:
+    return ahora if ahora is not None else datetime.now()
+
+
+class Almacen:
+    def __init__(self, ruta: Path):
+        ruta = Path(ruta)
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        self._con = sqlite3.connect(ruta)
+        self._con.executescript(_ESQUEMA)
+        self._con.commit()
+
+    def cerrar(self) -> None:
+        self._con.close()
+
+    # --- búsquedas y precios ---
+
+    def guardar_busqueda(self, tienda: str, termino: str,
+                         articulos: list[Articulo], *, ahora: datetime | None = None) -> None:
+        con = self._con
+        with con:
+            busqueda_id = con.execute(
+                "INSERT INTO busquedas (tienda, termino, fecha) VALUES (?, ?, ?)",
+                (tienda, termino, _ahora(ahora).isoformat()),
+            ).lastrowid
+            for pos, a in enumerate(articulos):
+                con.execute(
+                    """INSERT INTO articulos (tienda, id_tienda, nombre, marca, formato,
+                           contenido_valor, contenido_unidad, al_peso, url, categoria, ean)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(tienda, id_tienda) DO UPDATE SET
+                           nombre=excluded.nombre, marca=excluded.marca,
+                           formato=excluded.formato,
+                           contenido_valor=excluded.contenido_valor,
+                           contenido_unidad=excluded.contenido_unidad,
+                           al_peso=excluded.al_peso, url=excluded.url,
+                           categoria=excluded.categoria, ean=excluded.ean""",
+                    (a.tienda, a.id_tienda, a.nombre, a.marca, a.formato,
+                     a.contenido.valor if a.contenido else None,
+                     a.contenido.unidad if a.contenido else None,
+                     int(a.al_peso), a.url, a.categoria, a.ean),
+                )
+                articulo_id = con.execute(
+                    "SELECT id FROM articulos WHERE tienda=? AND id_tienda=?",
+                    (a.tienda, a.id_tienda),
+                ).fetchone()[0]
+                precio_id = con.execute(
+                    """INSERT INTO precios (articulo_id, fecha, precio_lineal,
+                           precio_unidad_base, en_oferta, texto_oferta, precio_socio, disponible)
+                       VALUES (?,?,?,?,?,?,?,?)""",
+                    (articulo_id, a.fecha, a.precio, a.precio_unidad_base,
+                     int(a.en_oferta), a.texto_oferta, a.precio_socio, int(a.disponible)),
+                ).lastrowid
+                con.execute(
+                    "INSERT INTO busqueda_articulos (busqueda_id, posicion, precio_id) VALUES (?,?,?)",
+                    (busqueda_id, pos, precio_id),
+                )
+
+    def _ultima(self, tienda: str, termino: str) -> tuple[list[Articulo], str] | None:
+        fila = self._con.execute(
+            "SELECT id, fecha FROM busquedas WHERE tienda=? AND termino=? "
+            "ORDER BY fecha DESC, id DESC LIMIT 1",
+            (tienda, termino),
+        ).fetchone()
+        if fila is None:
+            return None
+        busqueda_id, fecha = fila
+        filas = self._con.execute(
+            """SELECT a.tienda, a.id_tienda, a.nombre, a.marca, a.formato,
+                      a.contenido_valor, a.contenido_unidad, a.al_peso,
+                      p.precio_lineal, p.precio_unidad_base, p.en_oferta, p.texto_oferta,
+                      p.precio_socio, p.disponible, a.url, a.categoria, a.ean, p.fecha
+               FROM busqueda_articulos ba
+               JOIN precios p ON p.id = ba.precio_id
+               JOIN articulos a ON a.id = p.articulo_id
+               WHERE ba.busqueda_id=? ORDER BY ba.posicion""",
+            (busqueda_id,),
+        ).fetchall()
+        articulos = [
+            Articulo(
+                tienda=f[0], id_tienda=f[1], nombre=f[2], marca=f[3], formato=f[4],
+                contenido=Cantidad(f[5], f[6]) if f[5] is not None else None,
+                al_peso=bool(f[7]), precio=f[8], precio_unidad_base=f[9],
+                en_oferta=bool(f[10]), texto_oferta=f[11], precio_socio=f[12],
+                disponible=bool(f[13]), url=f[14], categoria=f[15], ean=f[16], fecha=f[17],
+            )
+            for f in filas
+        ]
+        return articulos, fecha
+
+    def busqueda_reciente(self, tienda: str, termino: str, max_horas: float,
+                          *, ahora: datetime | None = None) -> list[Articulo] | None:
+        res = self._ultima(tienda, termino)
+        if res is None:
+            return None
+        articulos, fecha = res
+        if _ahora(ahora) - datetime.fromisoformat(fecha) > timedelta(hours=max_horas):
+            return None
+        return articulos
+
+    def ultima_busqueda(self, tienda: str, termino: str) -> tuple[list[Articulo], str] | None:
+        return self._ultima(tienda, termino)
+
+    # --- fichas ---
+
+    def guardar_ficha(self, tienda: str, id_tienda: str, ficha: Ficha, nombre: str,
+                      formato: str, *, ahora: datetime | None = None) -> None:
+        with self._con:
+            self._con.execute(
+                "INSERT OR REPLACE INTO fichas (tienda, id_tienda, nombre, formato, "
+                "ingredientes, ean, fuente, fecha) VALUES (?,?,?,?,?,?,?,?)",
+                (tienda, id_tienda, nombre, formato, ficha.ingredientes, ficha.ean,
+                 ficha.fuente, _ahora(ahora).isoformat()),
+            )
+
+    def ficha_reciente(self, tienda: str, id_tienda: str, max_dias: float, nombre: str,
+                       formato: str, *, ahora: datetime | None = None) -> Ficha | None:
+        f = self._con.execute(
+            "SELECT nombre, formato, ingredientes, ean, fuente, fecha FROM fichas "
+            "WHERE tienda=? AND id_tienda=?",
+            (tienda, id_tienda),
+        ).fetchone()
+        if f is None or f[0] != nombre or f[1] != formato:
+            return None
+        if _ahora(ahora) - datetime.fromisoformat(f[5]) > timedelta(days=max_dias):
+            return None
+        return Ficha(ingredientes=f[2], ean=f[3], fuente=f[4])
+
+    # --- Open Food Facts ---
+
+    def guardar_off(self, clave: str, ingredientes: str | None,
+                    *, ahora: datetime | None = None) -> None:
+        with self._con:
+            self._con.execute(
+                "INSERT OR REPLACE INTO off (clave, ingredientes, fecha) VALUES (?,?,?)",
+                (clave, ingredientes, _ahora(ahora).isoformat()),
+            )
+
+    def off_reciente(self, clave: str, max_dias: float,
+                     *, ahora: datetime | None = None) -> tuple[bool, str | None]:
+        f = self._con.execute(
+            "SELECT ingredientes, fecha FROM off WHERE clave=?", (clave,)
+        ).fetchone()
+        if f is None or _ahora(ahora) - datetime.fromisoformat(f[1]) > timedelta(days=max_dias):
+            return (False, None)
+        return (True, f[0])

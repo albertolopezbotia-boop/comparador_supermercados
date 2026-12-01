@@ -1,0 +1,106 @@
+from datetime import datetime, timedelta
+
+import pytest
+
+from comparador.almacen import Almacen
+from comparador.modelo import Articulo, Cantidad, Ficha
+
+T0 = datetime(2026, 12, 1, 10, 0, 0)
+
+
+def _articulo(id_tienda="1", fecha=None, precio=1.5, **kw):
+    base = dict(
+        tienda="dia", id_tienda=id_tienda, nombre="Tomate frito", marca="Dia",
+        formato="400 g", contenido=Cantidad(400.0, "g"), al_peso=False,
+        precio=precio, precio_unidad_base=3.75, en_oferta=True,
+        texto_oferta="2x1", precio_socio=1.2, disponible=True,
+        url="https://x/1", categoria="Conservas", ean="123",
+        fecha=(fecha or T0).isoformat(),
+    )
+    base.update(kw)
+    return Articulo(**base)
+
+
+@pytest.fixture
+def almacen(tmp_path):
+    a = Almacen(tmp_path / "datos.sqlite")
+    yield a
+    a.cerrar()
+
+
+def test_busqueda_reciente_dentro_de_12h(almacen):
+    arts = [
+        _articulo("2"),
+        _articulo("1", contenido=None, marca=None, al_peso=True, ean=None,
+                  precio_unidad_base=None, precio_socio=None, texto_oferta=None,
+                  categoria=None, en_oferta=False, disponible=False),
+    ]
+    almacen.guardar_busqueda("dia", "tomate", arts, ahora=T0)
+    res = almacen.busqueda_reciente("dia", "tomate", 12, ahora=T0 + timedelta(hours=11))
+    assert res == arts
+
+
+def test_busqueda_caducada_devuelve_none(almacen):
+    almacen.guardar_busqueda("dia", "tomate", [_articulo()], ahora=T0)
+    assert almacen.busqueda_reciente("dia", "tomate", 12, ahora=T0 + timedelta(hours=13)) is None
+    assert almacen.busqueda_reciente("lidl", "tomate", 12, ahora=T0) is None
+
+
+def test_precio_caducado_marcado(almacen):
+    arts = [_articulo()]
+    almacen.guardar_busqueda("dia", "tomate", arts, ahora=T0)
+    res = almacen.ultima_busqueda("dia", "tomate")
+    assert res == (arts, T0.isoformat())
+    assert almacen.ultima_busqueda("dia", "otro") is None
+
+
+def test_ultima_busqueda_devuelve_la_mas_nueva(almacen):
+    a1 = [_articulo(precio=1.0)]
+    a2 = [_articulo(precio=2.0)]
+    almacen.guardar_busqueda("dia", "t", a1, ahora=T0)
+    almacen.guardar_busqueda("dia", "t", a2, ahora=T0 + timedelta(days=1))
+    assert almacen.ultima_busqueda("dia", "t")[0] == a2
+
+
+def test_historico_conserva_precios(almacen):
+    d2 = T0 + timedelta(days=1)
+    almacen.guardar_busqueda("dia", "t", [_articulo(precio=1.0)], ahora=T0)
+    almacen.guardar_busqueda("dia", "t", [_articulo(precio=1.1, fecha=d2)], ahora=d2)
+    n = almacen._con.execute("SELECT COUNT(*) FROM precios").fetchone()[0]
+    assert n == 2
+    assert almacen._con.execute("SELECT COUNT(*) FROM articulos").fetchone()[0] == 1
+
+
+def test_ficha_valida_y_caducada(almacen):
+    f = Ficha("agua, sal", "123", "tienda")
+    almacen.guardar_ficha("dia", "1", f, "Tomate", "400 g", ahora=T0)
+    assert almacen.ficha_reciente("dia", "1", 30, "Tomate", "400 g", ahora=T0 + timedelta(days=29)) == f
+    assert almacen.ficha_reciente("dia", "1", 30, "Tomate", "400 g", ahora=T0 + timedelta(days=31)) is None
+    assert almacen.ficha_reciente("dia", "2", 30, "Tomate", "400 g", ahora=T0) is None
+
+
+def test_ficha_invalida_si_cambia_formato(almacen):
+    f = Ficha(None, None, "tienda")
+    almacen.guardar_ficha("dia", "1", f, "Tomate", "400 g", ahora=T0)
+    assert almacen.ficha_reciente("dia", "1", 30, "Tomate", "800 g", ahora=T0) is None
+    assert almacen.ficha_reciente("dia", "1", 30, "Tomate frito", "400 g", ahora=T0) is None
+    assert almacen.ficha_reciente("dia", "1", 30, "Tomate", "400 g", ahora=T0) == f
+
+
+def test_off(almacen):
+    assert almacen.off_reciente("k", 30, ahora=T0) == (False, None)
+    almacen.guardar_off("k", "agua", ahora=T0)
+    almacen.guardar_off("n", None, ahora=T0)
+    assert almacen.off_reciente("k", 30, ahora=T0 + timedelta(days=1)) == (True, "agua")
+    assert almacen.off_reciente("n", 30, ahora=T0) == (True, None)
+    assert almacen.off_reciente("k", 30, ahora=T0 + timedelta(days=31)) == (False, None)
+
+
+def test_persiste_entre_instancias(tmp_path):
+    ruta = tmp_path / "d.sqlite"
+    a = Almacen(ruta)
+    a.guardar_busqueda("dia", "t", [_articulo()], ahora=T0)
+    a.cerrar()
+    b = Almacen(ruta)
+    assert b.ultima_busqueda("dia", "t")[0] == [_articulo()]
+    b.cerrar()
