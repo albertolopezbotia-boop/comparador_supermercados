@@ -1,3 +1,4 @@
+import json
 import re
 
 from comparador.web.generar import generar_pagina
@@ -55,8 +56,8 @@ def test_lidl_solo_informativa_y_seccion_ofertas(tmp_path):
     h = html(tmp_path)
     assert "Solo informativa" in h
     assert "Lidl Plus" in h and "no se aplica" in h
-    seccion = h[h.index('id="lidl"'):h.index('id="basicos"')]
-    assert "Ofertas de Lidl esta semana" in seccion
+    seccion = h[h.index('id="lidl"'):h.index('</main>')]
+    assert "Ofertas de Lidl que casan con tu lista" in seccion
     assert "Hummus Lidl" in seccion and "más barato" in seccion
 
 
@@ -103,3 +104,135 @@ def test_url_peligrosa_no_es_enlace(tmp_path):
     inf.opciones[0].articulo = inf.opciones[0].articulo.__class__(
         **{**inf.opciones[0].articulo.__dict__, "url": "javascript:alert(1)"})
     assert "javascript:" not in html(tmp_path, inf)
+
+
+# --- Aspecto v2: pestañas, selector de cestas, tarjetas cara a cara -----------------------
+
+def _boton(h, atributo, valor):
+    m = re.search(rf'<button[^>]*{atributo}="{re.escape(valor)}"[^>]*>', h)
+    assert m, f"no hay botón {atributo}={valor}"
+    return m.group(0)
+
+
+def test_pestanas_y_vistas(tmp_path):
+    h = html(tmp_path)
+    for vista in ("cestas", "productos", "lista", "lidl"):
+        assert f'id="{vista}"' in h and f'href="#{vista}"' in h
+    assert 'class="topbar"' in h and 'class="tabbar"' in h
+
+
+def test_selector_de_cestas_por_defecto_combinada_sana(tmp_path):
+    h = html(tmp_path)
+    assert 'aria-pressed="true"' in _boton(h, "data-clave", "combinada")
+    assert 'aria-pressed="true"' in _boton(h, "data-modo", "saludable")
+    assert 'aria-pressed="false"' in _boton(h, "data-modo", "barata")
+    panel = re.search(r'<[^>]*data-cesta="combinada:saludable"[^>]*>', h).group(0)
+    assert "hidden" not in panel
+    assert "hidden" in re.search(r'<[^>]*data-cesta="dia:barata"[^>]*>', h).group(0)
+
+
+def test_selector_respeta_cesta_lista(tmp_path):
+    h = html(tmp_path, cesta_lista=("condis", "barata"))
+    assert 'aria-pressed="true"' in _boton(h, "data-clave", "condis")
+    assert 'aria-pressed="true"' in _boton(h, "data-modo", "barata")
+
+
+def test_elegibles_dibujadas(tmp_path):
+    h = html(tmp_path)
+    for titulo in ("Dia + Condis", "Solo Dia", "Solo Condis"):
+        assert titulo in h
+    for clave in ("combinada", "dia", "condis"):
+        assert f'data-clave="{clave}"' in h
+    assert 'data-clave="lidl"' not in h  # Lidl no tiene cesta
+
+
+def test_una_sola_tienda_no_duplica_la_combinada(tmp_path):
+    inf = informe_ejemplo()
+    inf.opciones = [o for o in inf.opciones if o.tienda in ("dia", "lidl")]
+    from comparador.cestas import construir_cestas
+    inf.cestas = construir_cestas(inf.productos, inf.opciones, {"lidl"})
+    h = html(tmp_path, inf)
+    assert 'data-clave="combinada"' not in h
+    assert 'data-clave="dia"' in h
+    assert 'aria-pressed="true"' in _boton(h, "data-clave", "dia")  # por defecto, la única tienda
+
+
+def test_chips_con_contadores_reales(tmp_path):
+    h = html(tmp_path)
+    inf = informe_ejemplo()
+    assert f'data-f="todos" aria-pressed="true">Todos<i>{len(inf.productos)}</i>' in h
+    for f in ("sano", "barato", "oferta", "revisar"):
+        assert re.search(rf'data-f="{f}"[^>]*>[^<]*<i>\d+</i>', h)
+    tarjetas = re.findall(r'<article class="cmp" data-tags="([^"]*)"', h)
+    assert len(tarjetas) == len(inf.productos)
+    n_revisar = sum("revisar" in t.split() for t in tarjetas)
+    assert f'<i>{n_revisar}</i>' in h[h.index('data-f="revisar"'):][:120]
+
+
+def test_tarjeta_cara_a_cara_con_cifra_y_explicacion(tmp_path):
+    h = html(tmp_path)
+    hummus = h[h.index('data-producto="2"'):]
+    hummus = hummus[:hummus.index("</article>")]
+    assert "+3 pts" in hummus  # gana el más sano: 6/10 frente a 3/10
+    assert 'class="vs"' in hummus and "Hummus Condis" in hummus and "Hummus clásico" in hummus
+    assert "Ver más opciones (1)" in hummus  # Lidl, solo informativa
+    arroz = h[h.index('data-producto="1"'):]
+    arroz = arroz[:arroz.index("</article>")]
+    assert "−" in arroz  # diferencia en euros a favor del más barato
+
+
+def test_alternativas_son_sugerencias_fuera_de_la_cesta(tmp_path):
+    h = html(tmp_path)
+    inf = informe_ejemplo()
+    assert "Sugerencia" in h and "Leche + yogur" in h and "Dejar reposar 8 h." in h
+    # ni en la lista ni en los totales de ninguna cesta
+    lista = h[h.index('id="lista"'):h.index('id="lidl"')]
+    assert "Leche + yogur" not in lista
+    casera = [o for o in inf.opciones if o.tipo == "casera"][0]
+    for modos in [inf.cestas.combinada, *inf.cestas.por_tienda.values()]:
+        for cesta in modos.values():
+            assert casera not in cesta.lineas
+
+
+def test_para_preparar_en_casa_vacio_por_defecto(tmp_path):
+    h = html(tmp_path)
+    lista = h[h.index('id="lista"'):h.index('id="lidl"')]
+    assert "Para preparar en casa" in lista and "data-casa" in lista
+    assert not re.search(r'<ul[^>]*data-casa[^>]*>\s*<li', lista)
+
+
+def test_lineas_de_lista_con_ids_estables(tmp_path):
+    h = html(tmp_path)
+    lista = h[h.index('id="lista"'):h.index('id="lidl"')]
+    assert re.search(r'<li data-producto="\d+" data-opcion="o\d+"', lista)
+
+
+def _datos(h):
+    m = re.search(r'<script type="application/json" id="datos">(.*?)</script>', h, re.S)
+    assert m
+    return m.group(1), json.loads(m.group(1))
+
+
+def test_datos_json_incrustados(tmp_path):
+    _, datos = _datos(html(tmp_path))
+    assert datos["fecha"] == "2026-12-01"
+    hummus = next(p for p in datos["productos"] if p["nombre"] == "Hummus")
+    assert hummus["cantidad"] == {"valor": 2, "unidad": "ud"}
+    dia = next(o for o in hummus["opciones"] if o["tienda"] == "dia")
+    for campo in ("id", "tienda", "tipo", "precio", "contenido", "al_peso", "oferta",
+                  "valoracion", "preparacion"):
+        assert campo in dia
+    assert dia["oferta"]["texto"] == "2a unidad"
+    assert "combinada:saludable" in datos["cestas"]
+    ids = {o["id"] for p in datos["productos"] for o in p["opciones"]}
+    assert all(l["opcion"] in ids for linea in datos["cestas"].values() for l in linea)
+
+
+def test_datos_json_no_se_puede_escapar_del_script(tmp_path):
+    hostil = "</script><img src=x onerror=alert(1)> & <!--"
+    h = html(tmp_path, informe_ejemplo(hostil))
+    crudo, datos = _datos(h)
+    assert "<" not in crudo and ">" not in crudo and "&" not in crudo
+    assert r"\u003c/script\u003e" in crudo
+    assert any(o["nombre"] == hostil for p in datos["productos"] for o in p["opciones"])
+    assert "</script><img" not in h

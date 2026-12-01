@@ -1,6 +1,7 @@
 """Generación de la página HTML autocontenida (plantilla Jinja2, CSS y JS en línea)."""
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
@@ -8,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from comparador.cestas import Cesta, Cestas, Opcion
 from comparador.modelo import Articulo, Cantidad, ProductoLista
+from comparador.ofertas import parsear_oferta
 
 DIRECTORIO = Path(__file__).resolve().parent
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -87,12 +89,12 @@ def _val(o: Opcion) -> dict:
     return {"clase": clase, "icono": icono, "texto": texto, "punt": o.valoracion.puntuacion}
 
 
-def _linea(o: Opcion, nombres: dict[int, str]) -> dict:
+def _linea(o: Opcion, nombres: dict[int, str], ids: dict[int, str]) -> dict:
     a = o.articulo
     detalle = " ".join(p for p in (a.nombre, a.marca, a.formato) if p)
     return {"producto": nombres.get(o.producto_id, ""), "detalle": detalle,
             "envases": o.coste.envases, "importe": o.coste.importe,
-            "antiguo": None, "tipo": o.tipo}
+            "antiguo": None, "tipo": o.tipo, "pid": o.producto_id, "oid": ids[id(o)]}
 
 
 def _fecha_antigua(o: Opcion, antiguos: set[tuple[str, str]]) -> str | None:
@@ -110,41 +112,75 @@ def url_segura(url: str | None) -> str | None:
     return url if url.lower().startswith(("http://", "https://")) else None
 
 
-def _listas(informe: Informe, nombres: dict[int, str]) -> list[dict]:
-    """Una lista por cesta (agrupada por tienda); la plantilla muestra solo la elegida."""
-    cestas: list[tuple[str, str, Cesta, str]] = []
-    for modo, cesta in informe.cestas.combinada.items():
-        cestas.append(("combinada", modo, cesta, "Combinación de tiendas"))
-    for tienda, por_modo in informe.cestas.por_tienda.items():
-        for modo, cesta in por_modo.items():
-            cestas.append((tienda, modo, cesta, nombre_tienda(tienda)))
-    listas = []
-    for clave, modo, cesta, titulo in cestas:
-        grupos: dict[str, list[dict]] = {}
-        for o in cesta.lineas:
-            linea = _linea(o, nombres)
-            linea["antiguo"] = _fecha_antigua(o, informe.articulos_antiguos)
-            grupos.setdefault(o.tienda, []).append(linea)
-        listas.append({
-            "clave": f"{clave}:{modo}", "titulo": f"{titulo}, la más "
-            + ("barata" if modo == "barata" else "saludable"), "total": cesta.total,
-            "tiendas": [{"tienda": t, "lineas": ls, "total": round(sum(x["importe"] for x in ls), 2)}
-                        for t, ls in grupos.items()]})
-    return listas
+MODOS_ES = {"saludable": "Más sana", "barata": "Más barata"}
+ORDEN_MODOS = ("saludable", "barata")
 
 
-def _tarjetas(informe: Informe, nombres: dict[int, str]) -> dict:
-    def tarjeta(clave: str, modo: str, cesta: Cesta) -> dict:
-        et = informe.cestas.etiquetas.get(f"{clave}:{modo}", [])
-        return {"clave": f"{clave}:{modo}", "modo": modo, "cesta": cesta, "etiquetas": et,
-                "faltan": [nombres.get(i, str(i)) for i in cesta.faltan],
-                "resumen": {t: [nombres.get(o.producto_id, "") for o in cesta.lineas if o.tienda == t]
-                            for t in dict.fromkeys(o.tienda for o in cesta.lineas)}}
+def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Cesta,
+                 otra: Cesta, nombres: dict[int, str], ids: dict[int, str]) -> dict:
+    grupos: dict[str, list[dict]] = {}
+    for o in cesta.lineas:
+        linea = _linea(o, nombres, ids)
+        linea["antiguo"] = _fecha_antigua(o, informe.articulos_antiguos)
+        grupos.setdefault(o.tienda, []).append(linea)
+    tiendas = [{"tienda": t, "lineas": ls, "total": round(sum(x["importe"] for x in ls), 2)}
+               for t, ls in grupos.items()]
+    if modo == "saludable":
+        dif = round(cesta.total - otra.total, 2)
+        nota = (f"Son {euros(dif)} más que la más barata." if dif > 0
+                else "Cuesta lo mismo que la más barata.")
+    else:
+        dif = round(otra.total - cesta.total, 2)
+        nota = (f"Ahorras {euros(dif)} frente a la más sana." if dif > 0
+                else "Cuesta lo mismo que la más sana.")
+    media = cesta.valoracion_media
     return {
-        "combinada": [tarjeta("combinada", m, c) for m, c in informe.cestas.combinada.items()],
-        "tiendas": {t: [tarjeta(t, m, c) for m, c in modos.items()]
-                    for t, modos in informe.cestas.por_tienda.items()},
+        "key": f"{clave}:{modo}", "clave": clave, "modo": modo, "titulo": titulo,
+        "modo_es": MODOS_ES[modo], "cesta": cesta, "total": cesta.total, "tiendas": tiendas,
+        "etiquetas": [e for e in informe.cestas.etiquetas.get(f"{clave}:{modo}", [])
+                      if not e.startswith("valoración")],
+        "faltan": [nombres.get(i, str(i)) for i in cesta.faltan], "nota": nota,
+        "val_clase": None if media is None else ("ok" if media >= 8 else "mid" if media >= 5 else "bad"),
+        "val_texto": None if media is None else ("Buena" if media >= 8 else "Regular" if media >= 5 else "Mala"),
+        "n_lineas": len(cesta.lineas),
+        "n_antiguos": sum(1 for o in cesta.lineas
+                          if (o.tienda, o.articulo.id_tienda) in informe.articulos_antiguos),
     }
+
+
+def _cestas_vista(informe: Informe, nombres: dict[int, str],
+                  ids: dict[int, str]) -> tuple[list[dict], list[dict]]:
+    """(cestas elegibles, una vista por cesta × modo). Con una sola tienda no hay «combinada»."""
+    por_tienda = informe.cestas.por_tienda
+    elegibles = informe.cestas.elegibles()
+    if len(por_tienda) == 1:
+        elegibles = [e for e in elegibles if e[0] != "combinada"]
+    vistas = []
+    for clave, titulo in elegibles:
+        origen = informe.cestas.combinada if clave == "combinada" else por_tienda[clave]
+        for modo in ORDEN_MODOS:
+            otro = "barata" if modo == "saludable" else "saludable"
+            vistas.append(_vista_cesta(informe, clave, titulo, modo, origen[modo], origen[otro],
+                                       nombres, ids))
+    return [{"clave": c, "titulo": t} for c, t in elegibles], vistas
+
+
+def _clave_elegida(elegibles: list[dict], vistas: list[dict],
+                   cesta_lista: tuple[str, str]) -> str:
+    clave, modo = cesta_lista
+    if modo not in ORDEN_MODOS:
+        modo = "saludable"
+    if f"{clave}:{modo}" in {v["key"] for v in vistas}:
+        return f"{clave}:{modo}"
+    return f"{elegibles[0]['clave']}:{modo}" if elegibles else f"{clave}:{modo}"
+
+
+def _tarjetas_cestas(vistas: list[dict]) -> list[dict]:
+    grupos: dict[str, dict] = {}
+    for v in vistas:
+        g = grupos.setdefault(v["clave"], {"clave": v["clave"], "titulo": v["titulo"], "modos": []})
+        g["modos"].append(v)
+    return list(grupos.values())
 
 
 def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
@@ -154,22 +190,144 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
                    if r.producto_id == o.producto_id and r.tienda in informe.cestas.por_tienda]
         mejor = min(rivales, key=lambda r: r.coste.importe, default=None)
         dif = round(o.coste.importe - mejor.coste.importe, 2) if mejor else None
+        socio = o.articulo.precio_socio
         filas.append({"producto": nombres.get(o.producto_id, ""), "opcion": o, "mejor": mejor,
-                      "dif": dif, "val": _val(o)})
+                      "dif": dif, "val": _val(o),
+                      "socio": None if socio is None else round(socio * o.coste.envases, 2)})
     return filas
 
 
-def _secciones(informe: Informe, elegida: Cesta | None) -> list[dict]:
-    en_cesta = {id(o) for o in elegida.lineas} if elegida else set()
-    solo_info = lambda o: o.tienda not in informe.cestas.por_tienda  # noqa: E731
-    secciones: dict[str, list[dict]] = {}
+def _vista_opcion(o: Opcion, ids: dict[int, str], informe: Informe) -> dict:
+    return {"o": o, "id": ids[id(o)], "val": _val(o), "tipo": TIPOS[o.tipo],
+            "info": o.tienda not in informe.cestas.por_tienda,
+            "antiguo": _fecha_antigua(o, informe.articulos_antiguos)}
+
+
+def _ptos(x: dict) -> float | None:
+    return x["val"]["punt"]
+
+
+def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> dict:
+    """Tarjeta «cara a cara»: las dos mejores opciones de compra y todo lo demás aparte."""
+    normales = [x for x in ops if x["o"].tipo == "normal" and not x["info"]]
+    resto_info = [x for x in ops if x["o"].tipo == "normal" and x["info"]]
+    sugerencias = [x for x in ops if x["o"].tipo != "normal"]
+    por_precio = sorted(normales, key=lambda x: x["o"].coste.importe)
+    tags: list[str] = []
+    tarjeta: dict = {"p": p, "ganador": None, "rival": None, "banda": "b2", "grande": "",
+                     "titulo_banda": "", "pildora": "", "mas": [], "sugerencias": [],
+                     "ofertas": [], "motivos": [], "sin_normales": not normales,
+                     "no_encontrado": p.id in informe.no_encontrados or not ops}
+    if por_precio:
+        barato = por_precio[0]
+        sano = min(normales, key=lambda x: (_ptos(x) is None, -(_ptos(x) or 0), x["o"].coste.importe))
+        imp = lambda x: x["o"].coste.importe  # noqa: E731
+        if sano is barato:
+            ganador, rival = barato, (por_precio[1] if len(por_precio) > 1 else None)
+            tags.append("barato")
+            tarjeta["banda"] = "b2"
+            if rival:
+                dif = round(imp(rival) - imp(ganador), 2)
+                tarjeta["grande"] = f"−{euros(dif)}" if dif > 0 else euros(0)
+                tarjeta["titulo_banda"] = f"Más barato en {nombre_tienda(ganador['o'].tienda)}"
+                extra = (" y además es más sana" if (_ptos(ganador) or 0) > (_ptos(rival) or 0)
+                         and _ptos(rival) is not None
+                         else " y la calidad es la misma" if _ptos(ganador) == _ptos(rival)
+                         and _ptos(ganador) is not None else "")
+                tarjeta["pildora"] = (f"Pagas {euros(dif)} menos{extra}" if dif > 0
+                                      else "Mismo precio en las dos opciones")
+            else:
+                tarjeta["grande"] = euros(imp(ganador))
+                tarjeta["titulo_banda"] = f"Única opción: {nombre_tienda(ganador['o'].tienda)}"
+                tarjeta["pildora"] = "Solo hay una opción de compra en Dia/Condis"
+        else:
+            ganador, rival = sano, barato
+            tags.append("sano")
+            tarjeta["banda"] = "b1"
+            dif = round(imp(ganador) - imp(rival), 2)
+            if _ptos(ganador) is not None and _ptos(rival) is not None:
+                tarjeta["grande"] = f"+{num(_ptos(ganador) - _ptos(rival))} pts"
+                tarjeta["pildora"] = (f"Pagas {euros(dif)} más por una valoración de "
+                                      f"{num(_ptos(ganador))}/10 en vez de {num(_ptos(rival))}/10")
+            else:
+                tarjeta["grande"] = f"+{euros(dif)}"
+                tarjeta["pildora"] = f"Pagas {euros(dif)} más por la opción que sí se puede valorar"
+            tarjeta["titulo_banda"] = f"Más sano en {nombre_tienda(ganador['o'].tienda)}"
+        tarjeta["ganador"], tarjeta["rival"] = ganador, rival
+        mostradas = [x for x in (ganador, rival) if x]
+        tarjeta["motivos"] = [
+            {"tienda": x["o"].tienda, "punt": _ptos(x),
+             "texto": " ".join(x["o"].valoracion.motivos)} for x in mostradas]
+        tarjeta["ofertas"] = [x for x in normales if x["o"].articulo.en_oferta
+                              or x["o"].articulo.texto_oferta]
+        if tarjeta["ofertas"]:
+            tags.append("oferta")
+        if any(x["o"].coste.revisar or x["antiguo"] for x in mostradas):
+            tags.append("revisar")
+        tarjeta["mas"] = [x for x in por_precio if x not in mostradas] + resto_info
+    else:
+        tarjeta["banda"] = "b3"
+        tarjeta["grande"] = "—"
+        tarjeta["titulo_banda"] = "Sin opción de compra"
+        tarjeta["mas"] = resto_info
+    if tarjeta["no_encontrado"]:
+        tags.append("revisar")
+    barato_ref = por_precio[0]["o"].coste.importe if por_precio else None
+    for x in sugerencias:
+        dif = None if barato_ref is None else round(x["o"].coste.importe - barato_ref, 2)
+        tarjeta["sugerencias"].append({**x, "dif": dif})
+    tarjeta["tags"] = " ".join(dict.fromkeys(tags))
+    return tarjeta
+
+
+def _productos(informe: Informe, ids: dict[int, str]) -> list[dict]:
+    return [_tarjeta_producto(
+        p, [_vista_opcion(o, ids, informe) for o in informe.opciones if o.producto_id == p.id],
+        informe) for p in informe.productos]
+
+
+def _conteos(tarjetas: list[dict]) -> dict[str, int]:
+    cuenta = {f: 0 for f in ("sano", "barato", "oferta", "revisar")}
+    for t in tarjetas:
+        for f in t["tags"].split():
+            cuenta[f] += 1
+    return {"todos": len(tarjetas), **cuenta}
+
+
+# --- Datos incrustados para la edición (JSON seguro dentro de HTML) -------------------------
+
+def json_para_html(datos) -> str:
+    """JSON compacto que no puede cerrar el <script>: «<», «>» y «&» van como \\uXXXX."""
+    texto = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))
+    return texto.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def _cant_json(c: Cantidad | None) -> dict | None:
+    return None if c is None else {"valor": c.valor, "unidad": c.unidad}
+
+
+def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict]) -> dict:
+    productos = []
     for p in informe.productos:
-        ops = [{"o": o, "val": _val(o), "en_cesta": id(o) in en_cesta, "info": solo_info(o),
-                "antiguo": _fecha_antigua(o, informe.articulos_antiguos), "tipo": TIPOS[o.tipo]}
-               for o in informe.opciones if o.producto_id == p.id]
-        secciones.setdefault(p.seccion, []).append({
-            "p": p, "opciones": ops, "no_encontrado": p.id in informe.no_encontrados})
-    return [{"nombre": n, "productos": ps} for n, ps in secciones.items()]
+        opciones = []
+        for o in informe.opciones:
+            if o.producto_id != p.id:
+                continue
+            a = o.articulo
+            oferta = parsear_oferta(a.texto_oferta) if a.en_oferta or a.texto_oferta else None
+            opciones.append({
+                "id": ids[id(o)], "tienda": o.tienda, "tipo": o.tipo, "nombre": a.nombre,
+                "formato": a.formato, "precio": a.precio, "contenido": _cant_json(a.contenido),
+                "al_peso": a.al_peso, "oferta": asdict(oferta) if oferta else None,
+                "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
+                "preparacion": o.preparacion, "envases": o.coste.envases,
+                "importe": o.coste.importe,
+                "solo_informativa": o.tienda not in informe.cestas.por_tienda})
+        productos.append({"id": p.id, "nombre": p.producto, "cantidad": _cant_json(p.cantidad),
+                          "unidad_lista": p.unidad_lista, "opciones": opciones})
+    cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
+                         for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
+    return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas}
 
 
 def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
@@ -190,20 +348,24 @@ def _entorno() -> Environment:
 
 def generar_pagina(informe: Informe, ruta: Path,
                    cesta_lista: tuple[str, str] = ("combinada", "saludable")) -> Path:
-    """Escribe la página en `ruta`. `cesta_lista` = (tienda o «combinada», modo)."""
+    """Escribe la página en `ruta`. `cesta_lista` = (tienda o «combinada», modo) elegida al abrir."""
     nombres = {p.id: p.producto for p in informe.productos + informe.basicos}
-    clave, modo = cesta_lista
-    elegida = (informe.cestas.combinada if clave == "combinada"
-               else informe.cestas.por_tienda.get(clave, {})).get(modo)
+    ids = {id(o): f"o{i}" for i, o in enumerate(informe.opciones)}
+    elegibles, vistas = _cestas_vista(informe, nombres, ids)
+    elegida = _clave_elegida(elegibles, vistas, cesta_lista)
+    tarjetas = _productos(informe, ids)
     d = date.fromisoformat(informe.fecha[:10])
     contexto = {
         "informe": informe, "dia_semana": DIAS[d.weekday()], "nombres": nombres,
-        "tarjetas": _tarjetas(informe, nombres), "listas": _listas(informe, nombres),
-        "elegida": f"{clave}:{modo}", "secciones": _secciones(informe, elegida),
-        "lidl": _lidl(informe, nombres), "val": _val,
+        "elegibles": elegibles, "vistas": vistas, "grupos": _tarjetas_cestas(vistas),
+        "elegida": elegida, "elegida_clave": elegida.split(":")[0],
+        "elegida_modo": elegida.split(":")[1],
+        "productos": tarjetas, "conteos": _conteos(tarjetas),
+        "lidl": _lidl(informe, nombres), "modos_es": MODOS_ES,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
         "antiguos": _antiguos_por_tienda(informe),
+        "datos_json": json_para_html(_datos(informe, ids, vistas)),
     }
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
