@@ -1,5 +1,6 @@
 """Base de tiendas: protocolo, pausas, navegador y consulta con aislamiento de fallos."""
 
+import json
 import random
 import time
 from contextlib import contextmanager
@@ -42,6 +43,47 @@ class Tienda(Protocol):
 
         Solo inspecciona la página actual; nunca navega ni recarga.
         """
+
+
+BOTON_RECHAZAR = "#onetrust-reject-all-handler"
+ESTADOS_BLOQUEO = (403, 429)
+JS_FETCH = """async (url) => {
+    const r = await fetch(url);
+    return {status: r.status, texto: await r.text()};
+}"""
+
+
+def rechazar_cookies(pagina) -> None:
+    """Pulsa «Rechazar» en el banner OneTrust si aparece; sin banner no hace nada."""
+    try:
+        pagina.wait_for_selector(BOTON_RECHAZAR, state="visible", timeout=5000)
+    except Exception:
+        return
+    pagina.click(BOTON_RECHAZAR)
+
+
+def clasificar_estado(respuesta) -> None:
+    """403/429 -> VerificacionPendiente; 404 y >=500 -> TiendaFallida; si no, nada."""
+    estado = getattr(respuesta, "status", 200)
+    if estado in ESTADOS_BLOQUEO:
+        raise VerificacionPendiente(f"la web respondió {estado}")
+    if estado >= 500 or estado == 404:
+        raise TiendaFallida(f"la web respondió {estado}")
+
+
+def fetch_json(pagina, url: str) -> dict | None:
+    """GET desde la propia página; None si falla, no es 200 o no es un objeto JSON."""
+    try:
+        resp = pagina.evaluate(JS_FETCH, url)
+    except Exception:
+        return None
+    if not isinstance(resp, dict) or resp.get("status") != 200:
+        return None
+    try:
+        datos = json.loads(resp.get("texto") or "")
+    except ValueError:
+        return None
+    return datos if isinstance(datos, dict) else None
 
 
 class Pausador:

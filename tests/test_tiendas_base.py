@@ -213,3 +213,58 @@ def test_tienda_fallida_usa_cache_reciente_como_fresca(almacen):
     c = consultar([mala], ["leche", "arroz"], almacen, False, pausador=pausador_nulo())
     assert c.antiguos == {("mala", "leche")}
     assert c.articulos[("mala", "arroz")][0].nombre == "fresca"
+
+
+# --- ayudas compartidas de navegador ---
+
+class _Resp:
+    def __init__(self, status):
+        self.status = status
+
+
+class _Pag:
+    def __init__(self, fetch=None, banner=True):
+        self.fetch, self.banner, self.clics = fetch, banner, []
+
+    def wait_for_selector(self, selector, **kw):
+        if not self.banner:
+            raise TimeoutError("sin banner")
+
+    def click(self, selector, **kw):
+        self.clics.append(selector)
+
+    def evaluate(self, js, arg=None):
+        if isinstance(self.fetch, Exception):
+            raise self.fetch
+        return self.fetch
+
+
+def test_rechazar_cookies():
+    from comparador.tiendas.base import BOTON_RECHAZAR, rechazar_cookies
+    p = _Pag()
+    rechazar_cookies(p)
+    assert p.clics == [BOTON_RECHAZAR]
+    p = _Pag(banner=False)
+    rechazar_cookies(p)
+    assert p.clics == []
+
+
+def test_clasificar_estado():
+    from comparador.tiendas.base import clasificar_estado
+    clasificar_estado(_Resp(200))
+    clasificar_estado(object())  # sin status: se asume 200
+    for estado in (403, 429):
+        with pytest.raises(VerificacionPendiente):
+            clasificar_estado(_Resp(estado))
+    for estado in (404, 500, 503):
+        with pytest.raises(TiendaFallida):
+            clasificar_estado(_Resp(estado))
+
+
+def test_fetch_json():
+    from comparador.tiendas.base import fetch_json
+    assert fetch_json(_Pag({"status": 200, "texto": '{"a": 1}'}), "/x") == {"a": 1}
+    for malo in ({"status": 403, "texto": "{}"}, {"status": 200, "texto": "<html>"},
+                 {"status": 200, "texto": "[1]"}, {"status": 200, "texto": ""},
+                 None, "x", RuntimeError("red")):
+        assert fetch_json(_Pag(malo), "/x") is None

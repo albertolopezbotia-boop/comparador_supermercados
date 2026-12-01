@@ -66,7 +66,7 @@ def test_tomate_ensalada_granel():
     assert a.al_peso and a.contenido is None
     assert a.precio == 2.29
     assert a.precio_socio is None
-    assert a.en_oferta and a.texto_oferta == "-4 %"
+    assert a.en_oferta and a.texto_oferta == "-4%"
     assert a.precio_unidad_base == 2.29  # €/kg
     assert a.marca is None
     assert a.formato == "A granel"
@@ -171,7 +171,7 @@ def test_oferta_con_texto():
               "discount": {"showDiscount": True, "percentageDiscount": 25,
                            "discountText": "Bajada permanente"}}
     a = uno(price=precio)
-    assert a.en_oferta and a.texto_oferta == "-25 % Bajada permanente"
+    assert a.en_oferta and a.texto_oferta == "-25% Bajada permanente"
     assert a.precio == 1.5
 
 
@@ -193,6 +193,9 @@ def test_formato_pieza_y_multipack():
     assert a.contenido is None and not a.al_peso and a.precio_unidad_base is None
     a = uno(price={"price": 3.0, "packaging": {"text": "3 x 78 g (3 x 43 g peso escurrido)"}})
     assert a.contenido == Cantidad(234, "g")
+    assert a.precio_unidad_base == pytest.approx(3.0 / 0.234, abs=1e-4)
+    a = uno(price={"price": 1.0, "packaging": {"text": "500 ml"}})
+    assert a.precio_unidad_base == pytest.approx(2.0)
 
 
 def test_disponible_salvo_que_los_datos_digan_lo_contrario():
@@ -200,7 +203,17 @@ def test_disponible_salvo_que_los_datos_digan_lo_contrario():
     assert not uno(store=False, online=False).disponible
 
 
-def test_sin_ningun_precio_falla():
+def test_item_sin_precio_se_descarta_sin_fallar_la_busqueda():
+    sin_precio = sintetico(erpNumber="2", price={"packaging": {"text": "1 kg"}})
+    solo_plus = sintetico(erpNumber="3", price={"packaging": {"text": "1 kg"}},
+                          lidlPlus=[{"price": {"price": 1.0}}])  # sin precio normal
+    roto = sintetico(erpNumber="4")
+    del roto["canonicalUrl"]
+    arts = extraer_articulos(pagina([sin_precio, sintetico(), solo_plus, roto]), FECHA)
+    assert [a.id_tienda for a in arts] == ["1"]
+
+
+def test_falla_solo_si_ningun_item_se_puede_mapear():
     with pytest.raises(TiendaFallida):
         uno(price={"packaging": {"text": "1 kg"}})
 

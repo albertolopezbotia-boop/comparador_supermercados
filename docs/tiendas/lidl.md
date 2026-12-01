@@ -65,7 +65,7 @@ Ejemplo (`items[i].gridbox.data`, «Tomate ensalada granel»): `fullTitle: "Toma
 | `precio` | precio normal, ver abajo |
 | `precio_unidad_base` | **no viene** (`basePrice` solo trae `{"prefix": false}`; 0 de 41 productos con texto): calcular desde `precio` y `contenido` |
 | `en_oferta` | `price.discount.showDiscount == true` (en la muestra siempre con `oldPrice > price`) |
-| `texto_oferta` | `f"-{price.discount.percentageDiscount} %"` y/o `discount.discountText` si existe («Bajada permanente»; «SUPERPRECIO» aparece con `showDiscount` falso, no es rebaja). `price.oldPrice`/`discount.deletedPrice` = precio anterior. La fecha de fin está en `regionsPrices["1"].currentPrice.endDate` (las ofertas rotan por semana, fin habitual domingo) |
+| `texto_oferta` | `f"-{price.discount.percentageDiscount}%"` y/o `discount.discountText` si existe («Bajada permanente»; «SUPERPRECIO» aparece con `showDiscount` falso, no es rebaja). `price.oldPrice`/`discount.deletedPrice` = precio anterior. La fecha de fin está en `regionsPrices["1"].currentPrice.endDate` (las ofertas rotan por semana, fin habitual domingo) |
 | `precio_socio` | precio Lidl Plus: `lidlPlus[0].price.price` |
 | `disponible` | `store == true` (todos los alimentos son «En tienda»; ver abajo). `availabilityIndicator` es 0 en todos los alimentos y 3 en no alimentación online |
 | `url` | `"https://www.lidl.es" + canonicalUrl` (sin fragmento `#…` de seguimiento, que sí aparece en el `href` del DOM) |

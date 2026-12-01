@@ -12,15 +12,12 @@ from urllib.parse import quote
 
 from comparador.formatos import interpretar_formato
 from comparador.modelo import Articulo, Ficha
-from comparador.tiendas.base import TiendaFallida, VerificacionPendiente
+from comparador.tiendas.base import (
+    TiendaFallida, VerificacionPendiente, clasificar_estado, fetch_json,
+    rechazar_cookies,
+)
 
 BASE = "https://www.lidl.es"
-_BOTON_RECHAZAR = "#onetrust-reject-all-handler"
-_ESTADOS_BLOQUEO = (403, 429)
-_JS_FETCH = """async (url) => {
-    const r = await fetch(url);
-    return {status: r.status, texto: await r.text()};
-}"""
 _RE_CASILLA = re.compile(r'data-grid-data="([^"]*)"')
 _RE_TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.DOTALL | re.IGNORECASE)
 _RE_JSONLD = re.compile(
@@ -51,7 +48,7 @@ def _marca(datos: dict) -> str | None:
 
 
 def _categoria(datos: dict) -> str | None:
-    ruta = datos.get("keyfacts", {}).get("wonCategoryPrimary")
+    ruta = _get(datos, "keyfacts", "wonCategoryPrimary")
     if not isinstance(ruta, str):
         return None
     partes = [p.strip() for p in ruta.split("/") if p.strip()]
@@ -76,8 +73,6 @@ def _a_articulo(datos: dict, fecha: str) -> Articulo:
     if precio is None:  # solo precio Lidl Plus visible: el normal es el tachado
         precio = _get(datos, "regionsPrices", "1", "currentLidlPlusPrice", "price", "oldPrice")
     if precio is None:
-        precio = precio_socio
-    if precio is None:
         raise KeyError("price")
     formato = (_get(precio_datos, "packaging", "text")
                or _get(plus, "packaging", "text") or "")
@@ -90,7 +85,7 @@ def _a_articulo(datos: dict, fecha: str) -> Articulo:
     if en_oferta:
         partes = []
         if descuento.get("percentageDiscount"):
-            partes.append(f"-{descuento['percentageDiscount']:g} %")
+            partes.append(f"-{descuento['percentageDiscount']:g}%")
         if descuento.get("discountText"):
             partes.append(str(descuento["discountText"]))
         texto_oferta = " ".join(partes) or None
@@ -119,13 +114,17 @@ def _a_articulo(datos: dict, fecha: str) -> Articulo:
 
 
 def _articulos(lista_datos: list, fecha: str) -> list[Articulo]:
-    if not lista_datos:
+    """Un producto sin precio o mal formado se descarta; falla solo si no queda ninguno."""
+    articulos = []
+    for datos in lista_datos:
+        try:
+            articulos.append(_a_articulo(datos, fecha))
+        except _ERRORES_ESTRUCTURA:
+            continue
+    if not articulos:
         # La búsqueda de Lidl es semántica y nunca está vacía.
-        raise TiendaFallida("lidl: la búsqueda no trae productos")
-    try:
-        return [_a_articulo(d, fecha) for d in lista_datos]
-    except _ERRORES_ESTRUCTURA as exc:
-        raise TiendaFallida(f"lidl: artículo con estructura inesperada ({exc!r})") from None
+        raise TiendaFallida("lidl: la búsqueda no trae productos utilizables")
+    return articulos
 
 
 def extraer_articulos_json(datos: dict, fecha: str) -> list[Articulo]:
@@ -225,34 +224,26 @@ class Lidl:
         self._pagina.goto(BASE + "/")
         # Un 403/429 aquí no es fallo: la primera búsqueda lo detecta y se
         # espera a la persona en la ventana.
-        try:
-            self._pagina.wait_for_selector(_BOTON_RECHAZAR, state="visible", timeout=5000)
-        except Exception:
-            return  # sin banner de cookies
-        self._pagina.click(_BOTON_RECHAZAR)
+        rechazar_cookies(self._pagina)
 
     def _cargar(self, url: str) -> str:
         respuesta = self._pagina.goto(url)
-        estado = getattr(respuesta, "status", 200)
-        if estado in _ESTADOS_BLOQUEO:
-            raise VerificacionPendiente(f"lidl: la web respondió {estado}")
-        if estado >= 500 or estado == 404:
-            raise TiendaFallida(f"lidl: la web respondió {estado}")
+        try:
+            clasificar_estado(respuesta)
+        except (VerificacionPendiente, TiendaFallida) as exc:
+            raise type(exc)(f"lidl: {exc}") from None
         return self._pagina.content()
 
     def _buscar_api(self, termino: str, fecha: str) -> list[Articulo] | None:
         """None si la API no sirvió para esta búsqueda (hay que usar la página)."""
         url = (f"/q/api/search?assortment=ES&locale=es_ES&version=v2.0.0"
                f"&q={quote(termino)}")
-        try:
-            resp = self._pagina.evaluate(_JS_FETCH, url)
-        except Exception:
+        datos = fetch_json(self._pagina, url)
+        if datos is None:
             return None
-        if not isinstance(resp, dict) or resp.get("status") != 200:
-            return None  # incluye 403/429: se carga la página real
         try:
-            return extraer_articulos_json(json.loads(resp.get("texto") or ""), fecha)
-        except (ValueError, TiendaFallida):
+            return extraer_articulos_json(datos, fecha)
+        except TiendaFallida:
             return None
 
     def buscar(self, termino: str) -> list[Articulo]:
