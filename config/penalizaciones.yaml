@@ -1,0 +1,123 @@
+# Valoración saludable por ingredientes (docs/diseno.md, apartado 6.3).
+# Se parte de 10 y se resta el peso de cada categoría detectada (una vez por producto).
+# Las frases se comparan sin mayúsculas ni acentos y sin porcentajes; «*» al final de
+# una palabra admite cualquier terminación (aroma* = aroma, aromas, aromatizante no).
+# «codigos» son aditivos E (E-202, E 202 y E202 valen igual); admiten rangos «200-299».
+# Un código cuenta para la primera categoría que lo incluye.
+# «excepto»: si la frase aparece en el mismo ingrediente, la categoría no se aplica.
+# Lo precedido por «sin» o «ni» («sin azúcares añadidos») no penaliza.
+
+niveles:
+  verde: 8      # puntuación >= 8
+  ambar: 5      # 5 <= puntuación < 8; por debajo, rojo
+
+# Más de «maximo» ingredientes resta «peso».
+ingredientes_max:
+  peso: 1
+  maximo: 5
+  motivo: más de 5 ingredientes
+
+# Secciones de la lista cuyos artículos son frescos salvo que su nombre indique elaboración.
+secciones_frescas:
+  - Verdura y fruta
+  - Carne, pescado y huevos
+
+elaborados:
+  - salsa*
+  - frit*
+  - rebozad*
+  - empanad*
+  - marinad*
+  - adobad*
+  - ahumad*
+  - cocid*
+  - curad*
+  - precocinad*
+  - relleno*
+  - conserva*
+  - escabeche
+  - hamburguesa*
+  - burger*
+  - nugget*
+  - salchicha*
+  - chorizo*
+  - embutido*
+  - croqueta*
+  - pure*
+  - zumo*
+  - batido*
+
+categorias:
+  # --- Fuertes (-4) ---
+  azucares:
+    peso: 4
+    motivo: azúcar añadido
+    palabras: [azúcar*, jarabe*, sirope*, fructosa, glucosa, dextrosa, maltodextrina,
+               sacarosa, miel, melaza, panela, isoglucosa]
+
+  aceites_refinados:
+    peso: 4
+    motivo: aceite refinado
+    excepto: [hidrogenad*]
+    variantes:
+      girasol: [aceite* de girasol]
+      palma: [aceite* de palma, grasa* de palma]
+      palmiste: [aceite* de palmiste, grasa* de palmiste]
+      colza: [aceite* de colza]
+      soja: [aceite* de soja]
+      maíz: [aceite* de maíz]
+      cacahuete: [aceite* de cacahuete]
+      oliva refinado: [aceite de oliva refinado, aceite refinado de oliva]
+      orujo: [aceite* de orujo]
+      vegetal: [aceite* vegetal*, grasa* vegetal*]
+
+  edulcorantes:
+    peso: 4
+    motivo: edulcorante
+    palabras: [edulcorante*, sucralosa, aspartamo, acesulfamo*, sacarina, ciclamato*,
+               estevia, glucósidos de esteviol, eritritol, maltitol, sorbitol, xilitol,
+               manitol, isomalt]
+    codigos: ["420-421", "950-969"]
+
+  grasas_hidrogenadas:
+    peso: 4
+    motivo: grasa hidrogenada
+    palabras: [hidrogenad*]
+
+  # --- Medias (-2) ---
+  harina_refinada:
+    peso: 2
+    motivo: harina refinada
+    excepto: [integral*]
+    palabras: [harina de trigo, harina refinada, harina de arroz, harina de maíz, harina de trigo blanca]
+
+  conservantes_colorantes:
+    peso: 2
+    motivo: conservante o colorante
+    palabras: [conservante*, colorante*]
+    codigos: ["100-299"]
+
+  potenciadores:
+    peso: 2
+    motivo: potenciador del sabor
+    palabras: [potenciador* del sabor, glutamato*]
+    codigos: ["620-650"]
+
+  aromas:
+    peso: 2
+    motivo: aroma
+    palabras: [aroma*]
+
+  # --- Leves (-1) ---
+  acidulantes_antioxidantes:
+    peso: 1
+    motivo: acidulante o antioxidante
+    palabras: [acidulante*, antioxidante*, ácido cítrico, ácido ascórbico, ácido láctico, ácido málico]
+    codigos: ["300-321", "323-399"]
+
+  espesantes_emulsionantes:
+    peso: 1
+    motivo: espesante o emulsionante
+    palabras: [espesante*, emulsionante*, estabilizante*, lecitina*, goma*, carragenano*,
+               almidón modificado, mono y diglicéridos, polifosfato*, difosfato*]
+    codigos: ["322", "400-499"]
