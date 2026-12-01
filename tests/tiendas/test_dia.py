@@ -221,9 +221,10 @@ def test_preparar_sin_banner():
     assert p.clics == []
 
 
-def test_preparar_403_falla():
-    with pytest.raises(TiendaFallida):
-        dia_con(PaginaFalsa(status=403))
+def test_preparar_403_no_falla():
+    p = PaginaFalsa(status=403)
+    dia_con(p)  # conserva la página; la primera búsqueda detecta el desafío
+    assert p.visitas == ["https://www.dia.es/"]
 
 
 def test_buscar_por_api():
@@ -261,10 +262,56 @@ def test_buscar_pagina_sin_resultados_es_vacio():
     assert dia_con(p).buscar("xyzqwe") == []
 
 
-def test_buscar_403_en_api_es_verificacion():
-    p = PaginaFalsa(fetch={"status": 403, "texto": "denied"})
+def test_buscar_403_en_api_carga_la_pagina_real():
+    p = PaginaFalsa(fetch={"status": 403, "texto": "denied"},
+                    html="<title>Access Denied</title>", titulo="Access Denied")
     with pytest.raises(VerificacionPendiente):
         dia_con(p).buscar("tomate")
+    assert p.visitas[-1] == "https://www.dia.es/search?q=tomate"
+
+
+def test_buscar_503_es_fallo_no_verificacion():
+    p = PaginaFalsa(fetch=None, html="<title>Error</title>")
+    d = dia_con(p)
+    p.status = 503
+    with pytest.raises(TiendaFallida):
+        d.buscar("tomate")
+
+
+def test_buscar_200_sin_datos_y_titulo_normal_es_fallo():
+    p = PaginaFalsa(fetch=None, html="<title>x</title>", titulo="Buscador Dia")
+    with pytest.raises(TiendaFallida):
+        dia_con(p).buscar("tomate")
+
+
+def test_ficha_404_es_fallo():
+    p = PaginaFalsa()
+    d = dia_con(p)
+    p.status = 404
+    art = extraer_articulos(leer("busqueda_hummus.html"), FECHA)[0]
+    with pytest.raises(TiendaFallida):
+        d.ficha(art)
+
+
+def test_termino_con_acentos_va_codificado():
+    p = PaginaFalsa(fetch={"status": 200, "texto": '{"search_items": []}'})
+    dia_con(p).buscar("judía verde")
+    assert "q=jud%C3%ADa%20verde" in p.evaluaciones[0]
+
+
+def test_ingredientes_etiquetas_en_linea_y_bloque():
+    html = ('<script id="vike_pageContext" type="application/json">'
+            + json.dumps({"INITIAL_STATE": {"product": {"ingredients": {
+                "text": "<p>Harina (<strong>trigo</strong>)</p><p>Sal</p>"}}}})
+            + '</script>')
+    assert extraer_ficha(html).ingredientes == "Harina (trigo) Sal"
+
+
+def test_ficha_con_estructura_no_dict_falla():
+    html = ('<script id="vike_pageContext" type="application/json">'
+            '{"INITIAL_STATE": {"product": {"ingredients": "texto"}}}</script>')
+    with pytest.raises(TiendaFallida):
+        extraer_ficha(html)
 
 
 def test_buscar_pagina_sin_json_ni_estructura_es_verificacion():

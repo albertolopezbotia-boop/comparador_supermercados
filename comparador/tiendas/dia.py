@@ -92,7 +92,8 @@ def extraer_articulos(html: str, fecha: str) -> list[Articulo]:
 
 
 def _texto_html(fragmento: str) -> str:
-    sin_etiquetas = re.sub(r"<[^>]+>", " ", fragmento)
+    bloques = re.sub(r"</?(?:p|br|li|ul|ol|div|h\d)\b[^>]*>", " ", fragmento, flags=re.IGNORECASE)
+    sin_etiquetas = re.sub(r"<[^>]+>", "", bloques)
     texto = _html.unescape(sin_etiquetas).replace("\xa0", " ")
     texto = re.sub(r"\s+", " ", texto).strip()
     return re.sub(r"\s+([,.;:)])", r"\1", texto)
@@ -103,7 +104,12 @@ def extraer_ficha(html: str) -> Ficha:
         producto = _estado(html)["product"]
     except (KeyError, TypeError):
         raise TiendaFallida("dia: la ficha no trae product") from None
-    bruto = (producto.get("ingredients") or {}).get("text")
+    if not isinstance(producto, dict):
+        raise TiendaFallida("dia: product inesperado en la ficha")
+    ingredientes_json = producto.get("ingredients") or {}
+    if not isinstance(ingredientes_json, dict):
+        raise TiendaFallida("dia: ingredients inesperado en la ficha")
+    bruto = ingredientes_json.get("text")
     ingredientes = _texto_html(bruto) if bruto else None
     return Ficha(ingredientes=ingredientes or None, ean=None, fuente="dia.es")
 
@@ -117,8 +123,8 @@ class Dia:
     def preparar(self, contexto) -> None:
         self._pagina = contexto.new_page()
         respuesta = self._pagina.goto(BASE + "/")
-        if getattr(respuesta, "status", 200) in _ESTADOS_BLOQUEO:
-            raise TiendaFallida(f"dia: la web respondió {respuesta.status}")
+        # Un 403/429 aquí no es fallo: la primera búsqueda lo detecta y se
+        # espera a la persona en la ventana.
         try:
             self._pagina.wait_for_selector(_BOTON_RECHAZAR, state="visible", timeout=5000)
         except Exception:
@@ -127,9 +133,18 @@ class Dia:
 
     def _cargar(self, url: str) -> str:
         respuesta = self._pagina.goto(url)
-        if getattr(respuesta, "status", 200) in _ESTADOS_BLOQUEO:
-            raise VerificacionPendiente(f"dia: la web respondió {respuesta.status}")
-        return self._pagina.content()
+        estado = getattr(respuesta, "status", 200)
+        if estado in _ESTADOS_BLOQUEO:
+            raise VerificacionPendiente(f"dia: la web respondió {estado}")
+        if estado >= 500 or estado == 404:
+            raise TiendaFallida(f"dia: la web respondió {estado}")
+        html = self._pagina.content()
+        if not _RE_CONTEXTO.search(html):
+            titulo = self._pagina.title() or ""
+            if re.search(r"\bdia\b", titulo, re.IGNORECASE):
+                raise TiendaFallida(f"dia: página «{titulo}» sin datos")
+            raise VerificacionPendiente(f"dia: título inesperado «{titulo}»")
+        return html
 
     def _buscar_api(self, termino: str, fecha: str) -> list[Articulo] | None:
         """None si la API no sirvió para esta búsqueda (hay que usar la página)."""
@@ -140,9 +155,7 @@ class Dia:
             return None
         if not isinstance(resp, dict):
             return None
-        if resp.get("status") in _ESTADOS_BLOQUEO:
-            raise VerificacionPendiente(f"dia: la API respondió {resp['status']}")
-        if resp.get("status") != 200:
+        if resp.get("status") != 200:  # incluye 403/429: se carga la página real
             return None
         try:
             datos = json.loads(resp.get("texto") or "")
