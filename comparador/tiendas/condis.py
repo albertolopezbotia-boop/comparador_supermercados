@@ -59,7 +59,7 @@ def _a_articulo(item: dict, fecha: str) -> Articulo:
     precio = item["price"]
     actual = float(precio["current"])
     nombre = " ".join(item["description"].split())
-    contenido, al_peso = interpretar_formato(_RE_MULTIPACK.sub(r" x ", nombre))
+    contenido, al_peso = interpretar_formato(_RE_MULTIPACK.sub(r"\1 x ", nombre))
     if item.get("variable_weight") == 1 or _RE_APROX.search(nombre):
         contenido, al_peso = None, True
     marca = (item.get("brand") or "").strip()
