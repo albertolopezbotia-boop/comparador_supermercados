@@ -189,12 +189,22 @@ def test_caramelo_es_colorante_y_no_azucar(reglas):
     assert v.motivos == ["conservante o colorante"]
 
 
-def test_negacion_cubre_toda_la_enumeracion(reglas):
+def test_negacion_cubre_enumeracion_de_terminos_penalizables(reglas):
     v = valorar("Agua, harina. Sin colorantes, conservantes ni aromas artificiales.", False, reglas)
     assert v.motivos == [] and v.puntuacion == 10
     # lo que viene tras el punto vuelve a analizarse
     v = valorar("Sin colorantes ni conservantes. Contiene aroma.", False, reglas)
     assert v.motivos == ["aroma"]
+
+
+def test_sin_gluten_no_oculta_lo_siguiente(reglas):
+    v = valorar("Harina de maíz sin gluten, azúcar, aceite de palma", False, reglas)
+    assert v.motivos == ["azúcar añadido", "aceite refinado (palma)"]
+
+
+def test_negacion_se_detiene_en_el_primer_no_penalizable(reglas):
+    v = valorar("sin azúcares añadidos, cacao, aceite de girasol", False, reglas)
+    assert v.motivos == ["aceite refinado (girasol)"]
 
 
 @pytest.mark.parametrize("texto,motivo", [

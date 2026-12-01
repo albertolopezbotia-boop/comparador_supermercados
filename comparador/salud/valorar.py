@@ -100,8 +100,10 @@ def cargar_reglas(ruta: Path) -> Reglas:
 
 _PORCENTAJE = re.compile(r"\d+(?:[.,]\d+)?\s*%")
 _CODIGO_E = re.compile(r"(?<![a-z0-9])(?<!vitamina )e\s?(\d{3})[a-z]?(?![a-z0-9])")
-# «sin», «libre de», «no contiene»... niegan todo hasta el final de la frase (. o ;).
-_NEGACION = re.compile(r"(?<![a-z])(?:sin|libre de|no contiene|no lleva)(?![a-z])[^.;]*")
+# «sin», «libre de», «no contiene»... niegan lo que sigue (ver _zonas_negadas).
+_NEGACION = re.compile(r"(?<![a-z])(?:sin|libre de|no contiene|no lleva)(?![a-z])")
+_FIN_FRASE = re.compile(r"[.;]")
+_SEPARADOR = re.compile(r",|(?<![a-z])(?:ni|y|o)(?![a-z])")
 
 
 def _limpiar(texto: str) -> str:
@@ -134,6 +136,30 @@ def _segmento(t: str, ini: int, fin: int) -> str:
     return t[a + 1:(min(cortes) if cortes else len(t))]
 
 
+def _es_termino_penalizable(t: str, a: int, b: int, reglas: "Reglas") -> bool:
+    if _CODIGO_E.search(t, a, b):
+        return True
+    return any(pat.search(t, a, b) for cat in reglas.categorias for _, pat in cat.frases)
+
+
+def _zonas_negadas(t: str, reglas: "Reglas") -> list[tuple[int, int]]:
+    """Zonas anuladas por «sin», «no contiene»...: el elemento siguiente y, solo si ese
+    elemento es un término penalizable, los siguientes separados por coma, «ni», «y» u
+    «o» que también lo sean (se detiene en el primero que no)."""
+    zonas = []
+    for m in _NEGACION.finditer(t):
+        fin = _FIN_FRASE.search(t, m.end())
+        limite = fin.start() if fin else len(t)
+        ini = m.end()
+        for sep in list(_SEPARADOR.finditer(t, ini, limite)) + [None]:
+            fin_item = sep.start() if sep else limite
+            zonas.append((ini, fin_item))
+            if sep is None or not _es_termino_penalizable(t, ini, fin_item, reglas):
+                break
+            ini = sep.end()
+    return zonas
+
+
 def _negado(pos: int, negados: list[tuple[int, int]]) -> bool:
     return any(a <= pos < b for a, b in negados)
 
@@ -162,7 +188,7 @@ def valorar(ingredientes: str | None, fresco: bool, reglas: Reglas,
             return Valoracion(10, "verde", [])
         return Valoracion(None, "sin_datos", [])
     t = _limpiar(ingredientes)
-    negados = [m.span() for m in _NEGACION.finditer(t)]
+    negados = _zonas_negadas(t, reglas)
     codigos = {int(m.group(1)) for m in _CODIGO_E.finditer(t)
                if not _negado(m.start(), negados)}
     puntos, motivos = 10.0, []
