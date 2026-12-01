@@ -31,9 +31,14 @@ def _numero(texto: str) -> float:
     return float(t.replace(",", "."))
 
 
-def _peso_loncha(producto: str, pesos: dict[str, float]) -> float | None:
-    p = producto.strip().lower()
-    return pesos.get(p) or pesos.get("loncha de " + p.split()[0]) if p else None
+def _buscar_peso(producto: str, pesos: dict[str, float], prefijo: str = "") -> float | None:
+    """Peso de la clave más larga que sea prefijo del producto por palabras completas."""
+    palabras = producto.strip().lower().split()
+    for n in range(len(palabras), 0, -1):
+        peso = pesos.get(prefijo + " ".join(palabras[:n]))
+        if peso is not None:
+            return peso
+    return None
 
 
 def interpretar_cantidad(
@@ -52,11 +57,13 @@ def interpretar_cantidad(
     if u == "cucharada":
         return Cantidad(valor * _GRAMOS_CUCHARADA, "g")
     if u == "loncha":
-        peso = _peso_loncha(producto, pesos)
-        return Cantidad(valor * peso, "g") if peso else Cantidad(valor, "ud")
+        peso = _buscar_peso(producto, pesos, "loncha de ")
+        if peso is None:
+            peso = _buscar_peso(producto, pesos)
+        return Cantidad(valor * peso, "g") if peso is not None else Cantidad(valor, "ud")
     if u in _PIEZAS:
-        peso = pesos.get(producto.strip().lower())
-        return Cantidad(valor * peso, "g") if peso else Cantidad(valor, "ud")
+        peso = _buscar_peso(producto, pesos)
+        return Cantidad(valor * peso, "g") if peso is not None else Cantidad(valor, "ud")
     raise ValueError(f"Unidad desconocida: {unidad!r} (producto {producto!r})")
 
 

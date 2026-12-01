@@ -74,3 +74,25 @@ def test_lista_real_se_lee_entera():
     lista = leer_lista(RAIZ / "lista.csv", pesos)
     assert len(lista) == 78
     assert sum(1 for p in lista if not p.comprar) == 7
+
+
+def test_prefijo_por_palabras_completas():
+    pesos = {"manzana": 180.0, "plátano": 150.0, "huevo": 60.0}
+    assert interpretar_cantidad("5", "ud", "manzana golden", pesos) == Cantidad(900, "g")
+    assert interpretar_cantidad("3", "ud", "plátano muy maduro", pesos) == Cantidad(450, "g")
+    assert interpretar_cantidad("22", "ud", "huevos", pesos) == Cantidad(22, "ud")
+    assert interpretar_cantidad("2", "ud", "x", {"x": 0.0}) == Cantidad(0, "g")
+
+
+def test_lista_real_cantidades_concretas():
+    pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
+    por_nombre = {p.producto: p for p in leer_lista(RAIZ / "lista.csv", pesos)}
+    assert por_nombre["Cebolla"].cantidad == Cantidad(1260, "g")  # 7 x 180
+    assert por_nombre["Nueces"].cantidad == Cantidad(20, "g")  # 4 x 5
+    assert por_nombre["Manzana golden"].cantidad == Cantidad(900, "g")  # 5 x 180
+    assert por_nombre["Plátano muy maduro"].cantidad == Cantidad(450, "g")  # 3 x 150
+    assert por_nombre["Lombarda"].cantidad == Cantidad(500, "g")  # ½ x 1000
+    assert por_nombre["Jamón serrano"].cantidad == Cantidad(90, "g")  # 6 x 15
+    assert por_nombre["Pan integral"].cantidad == Cantidad(2, "ud")
+    assert por_nombre["Huevos"].cantidad == Cantidad(22, "ud")
+    assert por_nombre["Parmesano"].alternativa_tm7 == "parmesano cuña"
