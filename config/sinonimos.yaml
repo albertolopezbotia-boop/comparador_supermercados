@@ -6,6 +6,16 @@ sinonimos:
   bebida de coco: [coco bebida]
   clara pasteurizada: [claras de huevo]
   clara de huevo: [claras de huevo]
+  brocoli: [brecol]
 
-# Palabras que delatan otro producto: penalizan si están en el artículo y no en el producto.
-excluyentes: [secos, secas, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema de, sabor]
+# Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
+# penalizan si están en el artículo y no en el producto.
+excluyentes: [secos, secas, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema de, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado]
+
+# Parámetros ajustables del emparejamiento (valores por defecto en el código).
+emparejamiento:
+  umbral: 60              # puntuación mínima para ser candidato
+  umbral_revisar: 100     # por debajo de esta puntuación el candidato se marca «revisar»
+  fuzzy: 88               # fuzz.ratio mínimo para dar por buena una palabra con erratas
+  penalizacion_excluyente: 50
+  bonus_categoria: 5      # solo si la cobertura es total

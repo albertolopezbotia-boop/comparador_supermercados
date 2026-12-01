@@ -1,4 +1,9 @@
-"""Emparejamiento de productos de la lista con artículos de las tiendas."""
+"""Emparejamiento de productos de la lista con artículos de las tiendas.
+
+Algoritmo por palabras: se normaliza, se quitan formatos y palabras vacías y se
+comparan las palabras del producto con las del artículo (con plurales). La
+primera palabra del producto (el «núcleo») debe aparecer en el artículo.
+"""
 
 import re
 import unicodedata
@@ -11,11 +16,16 @@ from rapidfuzz import fuzz
 from comparador.modelo import Articulo, ProductoLista
 
 RUTA_SINONIMOS = Path(__file__).resolve().parent.parent / "config" / "sinonimos.yaml"
-UMBRAL_REVISAR = 75.0
-PENALIZACION_EXCLUYENTE = 50.0
-BONUS_CATEGORIA = 5.0
-TOPE_SIN_COINCIDENCIA = 30.0
-_PALABRAS_VACIAS = {"de", "del", "la", "el", "los", "las", "con", "para", "y", "en", "a", "al"}
+_DEFECTOS = {
+    "umbral": 60.0,
+    "umbral_revisar": 100.0,
+    "fuzzy": 88.0,
+    "penalizacion_excluyente": 50.0,
+    "bonus_categoria": 5.0,
+}
+_VACIAS = {"de", "del", "la", "el", "los", "las", "y", "en", "al", "a"}
+_ARTICULOS = {"la", "el", "los", "las", "a"}
+_CONECTORES = {"con", "de", "del", "sabor", "al"}
 _UNIDADES = r"(?:kg|g|gr|mg|l|lt|ml|cl|ud|uds|unidad|unidades|pack|x)"
 _FORMATO = re.compile(rf"(?<!\w)\d+(?:[.,]\d+)?\s*{_UNIDADES}(?!\w)|(?<!\w)\d+(?:[.,]\d+)?(?!\w)")
 
@@ -28,73 +38,156 @@ def normalizar(texto: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
-def _limpiar(texto: str) -> str:
-    """Normaliza y quita pesos/formatos y palabras vacías."""
+def _palabras(texto: str) -> list[str]:
+    """Palabras normalizadas, sin pesos ni formatos (conserva palabras vacías)."""
     t = _FORMATO.sub(" ", normalizar(texto))
-    t = re.sub(r"[.,]", " ", t)
-    return " ".join(p for p in t.split() if p not in _PALABRAS_VACIAS)
+    return re.sub(r"[.,]", " ", t).split()
+
+
+def _formas(p: str) -> set[str]:
+    """Formas posibles del singular de una palabra (limones -> limon, nueces -> nuez)."""
+    formas = {p}
+    if len(p) > 3:
+        if p.endswith("ces"):
+            formas.add(p[:-3] + "z")
+        if p.endswith("es"):
+            formas.add(p[:-2])
+            formas.add(p[:-1])
+        elif p.endswith("s"):
+            formas.add(p[:-1])
+    return formas
+
+
+def _raiz(p: str) -> str:
+    for fin in ("as", "os", "es", "a", "o", "s"):
+        if p.endswith(fin) and len(p) > len(fin) + 2:
+            return p[: -len(fin)]
+    return p
 
 
 @lru_cache(maxsize=1)
-def _config() -> tuple[dict[str, list[str]], list[str]]:
+def _config() -> tuple[dict[str, list[str]], list[list[str]], dict[str, float]]:
     datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
     sinonimos = {
-        _limpiar(k): [_limpiar(v) for v in vs] for k, vs in (datos.get("sinonimos") or {}).items()
+        " ".join(_palabras(k)): [" ".join(_palabras(v)) for v in vs]
+        for k, vs in (datos.get("sinonimos") or {}).items()
     }
-    excluyentes = [normalizar(e) for e in datos.get("excluyentes") or []]
-    return sinonimos, excluyentes
+    excluyentes = [[_raiz(p) for p in _palabras(e)] for e in datos.get("excluyentes") or []]
+    params = {**_DEFECTOS, **(datos.get("emparejamiento") or {})}
+    return sinonimos, excluyentes, {k: float(v) for k, v in params.items()}
 
 
-def _variantes(producto: str) -> list[str]:
-    """El nombre del producto y sus versiones con sinónimos sustituidos."""
-    limpio = _limpiar(producto)
-    variantes = [limpio]
-    for clave, alternativas in _config()[0].items():
-        if clave and re.search(rf"(?<!\w){re.escape(clave)}(?!\w)", limpio):
-            variantes += [re.sub(re.escape(clave), alt, limpio) for alt in alternativas]
-    return variantes
+def _variantes(producto: str) -> list[tuple[list[str], bool]]:
+    """Palabras del producto y versiones con sinónimos; el bool marca si usa sinónimo."""
+    texto = " ".join(_palabras(producto))
+    variantes = [texto]
+    sinonimos = _config()[0]
+    for clave, alternativas in sinonimos.items():
+        if clave and re.search(rf"\b{re.escape(clave)}\b", texto):
+            variantes += [re.sub(rf"\b{re.escape(clave)}\b", alt, texto) for alt in alternativas]
+    return [
+        ([p for p in v.split() if p not in _VACIAS], i > 0) for i, v in enumerate(variantes)
+    ]
 
 
-def _contiene(texto: str, palabra: str) -> bool:
-    return re.search(rf"(?<!\w){re.escape(palabra)}", texto) is not None
+def _coincide(a: str, b: str, fuzzy: float) -> int:
+    """2 = exacta (con plurales), 1 = aproximada por erratas, 0 = no coincide."""
+    if _formas(a) & _formas(b):
+        return 2
+    return 1 if fuzz.ratio(a, b) >= fuzzy else 0
 
 
-def _hay_coincidencia(variante: str, nombre: str) -> bool:
-    """Alguna palabra del producto aparece (casi) igual en el artículo."""
-    return any(
-        fuzz.ratio(a, b) >= 80 for a in variante.split() for b in nombre.split()
-    )
+def _mejor(palabra: str, otras: list[str], fuzzy: float) -> int:
+    return max((_coincide(palabra, o, fuzzy) for o in otras), default=0)
+
+
+def _es_ingrediente(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
+    """El producto aparece solo como ingrediente («arroz con leche», «puré de patata»)."""
+    for i, w in enumerate(palabras):
+        es_conector = w in _CONECTORES or (w == "a" and palabras[i + 1 : i + 2] == ["la"])
+        if not es_conector or i == 0:
+            continue
+        j = i + 1
+        while j < len(palabras) and palabras[j] in _ARTICULOS:
+            j += 1
+        if j >= len(palabras):
+            continue
+        if (
+            _mejor(palabras[i - 1], ptoks, fuzzy)
+            or not _mejor(palabras[j], ptoks, fuzzy)
+            or _mejor(ptoks[0], palabras[:i], fuzzy)
+        ):
+            continue
+        return True
+    return False
+
+
+def _penalizacion(
+    prod_palabras: list[str], art_palabras: list[str], ptoks: list[str], fuzzy: float
+) -> float:
+    prod_raices = [_raiz(p) for p in prod_palabras]
+    art_raices = [_raiz(p) for p in art_palabras]
+    total = 0.0
+    for exc in _config()[1]:
+        n = len(exc)
+        if not exc or any(prod_raices[i : i + n] == exc for i in range(len(prod_raices))):
+            continue
+        for k in range(len(art_raices) - n + 1):
+            if art_raices[k : k + n] != exc:
+                continue
+            # «naranjas de zumo»: el producto precede a «de» y el excluyente lo califica
+            if k >= 2 and art_palabras[k - 1] == "de" and _mejor(art_palabras[k - 2], ptoks, fuzzy):
+                continue
+            total += _config()[2]["penalizacion_excluyente"]
+            break
+    return total
+
+
+def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
+    """Devuelve (puntuación, aproximada): aproximada si hubo sinónimo o erratas."""
+    _, _, p = _config()
+    fuzzy = p["fuzzy"]
+    art_palabras = _palabras(articulo.nombre)
+    art_toks = [w for w in art_palabras if w not in _VACIAS]
+    prod_palabras = _palabras(producto.producto)
+    mejor, aprox_mejor = 0.0, False
+    for ptoks, sinonimo in _variantes(producto.producto):
+        if not ptoks or not art_toks:
+            continue
+        niveles = [_mejor(t, art_toks, fuzzy) for t in ptoks]
+        if niveles[0] == 0 or _es_ingrediente(ptoks, art_palabras, fuzzy):
+            continue
+        cobertura = sum(1 for n in niveles if n) / len(ptoks)
+        score = 100.0 * cobertura - _penalizacion(prod_palabras, art_palabras, ptoks, fuzzy)
+        if cobertura == 1 and articulo.categoria:
+            cat = normalizar(articulo.categoria)
+            if any(t[:5] in cat for t in ptoks if len(t) > 3):
+                score += p["bonus_categoria"]
+        score = max(0.0, min(100.0, score))
+        if score > mejor:
+            mejor, aprox_mejor = score, sinonimo or 1 in niveles
+    return mejor, aprox_mejor
 
 
 def puntuar(producto: ProductoLista, articulo: Articulo) -> float:
     """Puntuación 0-100 de lo bien que el artículo corresponde al producto."""
-    nombre = _limpiar(articulo.nombre)
-    variantes = _variantes(producto.producto)
-    mejor = 0.0
-    for v in variantes:
-        if not v or not nombre:
-            continue
-        s = fuzz.token_set_ratio(v, nombre)
-        if not _hay_coincidencia(v, nombre):
-            s = min(s, TOPE_SIN_COINCIDENCIA)
-        mejor = max(mejor, s)
-    base = " ".join(variantes)
-    for exc in _config()[1]:
-        if _contiene(nombre, exc) and not _contiene(base, exc):
-            mejor -= PENALIZACION_EXCLUYENTE
-    if articulo.categoria and mejor > 0:
-        cat = normalizar(articulo.categoria)
-        palabras = [p for p in variantes[0].split() if len(p) > 3]
-        if any(p[:5] in cat for p in palabras):
-            mejor += BONUS_CATEGORIA
-    return max(0.0, min(100.0, mejor))
+    return _evaluar(producto, articulo)[0]
 
 
 def candidatos(
-    producto: ProductoLista, articulos: list[Articulo], umbral: float = 60.0, maximo: int = 5
+    producto: ProductoLista,
+    articulos: list[Articulo],
+    umbral: float | None = None,
+    maximo: int = 5,
 ) -> list[tuple[Articulo, float, bool]]:
-    """Mejores artículos (artículo, puntuación, revisar), de mayor a menor puntuación."""
-    puntuados = [(a, puntuar(producto, a)) for a in articulos]
-    validos = [(a, s) for a, s in puntuados if s >= umbral]
-    validos.sort(key=lambda x: -x[1])  # sort estable: empate conserva el orden de entrada
-    return [(a, s, s < UMBRAL_REVISAR) for a, s in validos[:maximo]]
+    """Mejores artículos (artículo, puntuación, revisar), de mayor a menor puntuación.
+
+    `umbral` por defecto sale de `emparejamiento.umbral` (60). Revisar si la
+    puntuación es menor que `umbral_revisar` o hubo sinónimo/erratas.
+    """
+    p = _config()[2]
+    umbral = p["umbral"] if umbral is None else umbral
+    evaluados = [(a, *_evaluar(producto, a)) for a in articulos]
+    validos = [(a, s, ap) for a, s, ap in evaluados if s >= umbral and s > 0]
+    validos.sort(key=lambda x: -x[1])  # estable: el empate conserva el orden de entrada
+    return [(a, s, s < p["umbral_revisar"] or ap) for a, s, ap in validos[:maximo]]

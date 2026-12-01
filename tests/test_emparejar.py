@@ -100,3 +100,63 @@ def test_condis_tomate_no_elige_tomate_frito():
         pass
     nombres = [a.nombre.lower() for a, _, _ in candidatos(_producto("Tomate"), arts)]
     assert not any("frito" in n or "salsa" in n for n in nombres)
+
+
+SONDAS_ACEPTAR = [
+    ("Patata", "Patatas lavadas 3 kg"),
+    ("Limón", "Limones malla 1 kg"),
+    ("Tomate", "Tomates ensalada 1 kg"),
+    ("Puerro", "Puerros bandeja"),
+    ("Mandarina", "Mandarinas clementinas"),
+    ("Nueces", "Nuez pelada"),
+    ("Anacardos", "Anacardos naturales"),
+    ("Brócoli", "Brécol"),
+    ("Naranja", "Naranjas de zumo"),
+    ("Yogur natural", "Yogur griego natural"),
+]
+SONDAS_RECHAZAR = [
+    ("Leche", "Arroz con leche"),
+    ("Leche", "Chocolate con leche"),
+    ("Patata", "Puré de patata"),
+    ("Avena", "Bebida de avena"),
+    ("Huevos", "Tortilla de huevos"),
+    ("Parmesano", "Pasta con parmesano"),
+    ("Parmesano", "Risotto con parmesano"),
+    ("Cebolla", "Cebolla frita crujiente"),
+    ("Tomate", "Tomate triturado"),
+    ("Pechuga de pollo", "Pechuga de pavo"),
+    ("Lentejas secas", "Lentejas cocidas"),
+    ("Pimiento verde", "Pimiento rojo"),
+    ("Aceite de oliva", "Aceite de girasol"),
+    ("Tomate", "Pizza de pollo y tomate"),
+    ("Tomate", "Crema de tomate"),
+    ("Pollo", "Pizza de pollo"),
+]
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("producto, nombre", SONDAS_ACEPTAR)
+def test_sonda_se_acepta(producto, nombre):
+    res = candidatos(_producto(producto), [_articulo(nombre)])
+    assert len(res) == 1, puntuar(_producto(producto), _articulo(nombre))
+
+
+@pytest.mark.parametrize("producto, nombre", SONDAS_RECHAZAR)
+def test_sonda_se_rechaza(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)]) == []
+
+
+def test_crema_de_es_excluyente_solo_si_el_producto_no_la_tiene():
+    assert candidatos(_producto("Calabaza"), [_articulo("Crema de calabaza 500 ml")]) == []
+    assert candidatos(_producto("Crema de calabaza"), [_articulo("Crema de calabaza 500 ml")])
+
+
+def test_revisar_con_sinonimo_o_cobertura_parcial():
+    (_, s1, r1), = candidatos(_producto("Parmesano"), [_articulo("Grana Padano rallado")])
+    assert r1
+    (_, s2, r2), = candidatos(_producto("Tomate cherry"), [_articulo("Tomate cherry 500g")])
+    assert s2 == 100 and not r2
+    (_, s3, r3), = candidatos(_producto("Pan de molde integral"), [_articulo("Pan molde")])
+    assert r3
