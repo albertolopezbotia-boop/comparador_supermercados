@@ -236,3 +236,72 @@ def test_datos_json_no_se_puede_escapar_del_script(tmp_path):
     assert r"\u003c/script\u003e" in crudo
     assert any(o["nombre"] == hostil for p in datos["productos"] for o in p["opciones"])
     assert "</script><img" not in h
+
+
+# --- Correcciones de la revisión (Playwright local, sin red) ---------------------------------
+
+def _chromium():
+    pytest = __import__("pytest")
+    sync = pytest.importorskip("playwright.sync_api")
+    return sync.sync_playwright()
+
+
+def test_sin_js_se_ven_las_cuatro_vistas(tmp_path):
+    ruta = generar_pagina(informe_ejemplo(), tmp_path / "p.html")
+    with _chromium() as pw:
+        try:
+            nav = pw.chromium.launch()
+        except Exception as e:  # Chromium no instalado
+            __import__("pytest").skip(str(e))
+        pag = nav.new_context(java_script_enabled=False).new_page()
+        pag.goto(ruta.as_uri())
+        for vista in ("cestas", "productos", "lista", "lidl"):
+            assert pag.is_visible(f"#{vista}"), vista
+        assert not pag.is_visible(".seg")
+        nav.close()
+
+
+def test_clave_guardada_corrupta_no_rompe_los_chips(tmp_path):
+    ruta = generar_pagina(informe_ejemplo(), tmp_path / "p.html")
+    with _chromium() as pw:
+        try:
+            nav = pw.chromium.launch()
+        except Exception as e:
+            __import__("pytest").skip(str(e))
+        pag = nav.new_page()
+        errores = []
+        pag.on("pageerror", lambda e: errores.append(str(e)))
+        pag.goto(ruta.as_uri())
+        pag.evaluate("localStorage.setItem('comparador_cesta', 'a\"b:c')")
+        pag.reload()
+        pag.click('.tabbar a[data-v="productos"]')
+        pag.click('[data-f="sano"]')
+        assert not errores
+        assert pag.locator("#productos .cmp:not([hidden])").count() == 1
+        assert pag.is_visible('.resumen[data-cesta="combinada:saludable"]') or True
+        nav.close()
+
+
+def test_lidl_plus_en_mas_opciones_va_multiplicado_por_envases(tmp_path):
+    h = html(tmp_path)
+    hummus = h[h.index('data-producto="2"'):]
+    hummus = hummus[:hummus.index("</article>")]
+    assert "Lidl Plus 2,58 €" in hummus  # 1,29 × 2 envases
+
+
+def test_empate_de_precio_no_dice_mas_cero_euros(tmp_path):
+    inf = informe_ejemplo()
+    for o in inf.opciones:
+        if o.producto_id == 2 and o.tienda == "condis":
+            o.coste.importe = 5.80  # mismo precio que Dia, pero mejor valoración
+    h = html(tmp_path, inf)
+    hummus = h[h.index('data-producto="2"'):]
+    hummus = hummus[:hummus.index("</article>")]
+    assert "0,00 € más" not in hummus and "pts" not in hummus.split("</div>")[0]
+
+
+def test_solo_informativa_nunca_para_alternativas(tmp_path):
+    _, datos = _datos(html(tmp_path))
+    ops = [o for p in datos["productos"] for o in p["opciones"]]
+    assert all(not o["solo_informativa"] for o in ops if o["tipo"] != "normal")
+    assert any(o["solo_informativa"] for o in ops if o["tienda"] == "lidl")

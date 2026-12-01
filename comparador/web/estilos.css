@@ -41,8 +41,6 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{o
 .topbar .fecha{font-size:.85rem;color:var(--navmut);white-space:nowrap}
 /* contenido */
 main{padding-top:14px;padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
-.vista{display:none}
-.vista.activa{display:block}
 .hero{font-size:1.45rem;line-height:1.2;font-weight:800;margin:4px 0 2px}
 .hero em{font-style:normal;color:var(--acc)}
 .subl{color:var(--mut);font-size:.88rem;margin:0 0 12px}
@@ -59,7 +57,7 @@ h2.t{font-size:1rem;margin:18px 0 8px}
 .seg button b{display:block;font-size:1.05rem}
 .seg button span{font-size:.8rem;color:var(--mut)}
 .seg button[aria-pressed="true"]{background:var(--card);box-shadow:var(--sh);outline:2px solid var(--acc)}
-.seg button[aria-pressed="true"]::after{content:"\2713  elegida";display:block;font-size:.72rem;font-weight:700;color:var(--acc)}
+.seg.cestas button[aria-pressed="true"]::after{content:"\2713  elegida";display:block;font-size:.72rem;font-weight:700;color:var(--acc)}
 /* resumen cesta */
 .resumen{background:var(--nav);color:var(--onnav);border-radius:18px;padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .resumen .k{font-size:.8rem;color:var(--navmut);margin:0}
@@ -181,3 +179,4 @@ html:not(.js) main .vista+.vista{margin-top:28px}
 .opt .etq{align-self:flex-start}
 .casa[hidden]{display:none}
 
+html:not(.js) .seg,html:not(.js) .mini .elegir{display:none}

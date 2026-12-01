@@ -22,7 +22,11 @@
   // cesta elegida = tienda(s) + modo; decide el resumen, el titular y la lista
   var porClave=document.querySelectorAll('.seg [data-clave]');
   var porModo=document.querySelectorAll('.seg [data-modo]');
-  function panel(key){return document.querySelector('.resumen[data-cesta="'+key+'"]')}
+  function panel(key){
+    var ps=document.querySelectorAll('.resumen');
+    for(var i=0;i<ps.length;i++){if(ps[i].dataset.cesta===key)return ps[i]}
+    return null;
+  }
   function elegir(clave,modo,guardar){
     var key=clave+':'+modo;
     if(!panel(key))return false;

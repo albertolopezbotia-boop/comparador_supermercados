@@ -199,7 +199,7 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
 
 def _vista_opcion(o: Opcion, ids: dict[int, str], informe: Informe) -> dict:
     return {"o": o, "id": ids[id(o)], "val": _val(o), "tipo": TIPOS[o.tipo],
-            "info": o.tienda not in informe.cestas.por_tienda,
+            "info": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda,
             "antiguo": _fecha_antigua(o, informe.articulos_antiguos)}
 
 
@@ -212,7 +212,8 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
     normales = [x for x in ops if x["o"].tipo == "normal" and not x["info"]]
     resto_info = [x for x in ops if x["o"].tipo == "normal" and x["info"]]
     sugerencias = [x for x in ops if x["o"].tipo != "normal"]
-    por_precio = sorted(normales, key=lambda x: x["o"].coste.importe)
+    por_precio = sorted(normales, key=lambda x: (x["o"].coste.importe, _ptos(x) is None,
+                                                 -(_ptos(x) or 0)))
     tags: list[str] = []
     tarjeta: dict = {"p": p, "ganador": None, "rival": None, "banda": "b2", "grande": "",
                      "titulo_banda": "", "pildora": "", "mas": [], "sugerencias": [],
@@ -322,7 +323,7 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict]) -> dict:
                 "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
                 "preparacion": o.preparacion, "envases": o.coste.envases,
                 "importe": o.coste.importe,
-                "solo_informativa": o.tienda not in informe.cestas.por_tienda})
+                "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda})
         productos.append({"id": p.id, "nombre": p.producto, "cantidad": _cant_json(p.cantidad),
                           "unidad_lista": p.unidad_lista, "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}

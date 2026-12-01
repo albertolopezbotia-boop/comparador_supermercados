@@ -142,7 +142,7 @@
       <ul>
         {% for x in t.mas %}{% set o = x.o %}{% set a = o.articulo %}
         <li data-opcion="{{ x.id }}"><div class="l1"><span><b>{{ o.tienda|tienda }}</b> &middot; {{ a.nombre }}{% if a.formato %} {{ a.formato }}{% endif %} &times; {{ o.coste.envases }}</span><span class="pp nowrap">{{ o.coste.importe|euros }}</span></div>
-          <p>{% if x.info %}Solo informativa &middot; {% endif %}{% if (a|unidad_base) %}{{ a|unidad_base }} &middot; {% endif %}{% if x.info and a.precio_socio is not none %}Lidl Plus {{ a.precio_socio|euros }} (no se aplica) &middot; {% endif %}{% if x.antiguo %}Precio antiguo ({{ x.antiguo }}) &middot; {% endif %}{{ valoracion(x.val) }}{% if x.val.clase == 'nod' %} Lidl no publica los ingredientes.{% endif %}
+          <p>{% if x.info %}Solo informativa &middot; {% endif %}{% if (a|unidad_base) %}{{ a|unidad_base }} &middot; {% endif %}{% if x.info and a.precio_socio is not none %}Lidl Plus {{ (a.precio_socio * o.coste.envases)|euros }} (no se aplica) &middot; {% endif %}{% if x.antiguo %}Precio antiguo ({{ x.antiguo }}) &middot; {% endif %}{{ valoracion(x.val) }}{% if x.val.clase == 'nod' %} Lidl no publica los ingredientes.{% endif %}
           {% set enlace = a.url|url_segura %}{% if enlace %} <a href="{{ enlace }}">Ver ficha</a>{% endif %}</p>
           {% if o.valoracion.motivos %}<p>{{ o.valoracion.motivos|join(' ') }}</p>{% endif %}</li>
         {% endfor %}
