@@ -11,7 +11,6 @@ from comparador.almacen import Almacen
 from comparador.modelo import Articulo, Ficha
 
 MOTIVO_VERIFICACION = "verificación anti-robot sin resolver"
-_PASO_VERIFICACION_S = 2.0
 
 
 class VerificacionPendiente(Exception):
@@ -25,12 +24,24 @@ class TiendaFallida(Exception):
 class Tienda(Protocol):
     nombre: str
 
-    def preparar(self, pagina) -> None:
-        """Abre la web, rechaza cookies y fija el código postal."""
+    def preparar(self, contexto) -> None:
+        """Abre la pestaña propia de la tienda y la deja lista.
+
+        Recibe el BrowserContext de Playwright (None en tests). Cada tienda abre
+        y conserva su propia pestaña (`contexto.new_page()`); `buscar` y `ficha`
+        usan esa pestaña guardada. Aquí se abre la web, se rechazan las cookies
+        y se fija el código postal.
+        """
 
     def buscar(self, termino: str) -> list[Articulo]: ...
 
     def ficha(self, articulo: Articulo) -> Ficha: ...
+
+    def verificacion_resuelta(self) -> bool:
+        """True si la verificación anti-robot ya no está en la pestaña actual.
+
+        Solo inspecciona la página actual; nunca navega ni recarga.
+        """
 
 
 class Pausador:
@@ -72,10 +83,9 @@ def _motivo(exc: Exception) -> str:
 
 
 def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
-              refrescar: bool, pagina=None, *, max_horas: float = 12,
+              refrescar: bool, contexto=None, *, max_horas: float = 12,
               pausador: Pausador | None = None, espera_verificacion_s: float = 120,
-              reloj: Callable[[], float] = time.monotonic,
-              dormir: Callable[[float], None] = time.sleep) -> Consulta:
+              reloj: Callable[[], float] = time.monotonic) -> Consulta:
     """Busca cada término en cada tienda; un fallo en una tienda no afecta a las demás."""
     pausador = pausador or Pausador(1.5, 3.0)
     consulta = Consulta()
@@ -87,17 +97,17 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             return tienda.buscar(termino)
         except VerificacionPendiente:
             pass
-        # Nunca se intenta resolver: se espera a que la persona lo haga en la ventana.
+        # Nunca se intenta resolver: se espera a que la persona lo haga en la
+        # ventana, sin navegar, y solo entonces se repite la búsqueda una vez.
         inicio = reloj()
-        while True:
-            restante = espera_verificacion_s - (reloj() - inicio)
-            if restante <= 0:
+        while not tienda.verificacion_resuelta():
+            if reloj() - inicio >= espera_verificacion_s:
                 raise TiendaFallida(MOTIVO_VERIFICACION)
-            dormir(min(_PASO_VERIFICACION_S, restante))
-            try:
-                return tienda.buscar(termino)
-            except VerificacionPendiente:
-                continue
+            pausador.esperar()
+        try:
+            return tienda.buscar(termino)
+        except VerificacionPendiente:
+            raise TiendaFallida(MOTIVO_VERIFICACION)
 
     def usar_antiguo(nombre: str, termino: str) -> None:
         previo = almacen.ultima_busqueda(nombre, termino)
@@ -111,14 +121,14 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
         for tienda in tiendas:
             nombre = tienda.nombre
             clave = (nombre, termino)
-            if nombre not in consulta.fallidas and not refrescar:
+            if not refrescar:
                 cache = almacen.busqueda_reciente(nombre, termino, max_horas)
                 if cache is not None:
                     consulta.articulos[clave] = cache
                     continue
             if nombre not in consulta.fallidas and nombre not in preparadas:
                 try:
-                    tienda.preparar(pagina)
+                    tienda.preparar(contexto)
                     preparadas.add(nombre)
                 except Exception as exc:
                     consulta.fallidas[nombre] = _motivo(exc)

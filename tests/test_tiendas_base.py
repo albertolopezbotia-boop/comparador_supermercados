@@ -25,10 +25,13 @@ class TiendaFalsa:
         self.fallo_preparar = fallo_preparar
         self.errores = set(errores)
         self.pendiente = pendiente  # nº de veces que buscar lanza VerificacionPendiente
+        self.sondeos = 0
+        self.resuelve_en = None  # nº de sondeo en que verificacion_resuelta pasa a True
+        self.busquedas_pendientes = 0
         self.preparada = 0
         self.busquedas = []
 
-    def preparar(self, pagina):
+    def preparar(self, contexto):
         self.preparada += 1
         if self.fallo_preparar:
             raise self.fallo_preparar
@@ -36,11 +39,16 @@ class TiendaFalsa:
     def buscar(self, termino):
         if self.pendiente:
             self.pendiente -= 1
+            self.busquedas_pendientes += 1
             raise VerificacionPendiente()
         self.busquedas.append(termino)
         if termino in self.errores:
             raise RuntimeError("boom")
         return [art(self.nombre, termino)]
+
+    def verificacion_resuelta(self):
+        self.sondeos += 1
+        return self.resuelve_en is not None and self.sondeos >= self.resuelve_en
 
     def ficha(self, articulo):
         return Ficha(None, None, self.nombre)
@@ -151,27 +159,57 @@ def test_pausador_respeta_rango():
     assert len(set(esperas)) > 1
 
 
+def pausador_con_reloj(reloj, paso=2.0):
+    return Pausador(paso, paso, dormir=reloj.dormir)
+
+
 def test_verificacion_resuelta_por_la_persona(almacen):
     reloj = Reloj()
-    t = TiendaFalsa("t", pendiente=2)
-    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo(),
-                  espera_verificacion_s=120, reloj=reloj.ahora, dormir=reloj.dormir)
+    t = TiendaFalsa("t", pendiente=1)
+    t.resuelve_en = 3
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_con_reloj(reloj),
+                  espera_verificacion_s=120, reloj=reloj.ahora)
     assert c.fallidas == {}
     assert len(c.articulos[("t", "leche")]) == 1
+    assert t.sondeos == 3
+    assert t.busquedas_pendientes == 1 and t.busquedas == ["leche"]  # buscar 2 veces en total
 
 
 def test_verificacion_sin_resolver_marca_fallida(almacen):
     reloj = Reloj()
     t = TiendaFalsa("t", pendiente=10**6)
-    c = consultar([t], ["leche", "arroz"], almacen, False, pausador=pausador_nulo(),
-                  espera_verificacion_s=0, reloj=reloj.ahora, dormir=reloj.dormir)
+    c = consultar([t], ["leche", "arroz"], almacen, False,
+                  pausador=pausador_con_reloj(reloj),
+                  espera_verificacion_s=0, reloj=reloj.ahora)
     assert c.fallidas == {"t": "verificación anti-robot sin resolver"}
     assert c.articulos[("t", "arroz")] == []
+    assert t.busquedas_pendientes == 1  # buscar una sola vez
 
 
-def test_verificacion_espera_hasta_el_limite(almacen):
+def test_no_se_busca_mientras_se_espera_la_verificacion(almacen):
     reloj = Reloj()
     t = TiendaFalsa("t", pendiente=10**6)
-    consultar([t], ["leche"], almacen, False, pausador=pausador_nulo(),
-              espera_verificacion_s=30, reloj=reloj.ahora, dormir=reloj.dormir)
-    assert 30 <= reloj.t < 40
+    consultar([t], ["leche"], almacen, False, pausador=pausador_con_reloj(reloj),
+              espera_verificacion_s=30, reloj=reloj.ahora)
+    assert t.busquedas_pendientes == 1 and t.busquedas == []
+    assert t.sondeos >= 2
+    assert 30 <= reloj.t < 34
+
+
+def test_verificacion_que_reaparece_tras_resolver_marca_fallida(almacen):
+    reloj = Reloj()
+    t = TiendaFalsa("t", pendiente=2)
+    t.resuelve_en = 1
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_con_reloj(reloj),
+                  espera_verificacion_s=30, reloj=reloj.ahora)
+    assert c.fallidas == {"t": "verificación anti-robot sin resolver"}
+
+
+def test_tienda_fallida_usa_cache_reciente_como_fresca(almacen):
+    almacen.guardar_busqueda("mala", "arroz", [art("mala", "fresca")])
+    almacen.guardar_busqueda("mala", "leche", [art("mala", "vieja")],
+                             ahora=datetime.now() - timedelta(days=3))
+    mala = TiendaFalsa("mala", fallo_preparar=TiendaFallida("caída"))
+    c = consultar([mala], ["leche", "arroz"], almacen, False, pausador=pausador_nulo())
+    assert c.antiguos == {("mala", "leche")}
+    assert c.articulos[("mala", "arroz")][0].nombre == "fresca"
