@@ -6,3 +6,4 @@ cache_precios_horas = 12
 cache_salud_dias = 30
 espera_verificacion_s = 120
 fichas_por_producto = 3
+# maximo_candidatos = 8   # opcional: por defecto sale de config/sinonimos.yaml

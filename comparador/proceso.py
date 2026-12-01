@@ -38,7 +38,6 @@ RAIZ = Path(__file__).resolve().parent.parent
 DIR_CONFIG = RAIZ / "config"
 DIR_SALIDAS = RAIZ / "salidas"
 LISTA_DEFECTO = RAIZ / "lista.csv"
-MAXIMO_CANDIDATOS = 5
 FICHAS_POR_PRODUCTO = 3  # candidatos por producto y tienda con ficha de la web
 MOTIVO_OFF = "ingredientes según Open Food Facts"
 
@@ -176,6 +175,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     recetas = cargar_recetas(dir_config / "recetas.yaml")
     transformaciones = cargar_transformaciones(dir_config / "transformaciones.csv")
     fichas_por_producto = int(ajustes.get("fichas_por_producto", FICHAS_POR_PRODUCTO))
+    maximo = ajustes.get("maximo_candidatos")  # None: el valor de config/sinonimos.yaml
 
     todos = leer_lista(lista, pesos)
     productos = [p for p in todos if p.comprar]
@@ -208,7 +208,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
         for t in tiendas:
             articulos = [a for a in consulta.articulos.get((t.nombre, buscado[p.producto]), [])
                          if a.disponible]
-            elegidos = candidatos(p, articulos, maximo=MAXIMO_CANDIDATOS)
+            elegidos = candidatos(p, articulos, maximo=maximo)
             costes = []
             for n, (a, _, revisar) in enumerate(elegidos):
                 coste = coste_semana(

@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS busquedas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     tienda TEXT NOT NULL,
     termino TEXT NOT NULL,
-    fecha TEXT NOT NULL
+    fecha TEXT NOT NULL,
+    agotada INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_busquedas ON busquedas(tienda, termino, fecha);
 CREATE TABLE IF NOT EXISTS busqueda_articulos (
@@ -69,6 +70,9 @@ CREATE TABLE IF NOT EXISTS off (
 """
 
 
+TTL_VACIO_HORAS = 1  # un resultado vacío sin cadena de reintentos agotada se repite pronto
+
+
 def _ahora(ahora: datetime | None) -> datetime:
     return ahora if ahora is not None else datetime.now()
 
@@ -79,6 +83,9 @@ class Almacen:
         ruta.parent.mkdir(parents=True, exist_ok=True)
         self._con = sqlite3.connect(ruta)
         self._con.executescript(_ESQUEMA)
+        columnas = {f[1] for f in self._con.execute("PRAGMA table_info(busquedas)")}
+        if "agotada" not in columnas:  # bases creadas antes de esta columna
+            self._con.execute("ALTER TABLE busquedas ADD COLUMN agotada INTEGER NOT NULL DEFAULT 0")
         self._con.commit()
 
     def cerrar(self) -> None:
@@ -87,12 +94,15 @@ class Almacen:
     # --- búsquedas y precios ---
 
     def guardar_busqueda(self, tienda: str, termino: str,
-                         articulos: list[Articulo], *, ahora: datetime | None = None) -> None:
+                         articulos: list[Articulo], *, ahora: datetime | None = None,
+                         agotada: bool = False) -> None:
+        """Guarda una búsqueda. Un resultado vacío solo vale `max_horas` si `agotada` (se
+        probaron todas las versiones simplificadas del término); si no, `TTL_VACIO_HORAS`."""
         con = self._con
         with con:
             busqueda_id = con.execute(
-                "INSERT INTO busquedas (tienda, termino, fecha) VALUES (?, ?, ?)",
-                (tienda, termino, _ahora(ahora).isoformat()),
+                "INSERT INTO busquedas (tienda, termino, fecha, agotada) VALUES (?, ?, ?, ?)",
+                (tienda, termino, _ahora(ahora).isoformat(), int(agotada)),
             ).lastrowid
             for pos, a in enumerate(articulos):
                 con.execute(
@@ -128,15 +138,15 @@ class Almacen:
                     (busqueda_id, pos, precio_id),
                 )
 
-    def _ultima(self, tienda: str, termino: str) -> tuple[list[Articulo], str] | None:
+    def _ultima(self, tienda: str, termino: str) -> tuple[list[Articulo], str, bool] | None:
         fila = self._con.execute(
-            "SELECT id, fecha FROM busquedas WHERE tienda=? AND termino=? "
+            "SELECT id, fecha, agotada FROM busquedas WHERE tienda=? AND termino=? "
             "ORDER BY fecha DESC, id DESC LIMIT 1",
             (tienda, termino),
         ).fetchone()
         if fila is None:
             return None
-        busqueda_id, fecha = fila
+        busqueda_id, fecha, agotada = fila
         filas = self._con.execute(
             """SELECT a.tienda, a.id_tienda, a.nombre, a.marca, a.formato,
                       a.contenido_valor, a.contenido_unidad, a.al_peso,
@@ -158,20 +168,23 @@ class Almacen:
             )
             for f in filas
         ]
-        return articulos, fecha
+        return articulos, fecha, bool(agotada)
 
     def busqueda_reciente(self, tienda: str, termino: str, max_horas: float,
                           *, ahora: datetime | None = None) -> list[Articulo] | None:
         res = self._ultima(tienda, termino)
         if res is None:
             return None
-        articulos, fecha = res
+        articulos, fecha, agotada = res
+        if not articulos and not agotada:
+            max_horas = min(max_horas, TTL_VACIO_HORAS)
         if _ahora(ahora) - datetime.fromisoformat(fecha) > timedelta(hours=max_horas):
             return None
         return articulos
 
     def ultima_busqueda(self, tienda: str, termino: str) -> tuple[list[Articulo], str] | None:
-        return self._ultima(tienda, termino)
+        res = self._ultima(tienda, termino)
+        return None if res is None else res[:2]
 
     # --- fichas ---
 

@@ -562,7 +562,7 @@ def test_sin_resultados_reintenta_una_vez_con_termino_simplificado(almacen):
     assert len(c2.articulos[("t", "Queso fresco batido 0 %")]) == 1
 
 
-def test_simplificado_se_limita_a_tres_palabras(almacen):
+def test_cadena_de_reintentos_sin_cifras_y_luego_sin_ultima_palabra(almacen):
     class Vacia(TiendaFalsa):
         def buscar(self, termino):
             super().buscar(termino)
@@ -570,8 +570,80 @@ def test_simplificado_se_limita_a_tres_palabras(almacen):
     t = Vacia("t")
     c = consultar([t], ["Salsa de tomate frito casera 500 g"], almacen, False,
                   pausador=pausador_nulo())
-    assert t.busquedas == ["Salsa de tomate frito casera 500 g", "Salsa de tomate"]
+    # como mucho 2 peticiones extra por término y tienda
+    assert t.busquedas == ["Salsa de tomate frito casera 500 g", "Salsa de tomate",
+                           "Salsa de tomate frito"]
     assert c.articulos[("t", "Salsa de tomate frito casera 500 g")] == []
+
+
+class TiendaConCatalogo(TiendaFalsa):
+    """Solo devuelve algo para las consultas que están en `catalogo`."""
+
+    def __init__(self, nombre, catalogo):
+        super().__init__(nombre)
+        self.catalogo = catalogo
+
+    def buscar(self, termino):
+        super().buscar(termino)
+        return [art(self.nombre, n) for n in self.catalogo.get(termino, [])]
+
+
+def test_reintento_quita_palabras_de_relleno_finales(almacen):
+    t = TiendaConCatalogo("t", {"Mozzarella": ["Mozzarella rallada"]})
+    c = consultar([t], ["Mozzarella para gratinar"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Mozzarella para gratinar", "Mozzarella"]
+    assert [a.nombre for a in c.articulos[("t", "Mozzarella para gratinar")]] == ["Mozzarella rallada"]
+
+
+def test_reintento_sin_acentos(almacen):
+    t = TiendaConCatalogo("t", {"Cuscus integral": ["Cuscus integral Aliada"]})
+    c = consultar([t], ["Cuscús integral"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Cuscús integral", "Cuscús", "Cuscus integral"]
+    assert len(c.articulos[("t", "Cuscús integral")]) == 1
+
+
+def test_reintento_quita_el_final_de_harina_de_avena_de_chocolate(almacen):
+    t = TiendaConCatalogo("t", {"Harina de avena": ["Harina de avena"]})
+    c = consultar([t], ["Harina de avena de chocolate"], almacen, False,
+                  pausador=pausador_nulo())
+    assert t.busquedas == ["Harina de avena de chocolate", "Harina de avena"]
+    assert len(c.articulos[("t", "Harina de avena de chocolate")]) == 1
+
+
+def test_a_o_b_se_busca_por_separado_y_se_funde_bajo_el_original(almacen):
+    t = TiendaConCatalogo("t", {"Merluza": ["Merluza fresca"], "dorada": ["Dorada fresca"]})
+    c = consultar([t], ["Merluza o dorada"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Merluza", "dorada"]
+    assert [a.nombre for a in c.articulos[("t", "Merluza o dorada")]] == [
+        "Merluza fresca", "Dorada fresca"]
+    c2 = consultar([t], ["Merluza o dorada"], almacen, False, pausador=pausador_nulo())
+    assert len(t.busquedas) == 2 and c2.busquedas_cache == 1
+    assert len(c2.articulos[("t", "Merluza o dorada")]) == 2
+
+
+def test_a_o_b_no_reintenta_si_una_de_las_dos_devuelve_algo(almacen):
+    t = TiendaConCatalogo("t", {"dorada": ["Dorada fresca"]})
+    c = consultar([t], ["Merluza o dorada"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Merluza", "dorada"]
+    assert len(c.articulos[("t", "Merluza o dorada")]) == 1
+
+
+def test_vacio_no_firme_se_cachea_solo_1_hora(almacen):
+    t = TiendaConCatalogo("t", {})
+    # cadena de 3 pasos: solo se prueban 2, no está agotada
+    termino = "Crema de calabaza asada café 500 g"
+    consultar([t], [termino], almacen, False, pausador=pausador_nulo())
+    assert len(t.busquedas) == 3
+    ahora = datetime.now() + timedelta(hours=2)
+    assert almacen.busqueda_reciente("t", termino, 12, ahora=ahora) is None
+    assert almacen.busqueda_reciente("t", termino, 12, ahora=datetime.now()) == []
+
+
+def test_vacio_con_cadena_agotada_se_cachea_el_tiempo_normal(almacen):
+    t = TiendaConCatalogo("t", {})
+    consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    ahora = datetime.now() + timedelta(hours=5)
+    assert almacen.busqueda_reciente("t", "leche", 12, ahora=ahora) == []
 
 
 def test_no_reintenta_si_hay_resultados_ni_si_el_termino_no_cambia(almacen):

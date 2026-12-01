@@ -5,6 +5,7 @@ import json
 import random
 import re
 import time
+import unicodedata
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -209,10 +210,70 @@ def _con_verificacion(tienda: Tienda, llamada: Callable[[], object], pausador: P
         raise TiendaFallida(MOTIVO_VERIFICACION)
 
 
+_UNIDADES = {"g", "gr", "kg", "mg", "l", "lt", "ml", "cl", "ud", "uds", "x"}
+
+
+def _sin_cifras(termino: str) -> list[str]:
+    """Palabras sin cifras ni «%», y sin la unidad que sigue a una cifra («500 g»)."""
+    palabras, previa_cifra = [], False
+    for p in termino.split():
+        cifra = any(c.isdigit() or c == "%" for c in p)
+        if not cifra and not (previa_cifra and p.lower() in _UNIDADES):
+            palabras.append(p)
+        previa_cifra = cifra
+    return palabras
+
+
 def simplificar(termino: str) -> str:
     """Sin palabras con cifras o «%» y con las 3 primeras palabras («Queso fresco batido 0 %»)."""
-    palabras = [p for p in termino.split() if not any(c.isdigit() or c == "%" for c in p)]
-    return " ".join(palabras[:3])
+    return " ".join(_sin_cifras(termino)[:3])
+
+
+_RELLENO_FINAL = {"de", "del", "la", "el", "los", "las", "y", "e", "o", "en", "al", "a",
+                  "para", "con", "sin", "por"}
+MAX_REINTENTOS = 2  # peticiones extra por término y tienda cuando no hay resultados
+
+
+def _sin_acentos(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", texto)
+    return "".join(c for c in t if not unicodedata.combining(c))
+
+
+def alternativas(termino: str) -> list[str]:
+    """«Merluza o dorada» -> [«Merluza», «dorada»]; sin « o » devuelve el término."""
+    partes = [p.strip() for p in re.split(r"\s+o\s+", termino, flags=re.IGNORECASE)]
+    return partes if len(partes) > 1 and all(partes) else [termino]
+
+
+def cadena_reintentos(termino: str) -> list[str]:
+    """Versiones cada vez más simples de un término sin resultados, en orden de prueba.
+
+    1) sin palabras con cifras o «%» y con las 3 primeras palabras; 2) sin la última
+    palabra (y sin palabras de relleno finales: «mozzarella para»), conservando al
+    menos una; 3) sin acentos («cuscús» -> «cuscus»). Sin repetidos ni el propio término.
+    """
+    palabras = _sin_cifras(termino)
+    recortadas = palabras[:-1]
+    while len(recortadas) > 1 and _sin_acentos(recortadas[-1]).lower() in _RELLENO_FINAL:
+        recortadas.pop()
+    pasos = [simplificar(termino), " ".join(recortadas) if palabras[:-1] else "",
+             _sin_acentos(" ".join(palabras))]
+    cadena: list[str] = []
+    for paso in pasos:
+        if paso and paso != termino and paso not in cadena:
+            cadena.append(paso)
+    return cadena
+
+
+def _fundir(resultados) -> list[Articulo] | None:
+    """Une listas de artículos sin repetir (por id de tienda); None si alguna búsqueda falló."""
+    unidos: dict[str, Articulo] = {}
+    for r in resultados:
+        if r is None:
+            return None
+        for a in r:
+            unidos.setdefault(a.id_tienda, a)
+    return list(unidos.values())
 
 
 def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
@@ -286,18 +347,26 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             if nombre in consulta.fallidas:
                 usar_antiguo(nombre, termino)
                 continue
-            resultado = buscar_en_red(tienda, termino)
+            solo_ofertas = getattr(tienda, "solo_ofertas", False)
+            partes = alternativas(termino)
+            resultado = _fundir(buscar_en_red(tienda, q, termino) for q in partes)
             if resultado is None:
                 continue
-            simple = simplificar(termino)
-            if (not resultado and simple and simple != termino
-                    and not getattr(tienda, "solo_ofertas", False)):
-                # Un buscador sin resultados con términos largos o con cifras: se
-                # reintenta una vez con el término simplificado (se guarda bajo el original).
-                resultado = buscar_en_red(tienda, simple, termino)
+            agotada = True
+            if not resultado and not solo_ofertas:
+                # Un buscador sin resultados con términos largos, con cifras o con acentos:
+                # se reintenta con versiones más simples (como mucho MAX_REINTENTOS peticiones
+                # extra) y el resultado se guarda bajo el término original.
+                cadena = [c for q in partes for c in cadena_reintentos(q)]
+                cadena = list(dict.fromkeys(c for c in cadena if c not in partes))
+                agotada = len(cadena) <= MAX_REINTENTOS
+                for q in cadena[:MAX_REINTENTOS]:
+                    resultado = buscar_en_red(tienda, q, termino)
+                    if resultado is None or resultado:
+                        break
                 if resultado is None:
                     continue
-            almacen.guardar_busqueda(nombre, termino, resultado)
+            almacen.guardar_busqueda(nombre, termino, resultado, agotada=agotada)
             consulta.articulos[clave] = resultado
     return consulta
 

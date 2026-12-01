@@ -125,8 +125,8 @@ def test_terminos_incluyen_ingredientes_de_recetas_sin_duplicados(entorno):
     # «yogur natural» de la receta es el mismo término que el producto «Yogur natural»
     _, tiendas, _, _ = entorno
     assert tiendas[0].busquedas == ["Tomate", "Tomate frito", "Hummus",
-                                    "Clara de huevo pasteurizada", "Yogur natural",
-                                    "leche entera"]
+                                    "Clara de huevo pasteurizada", "Yogur natural", "Yogur",
+                                    "leche entera", "leche"]  # «Yogur» y «leche»: reintentos
 
 
 def test_cestas_con_total_y_lidl_fuera(entorno):
