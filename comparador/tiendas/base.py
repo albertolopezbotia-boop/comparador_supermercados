@@ -209,6 +209,12 @@ def _con_verificacion(tienda: Tienda, llamada: Callable[[], object], pausador: P
         raise TiendaFallida(MOTIVO_VERIFICACION)
 
 
+def simplificar(termino: str) -> str:
+    """Sin palabras con cifras o «%» y con las 3 primeras palabras («Queso fresco batido 0 %»)."""
+    palabras = [p for p in termino.split() if not any(c.isdigit() or c == "%" for c in p)]
+    return " ".join(palabras[:3])
+
+
 def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
               refrescar: bool, contexto=None, *, max_horas: float = 12,
               pausador: Pausador | None = None, espera_verificacion_s: float = 120,
@@ -232,6 +238,33 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             consulta.articulos[(nombre, termino)] = previo[0]
             consulta.antiguos.add((nombre, termino))
 
+    def buscar_en_red(tienda, q: str, original: str | None = None) -> list[Articulo] | None:
+        """Una búsqueda con pausa y control de fallos; None si la tienda falló."""
+        nombre, original = tienda.nombre, original or q
+        clave = (nombre, original)
+        pausador.esperar(nombre)
+        consulta.busquedas_red += 1
+        try:
+            resultado = _con_verificacion(tienda, lambda: tienda.buscar(q), pausador,
+                                          espera_verificacion_s, reloj)
+        except TiendaFallida as exc:
+            consulta.fallidas[nombre] = _motivo(exc)
+            usar_antiguo(nombre, original)
+            return None
+        except Exception as exc:
+            rota = errores.fallo(nombre, exc)
+            if rota is not None:
+                consulta.fallidas[nombre] = _motivo(rota)
+                usar_antiguo(nombre, original)
+            else:
+                consulta.articulos[clave] = []
+                consulta.avisos.append(f"{nombre}: error al buscar «{q}»: {_motivo(exc)}")
+            return None
+        finally:
+            pausador.registrar(nombre)
+        errores.acierto(nombre)
+        return resultado
+
     for i, termino in enumerate(terminos, start=1):
         if progreso is not None:
             progreso(f"Buscando «{termino}» ({i}/{len(terminos)})")
@@ -253,28 +286,17 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             if nombre in consulta.fallidas:
                 usar_antiguo(nombre, termino)
                 continue
-            pausador.esperar(nombre)
-            consulta.busquedas_red += 1
-            try:
-                resultado = _con_verificacion(tienda, lambda: tienda.buscar(termino), pausador,
-                                              espera_verificacion_s, reloj)
-            except TiendaFallida as exc:
-                consulta.fallidas[nombre] = _motivo(exc)
-                usar_antiguo(nombre, termino)
+            resultado = buscar_en_red(tienda, termino)
+            if resultado is None:
                 continue
-            except Exception as exc:
-                rota = errores.fallo(nombre, exc)
-                if rota is not None:
-                    consulta.fallidas[nombre] = _motivo(rota)
-                    usar_antiguo(nombre, termino)
-                else:
-                    consulta.articulos[clave] = []
-                    consulta.avisos.append(
-                        f"{nombre}: error al buscar «{termino}»: {_motivo(exc)}")
-                continue
-            finally:
-                pausador.registrar(nombre)
-            errores.acierto(nombre)
+            simple = simplificar(termino)
+            if (not resultado and simple and simple != termino
+                    and not getattr(tienda, "solo_ofertas", False)):
+                # Un buscador sin resultados con términos largos o con cifras: se
+                # reintenta una vez con el término simplificado (se guarda bajo el original).
+                resultado = buscar_en_red(tienda, simple, termino)
+                if resultado is None:
+                    continue
             almacen.guardar_busqueda(nombre, termino, resultado)
             consulta.articulos[clave] = resultado
     return consulta

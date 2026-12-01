@@ -535,3 +535,60 @@ def test_abrir_navegador_limita_la_navegacion_a_20_s(monkeypatch, tmp_path):
     with abrir_navegador(tmp_path / "perfil"):
         pass
     assert registro == {"timeout": 20_000, "headless": False, "cerrado": True}
+
+
+class TiendaSinResultadosLargos(TiendaFalsa):
+    """Su buscador no encuentra nada con términos con cifras o largos."""
+
+    def __init__(self, nombre, solo_ofertas=False):
+        super().__init__(nombre)
+        self.solo_ofertas = solo_ofertas
+
+    def buscar(self, termino):
+        r = super().buscar(termino)
+        return [] if any(c.isdigit() or c == "%" for c in termino) else r
+
+
+def test_sin_resultados_reintenta_una_vez_con_termino_simplificado(almacen):
+    t = TiendaSinResultadosLargos("t")
+    c = consultar([t], ["Queso fresco batido 0 %"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Queso fresco batido 0 %", "Queso fresco batido"]
+    assert [a.nombre for a in c.articulos[("t", "Queso fresco batido 0 %")]] == [
+        "Queso fresco batido"]
+    assert c.busquedas_red == 2
+    # la caché guarda el resultado bajo el término original
+    c2 = consultar([t], ["Queso fresco batido 0 %"], almacen, False, pausador=pausador_nulo())
+    assert len(t.busquedas) == 2 and c2.busquedas_cache == 1
+    assert len(c2.articulos[("t", "Queso fresco batido 0 %")]) == 1
+
+
+def test_simplificado_se_limita_a_tres_palabras(almacen):
+    class Vacia(TiendaFalsa):
+        def buscar(self, termino):
+            super().buscar(termino)
+            return []
+    t = Vacia("t")
+    c = consultar([t], ["Salsa de tomate frito casera 500 g"], almacen, False,
+                  pausador=pausador_nulo())
+    assert t.busquedas == ["Salsa de tomate frito casera 500 g", "Salsa de tomate"]
+    assert c.articulos[("t", "Salsa de tomate frito casera 500 g")] == []
+
+
+def test_no_reintenta_si_hay_resultados_ni_si_el_termino_no_cambia(almacen):
+    t = TiendaFalsa("t")
+    consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["leche"]
+
+    class Vacia(TiendaFalsa):
+        def buscar(self, termino):
+            super().buscar(termino)
+            return []
+    v = Vacia("v")
+    consultar([v], ["leche"], almacen, False, pausador=pausador_nulo())
+    assert v.busquedas == ["leche"]
+
+
+def test_tienda_de_solo_ofertas_no_reintenta(almacen):
+    t = TiendaSinResultadosLargos("t", solo_ofertas=True)
+    consultar([t], ["Queso fresco batido 0 %"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Queso fresco batido 0 %"]

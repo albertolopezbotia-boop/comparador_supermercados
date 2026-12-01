@@ -161,6 +161,16 @@ def _mezcla(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
     return False
 
 
+_PORCENTAJE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
+
+
+def _falta_porcentaje(producto: str, articulo: str) -> bool:
+    """El producto pide «0 %» y el artículo no lo dice: puede ser la versión equivocada."""
+    pedidos = {m.replace(",", ".") for m in _PORCENTAJE.findall(producto)}
+    dados = {m.replace(",", ".") for m in _PORCENTAJE.findall(articulo)}
+    return bool(pedidos - dados)
+
+
 def _penalizacion(
     prod_palabras: list[str], art_palabras: list[str], ptoks: list[str], fuzzy: float
 ) -> float:
@@ -207,6 +217,8 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
             if any(t[:5] in cat for t in ptoks if len(t) > 3):
                 score += p["bonus_categoria"]
         score = max(0.0, min(100.0, score))
+        if _falta_porcentaje(producto.producto, articulo.nombre):
+            score = min(score, p["tope_conector_tras_nucleo"])
         if _conector_tras_nucleo(ptoks, art_palabras, fuzzy):
             score = min(score, p["tope_conector_tras_nucleo"])
         if score > mejor:

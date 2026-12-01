@@ -233,3 +233,11 @@ def test_real_se_rechaza(producto, nombre):
 @pytest.mark.parametrize("producto, nombre", REAL_ACEPTAR)
 def test_real_se_acepta(producto, nombre):
     assert candidatos(_producto(producto), [_articulo(nombre)])
+
+
+def test_porcentaje_del_producto_sin_el_en_el_articulo_va_a_revisar():
+    p = _producto("Queso fresco batido 0 %")
+    (_, s1, r1), = candidatos(p, [_articulo("Queso fresco batido 0% materia grasa Dia 500 g")])
+    assert s1 == 100 and not r1
+    (_, s2, r2), = candidatos(p, [_articulo("Queso fresco batido Dia 500 g")])
+    assert r2 and s2 < 100
