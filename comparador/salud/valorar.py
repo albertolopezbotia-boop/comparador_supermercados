@@ -8,6 +8,7 @@ from typing import Literal
 
 import yaml
 
+from comparador.emparejar import categoria_excluida
 from comparador.modelo import Articulo, ProductoLista
 
 RUTA_DEFECTO = Path(__file__).resolve().parent.parent.parent / "config" / "penalizaciones.yaml"
@@ -228,6 +229,8 @@ def es_fresco(articulo: Articulo, producto: ProductoLista, reglas: Reglas | None
             _reglas_defecto = cargar_reglas(RUTA_DEFECTO)
         reglas = _reglas_defecto
     if _norm(producto.seccion).strip() not in reglas.secciones_frescas:
+        return False
+    if categoria_excluida(articulo.categoria):  # un refresco o un gel nunca es «fresco»
         return False
     nombre = _norm(articulo.nombre)
     return not any(p.search(nombre) for p in reglas.elaborados)

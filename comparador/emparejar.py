@@ -23,6 +23,7 @@ _DEFECTOS = {
     "penalizacion_excluyente": 50.0,
     "bonus_categoria": 5.0,
     "tope_conector_tras_nucleo": 70.0,
+    "maximo_candidatos": 8.0,
 }
 _IGNORADAS_DEFECTO = ["muy", "maduro", "madura", "maduros", "maduras"]
 _VACIAS = {"de", "del", "la", "el", "los", "las", "y", "en", "al", "a"}
@@ -89,6 +90,55 @@ def _tipos() -> frozenset[str]:
     return frozenset(p for e in datos.get("tipos_producto") or [] for p in _palabras(str(e)))
 
 
+@lru_cache(maxsize=1)
+def _presentaciones() -> frozenset[str]:
+    """Palabras de presentación (brotes, lomos...): «brotes de espinaca» es espinaca."""
+    datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
+    return frozenset(p for e in datos.get("presentaciones") or [] for p in _palabras(str(e)))
+
+
+@lru_cache(maxsize=1)
+def _categorias_excluidas() -> dict[str, list[list[str]]]:
+    """Sección normalizada (o «*») -> palabras de categoría que descartan (como listas de palabras)."""
+    datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
+    return {
+        " ".join(_palabras(str(seccion))) or "*": [_palabras(str(e)) for e in palabras]
+        for seccion, palabras in (datos.get("categorias_excluidas") or {}).items()
+    }
+
+
+def _contiene_frase(tokens: list[str], frase: list[str]) -> bool:
+    n = len(frase)
+    return bool(frase) and any(
+        all(_formas(tokens[i + k]) & _formas(frase[k]) for k in range(n))
+        for i in range(len(tokens) - n + 1)
+    )
+
+
+def categoria_excluida(categoria: str | None, seccion: str | None = None,
+                       producto: str = "") -> bool:
+    """La categoría de la tienda delata otro tipo de artículo (bebida, droguería, hogar...).
+
+    Con `seccion` se aplican las palabras de «*» y de esa sección; sin ella, las de todas
+    (para saber si algo no es un alimento fresco). Una palabra que el propio producto
+    de la lista lleve no descarta («Zumo de naranja» con categoría «Zumos»).
+    """
+    if not categoria:
+        return False
+    config = _categorias_excluidas()
+    if seccion is None:
+        listas = [f for fs in config.values() for f in fs]
+    else:
+        clave = " ".join(_palabras(seccion))
+        listas = config.get("*", []) + config.get(clave, [])
+    tokens = _palabras(categoria)
+    del_producto = _palabras(producto)
+    return any(
+        _contiene_frase(tokens, frase) and not _contiene_frase(del_producto, frase)
+        for frase in listas
+    )
+
+
 def _tipo_inicial_ajeno(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
     """«Tortitas de arroz»: el artículo empieza por un tipo de producto que no es el pedido.
 
@@ -111,8 +161,8 @@ def _ignoradas() -> frozenset[str]:
     return frozenset(p for e in lista for p in _palabras(str(e)))
 
 
-def _variantes(producto: str) -> list[tuple[list[str], bool]]:
-    """Palabras del producto y versiones con sinónimos; el bool marca si usa sinónimo."""
+def _variantes(producto: str) -> list[tuple[list[str], bool, list[str]]]:
+    """(palabras clave, usa sinónimo, todas las palabras) del producto y de sus versiones con sinónimos."""
     texto = " ".join(_palabras(producto))
     variantes = [texto]
     sinonimos = _config()[0]
@@ -120,7 +170,8 @@ def _variantes(producto: str) -> list[tuple[list[str], bool]]:
         if clave and re.search(rf"\b{re.escape(clave)}\b", texto):
             variantes += [re.sub(rf"\b{re.escape(clave)}\b", alt, texto) for alt in alternativas]
     return [
-        ([p for p in v.split() if p not in _VACIAS and p not in _ignoradas()], i > 0) for i, v in enumerate(variantes)
+        ([p for p in v.split() if p not in _VACIAS and p not in _ignoradas()], i > 0, v.split())
+        for i, v in enumerate(variantes)
     ]
 
 
@@ -139,7 +190,7 @@ def _es_ingrediente(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool
     """El producto aparece solo como ingrediente («arroz con leche», «puré de patata»)."""
     for i, w in enumerate(palabras):
         es_conector = w in _CONECTORES or (w == "a" and palabras[i + 1 : i + 2] == ["la"])
-        if not es_conector or i == 0:
+        if not es_conector or i == 0 or _formas(palabras[i - 1]) & _presentaciones():
             continue
         j = i + 1
         while j < len(palabras) and palabras[j] in _ARTICULOS:
@@ -230,9 +281,10 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
     fuzzy = p["fuzzy"]
     art_palabras = _palabras(articulo.nombre)
     art_toks = [w for w in art_palabras if w not in _VACIAS]
-    prod_palabras = _palabras(producto.producto)
+    if categoria_excluida(articulo.categoria, producto.seccion, producto.producto):
+        return 0.0, False
     mejor, aprox_mejor = 0.0, False
-    for ptoks, sinonimo in _variantes(producto.producto):
+    for ptoks, sinonimo, prod_palabras in _variantes(producto.producto):
         if not ptoks or not art_toks:
             continue
         niveles = [_mejor(t, art_toks, fuzzy) for t in ptoks]
@@ -269,16 +321,33 @@ def candidatos(
     producto: ProductoLista,
     articulos: list[Articulo],
     umbral: float | None = None,
-    maximo: int = 5,
+    maximo: int | None = None,
 ) -> list[tuple[Articulo, float, bool]]:
     """Mejores artículos (artículo, puntuación, revisar), de mayor a menor puntuación.
 
-    `umbral` por defecto sale de `emparejamiento.umbral` (60). Revisar si la
-    puntuación es menor que `umbral_revisar` o hubo sinónimo/erratas.
+    `umbral` por defecto sale de `emparejamiento.umbral` (60) y `maximo` de
+    `emparejamiento.maximo_candidatos` (8). Revisar si la puntuación es menor que
+    `umbral_revisar` o hubo sinónimo/erratas. Los de puntuación completa
+    (>= `umbral_revisar`) van antes y entre ellos, por precio comparable (así el
+    recorte no deja fuera al más barato); el resto, por puntuación y luego precio.
     """
     p = _config()[2]
     umbral = p["umbral"] if umbral is None else umbral
+    maximo = int(p["maximo_candidatos"]) if maximo is None else maximo
     evaluados = [(a, *_evaluar(producto, a)) for a in articulos]
     validos = [(a, s, ap) for a, s, ap in evaluados if s >= umbral and s > 0]
-    validos.sort(key=lambda x: -x[1])  # estable: el empate conserva el orden de entrada
+    unidades = {a.contenido.unidad if a.contenido else None for a, _, _ in validos}
+    por_unidad = (len(unidades) == 1 and None not in unidades
+                  and all(a.precio_unidad_base is not None for a, _, _ in validos))
+
+    def precio(a: Articulo) -> float:
+        return a.precio_unidad_base if por_unidad else a.precio
+
+    def clave(x: tuple[Articulo, float, bool]) -> tuple:
+        a, s, _ = x
+        if s >= p["umbral_revisar"]:
+            return (0, precio(a), 0.0)
+        return (1, -s, precio(a))
+
+    validos.sort(key=clave)  # estable: el empate conserva el orden de entrada
     return [(a, s, s < p["umbral_revisar"] or ap) for a, s, ap in validos[:maximo]]

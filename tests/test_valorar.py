@@ -144,12 +144,12 @@ def test_limites_de_nivel(reglas):
     assert valorar("agua, E202, aroma, goma guar", False, reglas).nivel == "ambar"
 
 
-def _art(nombre):
+def _art(nombre, categoria=None):
     return Articulo(
         tienda="dia", id_tienda="1", nombre=nombre, marca=None, formato="1 kg",
         contenido=Cantidad(1000, "g"), al_peso=False, precio=1.0, precio_unidad_base=1.0,
         en_oferta=False, texto_oferta=None, precio_socio=None, disponible=True,
-        url="u", categoria=None, ean=None, fecha="2026-12-01T10:00:00")
+        url="u", categoria=categoria, ean=None, fecha="2026-12-01T10:00:00")
 
 
 def _prod(seccion):
@@ -168,6 +168,18 @@ def _prod(seccion):
 ])
 def test_es_fresco(seccion, nombre, esperado):
     assert es_fresco(_art(nombre), _prod(seccion)) is esperado
+
+
+@pytest.mark.parametrize("nombre,categoria,esperado", [
+    ("TRINA NARANJA LATA 33 CL", "Refrescos de naranja > Bebidas > Refrescos", False),
+    ("Naranja malla 4 Kg", "Naranjas, mandarinas y limones", True),
+    ("Naranja mesa", "Frutas y hortalizas > Fruta", True),
+    ("Gel de ducha avena 1 L", "Gel de ducha y esponjas", False),
+    ("Picadora Quick naranja", "Cocina y hogar > Electrodomésticos de cocina", False),
+    ("Tomate pera", None, True),
+])
+def test_es_fresco_exige_categoria_de_alimento(nombre, categoria, esperado):
+    assert es_fresco(_art(nombre, categoria), _prod("Verdura y fruta")) is esperado
 
 
 @pytest.mark.parametrize("texto", [

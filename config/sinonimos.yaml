@@ -7,14 +7,17 @@ sinonimos:
   clara pasteurizada: [claras de huevo]
   clara de huevo: [claras de huevo]
   brocoli: [brecol]
+  fajitas: [tortillas de trigo, tortillas]
+  levadura quimica: [preparado para hornear, gasificante]
+  semillas de calabaza: [pipas de calabaza]
 
 # Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
 # penalizan si están en el artículo y no en el producto.
-excluyentes: [secos, secas, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
+excluyentes: [secos, secas, cocido, confitura, bombon, surtido, torti, prefrito, picatostes, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
 
 # Tipos de producto: si el artículo EMPIEZA por uno y no es el pedido, es otro producto
 # («Tortitas de arroz» no es arroz). Las marcas al principio no están aquí.
-tipos_producto: [yogur, queso, tortita, galleta, pan, cereal, crema, bebida, zumo, pizza, salsa, snack, patata, palito, fries, helado, mermelada, barrita, tarta, bizcocho, ensalada, caldo, sopa, pure, tortilla, batido, postre, flan, natilla, croqueta, empanadilla, lasana, pasta, arroz, burger, hamburguesa, nugget, sandwich]
+tipos_producto: [yogur, queso, tortita, galleta, pan, cereal, crema, bebida, zumo, pizza, salsa, snack, patata, palito, fries, helado, mermelada, barrita, tarta, bizcocho, ensalada, caldo, sopa, pure, tortilla, batido, postre, flan, natilla, croqueta, empanadilla, lasana, pasta, arroz, burger, hamburguesa, nugget, sandwich, kefir, cafe, refresco, gel, picadora, fanta, trina, aquarius]
 
 # Parámetros ajustables del emparejamiento (valores por defecto en el código).
 emparejamiento:
@@ -24,4 +27,17 @@ emparejamiento:
   penalizacion_excluyente: 50
   bonus_categoria: 5      # solo si la cobertura es total
   tope_conector_tras_nucleo: 70   # tope si tras «nucleo con/de/sabor...» vienen palabras ajenas al producto
-  palabras_ignoradas: [muy, maduro, madura, maduros, maduras]  # notas de cocina que se descartan del producto
+  palabras_ignoradas: [muy, maduro, madura, maduros, maduras, seco, seca, secos, secas]  # notas de cocina que se descartan del producto
+  maximo_candidatos: 8    # candidatos por producto y tienda (dentro de un mismo nivel, los más baratos por unidad primero)
+
+# Palabras de presentación: «brotes de espinaca» o «lomos de salmón» son el propio producto,
+# no «algo con espinaca» (no cuentan como conector de ingrediente).
+presentaciones: [brotes, hojas, filetes, lomos, dados, rodajas, tiras]
+
+# Puerta de categorías: palabras de la categoría de la tienda que descartan un artículo.
+# Clave = sección de la lista («*» vale para todas, también para decidir si algo es fresco);
+# se ignora una palabra que el propio producto de la lista lleve («Zumo de naranja»).
+categorias_excluidas:
+  "*": [gel, higiene, drogueria, limpieza, electrodomestico, hogar, menaje, mascota, cosmetica, perfumeria, ambientador, bricolaje, jardin, moda, deporte, amueblar, iluminacion, juguete]
+  Verdura y fruta: [bebida, refresco, zumo, lacteo, yogur, kefir, postre, cafe, cerveza, vino, licor, snack, aperitivo, dulce, mermelada, confitura, chocolate, galleta, bombon, golosina, placer, deshidratado, deshidratada, infusion, patatas fritas]
+  Despensa: [bebida, refresco, zumo, lacteo, yogur, kefir, cafe, cerveza, vino, licor]

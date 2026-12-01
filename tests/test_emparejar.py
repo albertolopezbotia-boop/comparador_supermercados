@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from pathlib import Path
 
 from comparador.emparejar import candidatos, puntuar
@@ -276,3 +278,120 @@ def test_ronda3_se_rechaza(producto, nombre):
 @pytest.mark.parametrize("producto, nombre", RONDA3_ACEPTAR)
 def test_ronda3_se_acepta(producto, nombre):
     assert candidatos(_producto(producto), [_articulo(nombre)])
+
+
+# --- Ronda final A: puerta de categorías, ventana por precio, presentaciones y sinónimos ---
+
+def _prod(nombre: str, seccion: str) -> ProductoLista:
+    return ProductoLista(1, nombre, Cantidad(1, "ud"), seccion, None, True, "")
+
+
+def _art(nombre: str, categoria: str | None, precio: float = 1.0, base: float | None = None,
+         contenido: Cantidad | None = None) -> Articulo:
+    return Articulo(
+        "Test", nombre, nombre, None, "", contenido, False, precio, base, False, None,
+        None, True, "", categoria, None, "2026-01-01T00:00:00",
+    )
+
+
+@pytest.mark.parametrize("producto,seccion,nombre,categoria", [
+    ("Naranja", "Verdura y fruta", "TRINA NARANJA LATA 33 CL", "Refrescos de naranja > Bebidas > Refrescos"),
+    ("Naranja", "Verdura y fruta", "REFRESCO FANTA NARANJA LATA 33 CL", "Refrescos de naranja > Bebidas > Refrescos"),
+    ("Naranja", "Verdura y fruta", "Fanta de naranja 330 ml", "Naranja, limón y lima-limón"),
+    ("Naranja", "Verdura y fruta", "Picadora Quick, de 5 piezas, naranja.", "Cocina y hogar > Electrodomésticos de cocina"),
+    ("Naranja", "Verdura y fruta", "Camiseta técnica naranja", "Deporte y ocio > Deportes de invierno"),
+    ("Avena", "Despensa", "BEGETAL KAIKU AVENA SIN AZÚCAR 1 L", "Bebida vegetal > Bebidas > Bebida Vegetal, batidos y horchata"),
+    ("Avena", "Despensa", "Bebida de avena Dia Vegedia 1 L", "Bebidas vegetales y horchatas"),
+    ("Avena", "Despensa", "Café cappuccino avena Dia Arom'arte 250 ml", "Cafés fríos"),
+    ("Avena", "Despensa", "Gel de ducha avena 1 L", "Gel de ducha y esponjas"),
+    ("Arándanos", "Verdura y fruta", "KEFIR DRINK ACTIVIA ARANDANOS 1 UN 280 ML", "Yogures > Refrigerados > Líquidos"),
+    ("Arándanos", "Verdura y fruta", "Kéfir sabor arándanos Activia 280 g", "Kéfir y postres vegetales"),
+    ("Frambuesas", "Verdura y fruta", "KEFIR ACTIVIA FRESA-FRAMBUESA 380 G", "Yogures > Refrigerados > Griegos y especiales"),
+    ("Frambuesas", "Verdura y fruta", "Kéfir de fresa y frambuesa Activia 4 x 125 g", "Kéfir y postres vegetales"),
+])
+def test_categoria_o_tipo_ajeno_no_entra_como_candidato(producto, seccion, nombre, categoria):
+    assert candidatos(_prod(producto, seccion), [_art(nombre, categoria)]) == []
+
+
+def test_la_puerta_de_categorias_solo_rechaza_por_categoria():
+    # Mismo nombre «inocente»: lo decide la categoría de la tienda.
+    p = _prod("Naranja", "Verdura y fruta")
+    assert candidatos(p, [_art("NARANJA SELECTA", "Refrescos de naranja > Bebidas > Refrescos")]) == []
+    assert candidatos(p, [_art("NARANJA SELECTA", "Frutas y hortalizas > Fruta")])
+
+
+@pytest.mark.parametrize("producto,seccion,nombre,categoria", [
+    ("Naranja", "Verdura y fruta", "Naranja malla 4 Kg", "Naranjas, mandarinas y limones"),
+    ("Naranja", "Verdura y fruta", "Naranja mesa", "Frutas y hortalizas > Fruta"),
+    ("Avena", "Despensa", "SALVADO DIAT RÁDISSON AVENA 250 G", "Cereales y barritas dietéticas > Dietéticos > Alimentación"),
+    ("Avena", "Despensa", "Avena tostada con semillas Gran Dia 400 g", "Cereales integrales y muesli"),
+    ("Arándanos", "Verdura y fruta", "ARÁNDANOS BANDEJA 125 G", "Fresas i frutos rojos > Frutas > Frescos"),
+    ("Bebida de coco", "Lácteos", "Bebida de coco Dia", "Bebidas vegetales y horchatas"),
+])
+def test_los_articulos_validos_siguen_entrando(producto, seccion, nombre, categoria):
+    assert candidatos(_prod(producto, seccion), [_art(nombre, categoria)])
+
+
+def test_ventana_por_precio_incluye_el_mas_barato_dentro_del_mismo_nivel():
+    p = _prod("Patata", "Verdura y fruta")
+    caras = [_art(f"PATATA BLANCA BOLSA {i} KG", "Frescos > Verduras", 2.19 + i, 2.19 + i,
+                  Cantidad(1000, "g")) for i in range(8)]
+    barata = _art("PATATA PEQUEÑA BOLSA 1 KG", "Frescos > Verduras", 1.49, 1.49, Cantidad(1000, "g"))
+    res = candidatos(p, caras + [barata], maximo=5)
+    assert res[0][0] is barata
+    assert len(res) == 5
+
+
+def test_ventana_por_precio_no_sube_un_revisar_por_encima_de_un_exacto():
+    p = _prod("Alubias blancas cocidas", "Despensa")
+    exacto = _art("ALUBIAS BLANCAS COCIDAS 400 G", "Legumbres cocidas", 2.0, 5.0, Cantidad(400, "g"))
+    parcial = _art("ALUBIAS BLANCAS EXTRA 1 KG", "Legumbres cocidas", 0.50, 0.5, Cantidad(1000, "g"))
+    res = candidatos(p, [parcial, exacto])
+    assert [a for a, _, _ in res][0] is exacto
+
+
+def test_ventana_alubias_cocidas_condis_encuentra_el_de_0_79():
+    p = _prod("Alubias cocidas", "Despensa")
+    base = "Legumbres cocidas > Conservas vegetales > Alimentación"
+    nombres = [
+        ("ALUBIA LUENGO ROJA COCIDA 400 G", 1.65, 4.13), ("ALUBIA LUENGO COCIDA BAJA EN SAL 400 G", 1.45, 3.63),
+        ("ALUBIAS LUENGO COCIDAS NATURAL 400 G", 1.3, 3.25), ("ALUBIAS LUENGO COCIDAS NATURAL 200 G", 0.95, 4.75),
+        ("ALUBIAS HEINZ COCIDAS 415 G", 1.5, 3.61), ("ALUBIAS BLANCA CONDIS ECO COCIDAS 330 G", 2.05, 6.21),
+        ("ALUBIAS EXTRA CONDIS COCIDAS BLANCA 400 G", 0.79, 1.98),
+    ]
+    arts = [_art(n, base, pr, b, Cantidad(400, "g")) for n, pr, b in nombres]
+    res = candidatos(p, arts, maximo=5)
+    assert res[0][0].precio == 0.79
+
+
+def test_maximo_por_defecto_es_8():
+    p = _prod("Patata", "Verdura y fruta")
+    arts = [_art(f"PATATA BLANCA {i} KG", None, 1.0 + i, 1.0 + i, Cantidad(1000, "g")) for i in range(12)]
+    assert len(candidatos(p, arts)) == 8
+
+
+@pytest.mark.parametrize("producto,seccion,nombre,categoria", [
+    ("Espinaca baby", "Verdura y fruta", "Brotes de espinaca baby Dia Vegecampo 70 g", "Lechugas y hojas verdes"),
+    ("Salmón", "Carne, pescado y huevos", "Lomos de salmón 300 g", "Pescado"),
+    ("Lentejas secas", "Despensa", "LENTEJAS LUENGO PARDINA 500 G", "Arroz, pasta y legumbres secas > Legumbres secas > Alimentación"),
+    ("Lentejas secas", "Despensa", "LENTEJAS CONDIS ROJA EXTRA 1 KG", "Arroz, pasta y legumbres secas > Legumbres secas > Alimentación"),
+    ("Fajitas integrales", "Despensa", "Tortillas de trigo integral Dia Al Punto 320 g", "Tortillas de trigo y pitas"),
+    ("Fajitas integrales", "Despensa", "TORTILLAS OLD EL PASO INTEGRALES TRIGO 6 UNIDADES", "Platos preparados > Mexicanos e internacionales > Alimentación"),
+    ("Fajitas integrales", "Despensa", "TORTILLAS OLD EL PASO INTEGRALES", "Platos preparados"),
+    ("Levadura química", "Despensa", "Preparado para hornear Royal 5 sobres", "Repostería"),
+    ("Levadura química", "Despensa", "Gasificante Royal 5 sobres", "Repostería"),
+    ("Semillas de calabaza", "Despensa", "Pipas de calabaza peladas 200 g", "Frutos secos"),
+])
+def test_presentaciones_secas_y_sinonimos_nuevos_entran(producto, seccion, nombre, categoria):
+    res = candidatos(_prod(producto, seccion), [_art(nombre, categoria)])
+    assert res and res[0][1] >= 60
+
+
+def test_fajitas_no_aceptan_tortilla_de_patata_con_nota_completa():
+    p = _prod("Fajitas integrales", "Despensa")
+    assert candidatos(p, [_art("Tortilla de patata Dia 500 g", "Platos preparados")]) == []
+
+
+def test_presentacion_no_rompe_el_rechazo_de_ingredientes():
+    p = _prod("Espinaca baby", "Verdura y fruta")
+    assert candidatos(p, [_art("Salsa de espinaca baby", None)]) == []
