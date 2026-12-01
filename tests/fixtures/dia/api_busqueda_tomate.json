@@ -1,0 +1,1300 @@
+{
+ "cart": {
+  "postal_code": "08830",
+  "total_amount": 0,
+  "total_units": 0
+ },
+ "facets": [
+  {
+   "field": "bio",
+   "field_name": "BIO",
+   "filters": [
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "SI"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "brand_description",
+   "field_name": "Marca",
+   "filters": [
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Aguinamar"
+    },
+    {
+     "count": 6,
+     "enabled": true,
+     "title": "Barilla"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Bicentury"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Bonduelle"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Carlota Organic"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Dia Al Diante"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Dia Al Punto"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Dia Fruticampo"
+    },
+    {
+     "count": 3,
+     "enabled": true,
+     "title": "Dia Mari Marinera"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Dia Naturmundo"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Dia Saborfera"
+    },
+    {
+     "count": 10,
+     "enabled": true,
+     "title": "Dia Salseo"
+    },
+    {
+     "count": 15,
+     "enabled": true,
+     "title": "Dia Vegecampo"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "El Molino de Dia"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Elephant"
+    },
+    {
+     "count": 3,
+     "enabled": true,
+     "title": "Gallina Blanca"
+    },
+    {
+     "count": 9,
+     "enabled": true,
+     "title": "Gallo"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Gourmet"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Granini"
+    },
+    {
+     "count": 3,
+     "enabled": true,
+     "title": "Heinz"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Helios"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Hellmann's"
+    },
+    {
+     "count": 4,
+     "enabled": true,
+     "title": "Hida"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Hohes c"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Isabel"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Knorr"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "La gergaleña"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Maravilla"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Murice"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Nestlé"
+    },
+    {
+     "count": 6,
+     "enabled": true,
+     "title": "Orlando"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Prima"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Snatt's"
+    },
+    {
+     "count": 6,
+     "enabled": true,
+     "title": "Solís"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Sweet palermo"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Tomati&co"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "caffeine_free",
+   "field_name": "Sin cafeina",
+   "filters": [
+    {
+     "count": 96,
+     "enabled": true,
+     "title": "No Aplica"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "custom_gluten_free",
+   "field_name": "custom_gluten_free",
+   "filters": [
+    {
+     "count": 13,
+     "enabled": true,
+     "title": "NO"
+    },
+    {
+     "count": 97,
+     "enabled": true,
+     "title": "SI"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "dia_brand",
+   "field_name": "dia_brand",
+   "filters": [
+    {
+     "count": 75,
+     "enabled": true,
+     "title": "false"
+    },
+    {
+     "count": 35,
+     "enabled": true,
+     "title": "true"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "jam_flavors",
+   "field_name": "Sabores mermelada",
+   "filters": [
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Tomate y confitados"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "lactose_free",
+   "field_name": "Sin lactosa",
+   "filters": [
+    {
+     "count": 8,
+     "enabled": true,
+     "title": "NO"
+    },
+    {
+     "count": 5,
+     "enabled": true,
+     "title": "SI"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "nuts_free",
+   "field_name": "Sin frutos secos",
+   "filters": [
+    {
+     "count": 4,
+     "enabled": true,
+     "title": "NO"
+    },
+    {
+     "count": 4,
+     "enabled": true,
+     "title": "No Aplica"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "pasta_type",
+   "field_name": "Tipo de pasta",
+   "filters": [
+    {
+     "count": 4,
+     "enabled": true,
+     "title": "Espirales y lazos"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "presentation",
+   "field_name": "Tipo de producto",
+   "filters": [
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Aperitivos"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Atún"
+    },
+    {
+     "count": 9,
+     "enabled": true,
+     "title": "Ketchup"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Pan tostado"
+    },
+    {
+     "count": 19,
+     "enabled": true,
+     "title": "Pasta"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Pepinos"
+    },
+    {
+     "count": 3,
+     "enabled": true,
+     "title": "Pimientos"
+    },
+    {
+     "count": 34,
+     "enabled": true,
+     "title": "Salsa de tomate"
+    },
+    {
+     "count": 2,
+     "enabled": true,
+     "title": "Sardina"
+    },
+    {
+     "count": 12,
+     "enabled": true,
+     "title": "Tomates"
+    },
+    {
+     "count": 1,
+     "enabled": true,
+     "title": "Verduras"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "salt_free",
+   "field_name": "Bajo en sal",
+   "filters": [
+    {
+     "count": 29,
+     "enabled": true,
+     "title": "NO"
+    },
+    {
+     "count": 22,
+     "enabled": true,
+     "title": "No Aplica"
+    }
+   ],
+   "selected_count": 0
+  },
+  {
+   "field": "skin_type",
+   "field_name": "Tipo de conserva",
+   "filters": [
+    {
+     "count": 4,
+     "enabled": true,
+     "title": "En tomate"
+    }
+   ],
+   "selected_count": 0
+  }
+ ],
+ "locale": "es",
+ "login_status": "ANONYMOUS",
+ "pagination": {
+  "page_number": 1,
+  "page_size": 30,
+  "total_pages": 4
+ },
+ "query_id": "0df7293ad84f348929a184b75bb984bb",
+ "search_items": [
+  {
+   "brand_type": "N",
+   "display_name": "Tomate pera bandeja 500 g",
+   "image": "/product_images/191011/191011_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "191011",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.5,
+    "price_per_unit": 3,
+    "strikethrough_price": 1.5
+   },
+   "sku_id": "191011",
+   "units_in_cart": 0,
+   "units_in_stock": 38,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/191011"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito Dia Vegecampo 3 x 390 g",
+   "image": "/product_images/128657/128657_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "128657",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.32,
+    "price_per_unit": 1.13,
+    "strikethrough_price": 1.32
+   },
+   "sku_id": "128657",
+   "units_in_cart": 0,
+   "units_in_stock": 351,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/128657"
+  },
+  {
+   "brand_type": "N",
+   "display_name": "Tomate canario malla 750 g",
+   "image": "/product_images/272686/272686_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "272686",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.99,
+    "price_per_unit": 2.65,
+    "strikethrough_price": 1.99
+   },
+   "sku_id": "272686",
+   "units_in_cart": 0,
+   "units_in_stock": 5,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/272686"
+  },
+  {
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate triturado Dia Vegecampo 400 g",
+   "image": "/product_images/326/326_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "326",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 0.55,
+    "price_per_unit": 1.38,
+    "strikethrough_price": 0.55
+   },
+   "sku_id": "326",
+   "units_in_cart": 0,
+   "units_in_stock": 410,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/326"
+  },
+  {
+   "average_weight": 220,
+   "brand_type": "N",
+   "display_name": "Tomate ensalada granel 1 Kg aprox.",
+   "image": "/product_images/110/110_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "110",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.89,
+    "price_per_unit": 2.89,
+    "strikethrough_price": 2.89
+   },
+   "sku_id": "110",
+   "units_in_cart": 0,
+   "units_in_stock": 24,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/110",
+   "weight_in_grams": 1000
+  },
+  {
+   "average_weight": 150,
+   "brand_type": "N",
+   "display_name": "Tomate en rama granel 1 Kg aprox.",
+   "image": "/product_images/109/109_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "109",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.99,
+    "price_per_unit": 2.99,
+    "strikethrough_price": 2.99
+   },
+   "sku_id": "109",
+   "units_in_cart": 0,
+   "units_in_stock": 42,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/109",
+   "weight_in_grams": 1000
+  },
+  {
+   "brand_type": "N",
+   "display_name": "Tomates cherry pera bandeja 250 g",
+   "image": "/product_images/161628/161628_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "161628",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.49,
+    "price_per_unit": 5.96,
+    "strikethrough_price": 1.49
+   },
+   "sku_id": "161628",
+   "units_in_cart": 0,
+   "units_in_stock": 2,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/161628"
+  },
+  {
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate triturado Dia Vegecampo 800 g",
+   "image": "/product_images/13105/13105_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "13105",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1,
+    "price_per_unit": 1.25,
+    "strikethrough_price": 1
+   },
+   "sku_id": "13105",
+   "units_in_cart": 0,
+   "units_in_stock": 439,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/13105"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito Dia Vegecampo 3 x 215 g",
+   "image": "/product_images/1221/1221_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "1221",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 0.95,
+    "price_per_unit": 1.47,
+    "strikethrough_price": 0.95
+   },
+   "sku_id": "1221",
+   "units_in_cart": 0,
+   "units_in_stock": 656,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/1221"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito Dia Vegecampo 550 g",
+   "image": "/product_images/10677/10677_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "10677",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 0.89,
+    "price_per_unit": 1.62,
+    "strikethrough_price": 0.89
+   },
+   "sku_id": "10677",
+   "stamp_code": "4",
+   "stamp_color": "#007491",
+   "stamp_description": "Mejor valorado",
+   "stamp_text_color": "#FFFFFF",
+   "units_in_cart": 0,
+   "units_in_stock": 408,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/10677"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "La gergaleña",
+   "brand_type": "N",
+   "display_name": "Tomate rallado natural con aceite de oliva La gergaleña 200 g",
+   "image": "/product_images/278354/278354_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "278354",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.45,
+    "price_per_unit": 7.25,
+    "strikethrough_price": 1.45
+   },
+   "sku_id": "278354",
+   "units_in_cart": 0,
+   "units_in_stock": 41,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/278354"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito casero Dia Vegecampo 350 g",
+   "image": "/product_images/45500/45500_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "45500",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.11,
+    "price_per_unit": 3.17,
+    "strikethrough_price": 1.11
+   },
+   "sku_id": "45500",
+   "stamp_code": "4",
+   "stamp_color": "#007491",
+   "stamp_description": "Mejor valorado",
+   "stamp_text_color": "#FFFFFF",
+   "units_in_cart": 0,
+   "units_in_stock": 812,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/45500"
+  },
+  {
+   "average_weight": 120,
+   "brand_type": "N",
+   "display_name": "Tomate pera granel 900 g aprox.",
+   "image": "/product_images/45863/45863_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "45863",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.24,
+    "price_per_unit": 2.49,
+    "strikethrough_price": 2.24
+   },
+   "sku_id": "45863",
+   "units_in_cart": 0,
+   "units_in_stock": 18,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/45863",
+   "weight_in_grams": 900
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito receta tradicional Dia Vegecampo 550 g",
+   "image": "/product_images/280064/280064_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "280064",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.96,
+    "price_per_unit": 3.56,
+    "strikethrough_price": 1.96
+   },
+   "sku_id": "280064",
+   "units_in_cart": 0,
+   "units_in_stock": 76,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/280064"
+  },
+  {
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate troceado Dia Vegecampo 400 g",
+   "image": "/product_images/10687/10687_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "10687",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 0.68,
+    "price_per_unit": 1.7,
+    "strikethrough_price": 0.68
+   },
+   "sku_id": "10687",
+   "units_in_cart": 0,
+   "units_in_stock": 92,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/10687"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito con aceite de oliva Dia Vegecampo 3 x 215 g",
+   "image": "/product_images/310285/310285_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "310285",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.4,
+    "price_per_unit": 2.17,
+    "strikethrough_price": 1.4
+   },
+   "sku_id": "310285",
+   "stamp_code": "2",
+   "stamp_color": "#007491",
+   "stamp_description": "Novedad",
+   "stamp_text_color": "#FFFFFF",
+   "units_in_cart": 0,
+   "units_in_stock": 40,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/310285"
+  },
+  {
+   "average_weight": 110,
+   "brand_type": "N",
+   "display_name": "Pimiento verde freír granel 500 g aprox.",
+   "image": "/product_images/116/116_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "116",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.5,
+    "price_per_unit": 2.99,
+    "strikethrough_price": 1.5
+   },
+   "sku_id": "116",
+   "units_in_cart": 0,
+   "units_in_stock": 24,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/116",
+   "weight_in_grams": 500
+  },
+  {
+   "brand_type": "N",
+   "display_name": "Tomates cherry pera bandeja 200 g",
+   "image": "/product_images/277976/277976_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "277976",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.99,
+    "price_per_unit": 9.95,
+    "strikethrough_price": 1.99
+   },
+   "sku_id": "277976",
+   "units_in_cart": 0,
+   "units_in_stock": 14,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/277976"
+  },
+  {
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate entero pelado Dia Vegecampo 480 g",
+   "image": "/product_images/5616/5616_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "5616",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.35,
+    "price_per_unit": 2.81,
+    "strikethrough_price": 1.35
+   },
+   "sku_id": "5616",
+   "units_in_cart": 0,
+   "units_in_stock": 64,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/5616"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Hida",
+   "brand_type": "N",
+   "display_name": "Tomate frito estilo casero Hida 340 g",
+   "image": "/product_images/101722/101722_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "101722",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.57,
+    "price_per_unit": 4.62,
+    "strikethrough_price": 1.57
+   },
+   "sku_id": "101722",
+   "units_in_cart": 0,
+   "units_in_stock": 48,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/101722"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    },
+    {
+     "name": "Sin lactosa"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate frito 0% azúcares añadidos Dia Vegecampo 390 g",
+   "image": "/product_images/302308/302308_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "302308",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 0.69,
+    "price_per_unit": 1.77,
+    "strikethrough_price": 0.69
+   },
+   "product_info": "Sin lactosa",
+   "sku_id": "302308",
+   "units_in_cart": 0,
+   "units_in_stock": 96,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/302308"
+  },
+  {
+   "brand_type": "N",
+   "display_name": "Tomate de untar bandeja 250 g",
+   "image": "/product_images/283430/283430_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "283430",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.49,
+    "price_per_unit": 5.96,
+    "strikethrough_price": 1.49
+   },
+   "sku_id": "283430",
+   "units_in_cart": 0,
+   "units_in_stock": 11,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/283430"
+  },
+  {
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Tomate seco en aceite Dia Vegecampo 110 g",
+   "image": "/product_images/286118/286118_ISO_0_ES.jpg",
+   "l1_category_description": "Conservas, caldos y cremas",
+   "l2_category_description": "Conservas de verdura",
+   "object_id": "286118",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.15,
+    "price_per_unit": 19.55,
+    "strikethrough_price": 2.15
+   },
+   "sku_id": "286118",
+   "units_in_cart": 0,
+   "units_in_stock": 79,
+   "url": "/conservas-caldos-y-cremas/conservas-de-verdura/p/286118"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Vegecampo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Pisto con aceite de oliva Dia Vegecampo 350 g",
+   "image": "/product_images/111055/111055_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "111055",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.2,
+    "price_per_unit": 3.43,
+    "strikethrough_price": 1.2
+   },
+   "sku_id": "111055",
+   "units_in_cart": 0,
+   "units_in_stock": 69,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/111055"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Orlando",
+   "brand_type": "N",
+   "display_name": "Tomate frito Orlando 3 x 212 g",
+   "image": "/product_images/115525/115525_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "115525",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.09,
+    "price_per_unit": 3.29,
+    "strikethrough_price": 2.09
+   },
+   "sku_id": "115525",
+   "units_in_cart": 0,
+   "units_in_stock": 55,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/115525"
+  },
+  {
+   "brand": "Tomati&co",
+   "brand_type": "N",
+   "display_name": "Tomates cherry Tomati&co 200 g",
+   "image": "/product_images/190815/190815_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "190815",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.99,
+    "price_per_unit": 9.95,
+    "strikethrough_price": 1.99
+   },
+   "sku_id": "190815",
+   "units_in_cart": 0,
+   "units_in_stock": 5,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/190815"
+  },
+  {
+   "brand": "Murice",
+   "brand_type": "N",
+   "display_name": "Tomate Murice bandeja 400 g",
+   "image": "/product_images/301318/301318_ISO_0_ES.jpg",
+   "l1_category_description": "Verduras",
+   "l2_category_description": "Tomates, pimientos y pepinos",
+   "object_id": "301318",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 2.49,
+    "price_per_unit": 6.23,
+    "strikethrough_price": 2.49
+   },
+   "sku_id": "301318",
+   "units_in_cart": 0,
+   "units_in_stock": 9,
+   "url": "/verduras/tomates-pimientos-y-pepinos/p/301318"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Salseo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Salsa ricotta Dia Salseo 300 g",
+   "image": "/product_images/285505/285505_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "285505",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.49,
+    "price_per_unit": 4.97,
+    "strikethrough_price": 1.49
+   },
+   "sku_id": "285505",
+   "stamp_code": "2",
+   "stamp_color": "#007491",
+   "stamp_description": "Novedad",
+   "stamp_text_color": "#FFFFFF",
+   "units_in_cart": 0,
+   "units_in_stock": 56,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/285505"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Orlando",
+   "brand_type": "N",
+   "display_name": "Tomate frito Orlando 350 g",
+   "image": "/product_images/114545/114545_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "114545",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.05,
+    "price_per_unit": 3,
+    "strikethrough_price": 1.05
+   },
+   "sku_id": "114545",
+   "units_in_cart": 0,
+   "units_in_stock": 109,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/114545"
+  },
+  {
+   "allergens": [
+    {
+     "name": "Sin gluten"
+    }
+   ],
+   "brand": "Dia Salseo",
+   "brand_type": "D",
+   "dia_brand": true,
+   "display_name": "Pesto verde Dia Salseo 185 g",
+   "image": "/product_images/285506/285506_ISO_0_ES.jpg",
+   "l1_category_description": "Aceites, salsas y especias",
+   "l2_category_description": "Salsas de tomate y pasta",
+   "object_id": "285506",
+   "prices": {
+    "currency": "EUR",
+    "discount_percentage": 0,
+    "is_club_price": false,
+    "is_promo_price": false,
+    "measure_unit": "KILO",
+    "price": 1.95,
+    "price_per_unit": 10.54,
+    "strikethrough_price": 1.95
+   },
+   "sku_id": "285506",
+   "stamp_code": "2",
+   "stamp_color": "#007491",
+   "stamp_description": "Novedad",
+   "stamp_text_color": "#FFFFFF",
+   "units_in_cart": 0,
+   "units_in_stock": 46,
+   "url": "/aceites-salsas-y-especias/salsas-de-tomate-y-pasta/p/285506"
+  }
+ ],
+ "sort": {
+  "direction": "desc",
+  "field": "rating"
+ },
+ "suggestions": {
+  "words": [
+   {
+    "formatted": "+ frito",
+    "original": "tomate frito"
+   },
+   {
+    "formatted": "+ triturado",
+    "original": "tomate triturado"
+   },
+   {
+    "formatted": "+ cherry",
+    "original": "tomate cherry"
+   },
+   {
+    "formatted": "+ solís",
+    "original": "tomate solís"
+   },
+   {
+    "formatted": "+ concentrado",
+    "original": "tomate concentrado"
+   },
+   {
+    "formatted": "+ con cebolla",
+    "original": "tomate con cebolla"
+   },
+   {
+    "formatted": "+ sofrito",
+    "original": "tomate sofrito"
+   },
+   {
+    "formatted": "+ con verduras",
+    "original": "tomate con verduras"
+   },
+   {
+    "formatted": "+ frasco",
+    "original": "tomate frasco"
+   },
+   {
+    "formatted": "+ rallado",
+    "original": "tomate rallado"
+   },
+   {
+    "formatted": "+ pera",
+    "original": "tomate pera"
+   },
+   {
+    "formatted": "+ seco",
+    "original": "tomate seco"
+   },
+   {
+    "formatted": "+ natural",
+    "original": "tomate natural"
+   },
+   {
+    "formatted": "+ casero",
+    "original": "tomate casero"
+   },
+   {
+    "formatted": "+ frito casero",
+    "original": "tomate frito casero"
+   },
+   {
+    "formatted": "+ frito orlando",
+    "original": "tomate frito orlando"
+   },
+   {
+    "formatted": "+ frito estilo casero",
+    "original": "tomate frito estilo casero"
+   },
+   {
+    "formatted": "+ untar",
+    "original": "tomate untar"
+   },
+   {
+    "formatted": "+ hida",
+    "original": "tomate hida"
+   },
+   {
+    "formatted": "+ lata",
+    "original": "tomate lata"
+   }
+  ]
+ },
+ "total_items": 110
+}
