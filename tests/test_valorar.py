@@ -176,6 +176,8 @@ def test_es_fresco(seccion, nombre, esperado):
     ("Naranja mesa", "Frutas y hortalizas > Fruta", True),
     ("Gel de ducha avena 1 L", "Gel de ducha y esponjas", False),
     ("Picadora Quick naranja", "Cocina y hogar > Electrodomésticos de cocina", False),
+    ("Champú plátano Imaqe 400 ml", "Champú", False),
+    ("SORBETE FRIGO MANDARINA 1000 ML", "Helado en tarrina", False),
     ("Tomate pera", None, True),
 ])
 def test_es_fresco_exige_categoria_de_alimento(nombre, categoria, esperado):

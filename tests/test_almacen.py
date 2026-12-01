@@ -114,3 +114,24 @@ def test_precio_efectivo_igual_al_lineal_en_fase_1(almacen):
     assert fila[0] == 2.35
     assert fila[1] == fila[0]
     assert fila[2] is None and fila[3] is None
+
+
+def test_migracion_anade_la_columna_agotada_a_una_base_antigua(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "vieja.sqlite"
+    con = sqlite3.connect(ruta)
+    con.execute("CREATE TABLE busquedas (id INTEGER PRIMARY KEY AUTOINCREMENT, tienda TEXT NOT NULL, "
+                "termino TEXT NOT NULL, fecha TEXT NOT NULL)")
+    con.execute("INSERT INTO busquedas (tienda, termino, fecha) VALUES ('dia', 'leche', ?)",
+                (T0.isoformat(),))
+    con.commit()
+    con.close()
+    a = Almacen(ruta)
+    try:
+        # fila antigua: vacía y no agotada -> solo 1 h
+        assert a.busqueda_reciente("dia", "leche", 12, ahora=T0 + timedelta(minutes=30)) == []
+        assert a.busqueda_reciente("dia", "leche", 12, ahora=T0 + timedelta(hours=2)) is None
+        a.guardar_busqueda("dia", "arroz", [], ahora=T0, agotada=True)
+        assert a.busqueda_reciente("dia", "arroz", 12, ahora=T0 + timedelta(hours=5)) == []
+    finally:
+        a.cerrar()

@@ -406,3 +406,15 @@ def test_cocido_solo_penaliza_si_el_producto_no_lo_pide():
     assert puntuar(_producto("Jamón cocido"), _articulo("Jamón cocido extra 200 g")) >= 100
     assert puntuar(_producto("Jamón"), _articulo("Jamón serrano 200 g")) >= 60
     assert puntuar(_producto("Jamón"), _articulo("Jamón cocido 200 g")) < 60
+
+
+@pytest.mark.parametrize("producto,seccion,nombre,categoria", [
+    ("Plátano", "Verdura y fruta", "Champú plátano Imaqe 400 ml", "Champú"),
+    ("Plátano", "Verdura y fruta", "Mascarilla plátano Imaqe 300 ml", "Acondicionadores y mascarillas"),
+    ("Mandarina", "Verdura y fruta", "SORBETE FRIGO MANDARINA 1000 ML", "Helado en tarrina"),
+    ("Yogur natural", "Lácteos", "TARRINA LA FAGEDA YOGUR NATURAL 500 ML", "Helado en tarrina"),
+    ("Huevos", "Carne, pescado y huevos", "Huevo de chocolate con sorpresa", "Chocolatinas y bombones"),
+    ("Nueces", "Despensa", "Nuez moscada molida", "Especias"),
+])
+def test_residuos_de_la_cache_real_no_entran(producto, seccion, nombre, categoria):
+    assert candidatos(_prod(producto, seccion), [_art(nombre, categoria)]) == []

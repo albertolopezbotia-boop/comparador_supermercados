@@ -14,7 +14,7 @@ sinonimos:
 
 # Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
 # penalizan si están en el artículo y no en el producto.
-excluyentes: [secos, secas, cocido, confitura, bombon, surtido, torti, prefrito, picatostes, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
+excluyentes: [moscada, secos, secas, cocido, confitura, bombon, surtido, torti, prefrito, picatostes, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
 
 # Tipos de producto: si el artículo EMPIEZA por uno y no es el pedido, es otro producto
 # («Tortitas de arroz» no es arroz). Las marcas al principio no están aquí.
@@ -39,6 +39,8 @@ presentaciones: [brotes, hojas, filetes, lomos, dados, rodajas, tiras]
 # Clave = sección de la lista («*» vale para todas, también para decidir si algo es fresco);
 # se ignora una palabra que el propio producto de la lista lleve («Zumo de naranja»).
 categorias_excluidas:
-  "*": [gel, higiene, drogueria, limpieza, electrodomestico, hogar, menaje, mascota, cosmetica, perfumeria, ambientador, bricolaje, jardin, moda, deporte, amueblar, iluminacion, juguete]
-  Verdura y fruta: [bebida, refresco, zumo, lacteo, yogur, kefir, postre, cafe, cerveza, vino, licor, snack, aperitivo, dulce, mermelada, confitura, chocolate, galleta, bombon, golosina, placer, deshidratado, deshidratada, infusion, patatas fritas]
+  "*": [gel, higiene, drogueria, limpieza, electrodomestico, hogar, menaje, mascota, cosmetica, perfumeria, ambientador, bricolaje, jardin, moda, deporte, amueblar, iluminacion, juguete, champu, acondicionador, mascarilla]
+  Verdura y fruta: [helado, sorbete, congelado, chocolatina, bebida, refresco, zumo, lacteo, yogur, kefir, postre, cafe, cerveza, vino, licor, snack, aperitivo, dulce, mermelada, confitura, chocolate, galleta, bombon, golosina, placer, deshidratado, deshidratada, infusion, patatas fritas]
+  Lácteos: [helado, sorbete, congelado, chocolatina, bombon]
+  Carne, pescado y huevos: [helado, chocolatina, bombon, bebida, snack, plato preparado]
   Despensa: [bebida, refresco, zumo, lacteo, yogur, kefir, cafe, cerveza, vino, licor]
