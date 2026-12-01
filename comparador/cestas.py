@@ -10,7 +10,7 @@ from typing import Literal
 
 import yaml
 
-from comparador.costes import Coste, cantidad_envase, coste_semana, redondear
+from comparador.costes import Coste, _norm, cantidad_envase, coste_semana, redondear
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.salud.valorar import Valoracion
 
@@ -65,13 +65,28 @@ def cargar_transformaciones(ruta: Path) -> list[Transformacion]:
 
 # --- Alternativas -----------------------------------------------------------------
 
+def _palabras(texto: str) -> list[str]:
+    return _norm(texto).split()
+
+
+def _transformacion(producto: ProductoLista,
+                    transformaciones: list[Transformacion]) -> Transformacion | None:
+    """Fila del csv cuyo producto es el de la lista (mismas palabras, o empieza por ellas)."""
+    p = _palabras(producto.producto)
+    for t in transformaciones:
+        q = _palabras(t.producto)
+        if p and q[:len(p)] == p:
+            return t
+    return None
+
+
 def _mas_barato_por_tienda(articulos: list[Articulo], necesario: Cantidad, vida: float,
-                           pesos: dict | None) -> dict[str, tuple[Articulo, Coste]]:
+                           pesos: dict | None, unidad_lista: str = "") -> dict[str, tuple[Articulo, Coste]]:
     mejores: dict[str, tuple[Articulo, Coste]] = {}
     for a in articulos:
         if not a.disponible:
             continue
-        c = coste_semana(necesario, a, vida, pesos)
+        c = coste_semana(necesario, a, vida, pesos, unidad_lista)
         if a.tienda not in mejores or c.importe < mejores[a.tienda][1].importe:
             mejores[a.tienda] = (a, c)
     return mejores
@@ -92,17 +107,28 @@ def opciones_alternativas(
     vida_util_semanas: float = 1.0,
     valorar_articulo: Callable[[Articulo], Valoracion] | None = None,
 ) -> list[Opcion]:
-    """Opciones TM7 y caseras del producto, una por tienda que tenga todo lo necesario."""
+    """Opciones TM7 y caseras del producto, una por tienda que tenga todo lo necesario.
+
+    Contrato de `articulos_por_termino` (término buscado en las tiendas -> artículos):
+    - TM7: el término es `producto.alternativa_tm7` si está informado; si no, el
+      `alternativa` de la fila de `transformaciones.csv` que corresponda al producto
+      (mismo nombre normalizado o empezando por él). El csv aporta además el texto
+      de preparación («rallar en TM7»).
+    - Casera: un término por ingrediente de la receta (clave de `recetas.yaml`).
+    """
     valorar_articulo = valorar_articulo or (lambda a: _SIN_DATOS)
     nombre = producto.producto.lower()
     opciones: list[Opcion] = []
-    for t in transformaciones:
-        if t.producto in nombre or nombre in t.producto:
-            mejores = _mas_barato_por_tienda(articulos_por_termino.get(t.alternativa, []),
-                                             producto.cantidad, vida_util_semanas, pesos)
-            for tienda, (a, c) in mejores.items():
-                opciones.append(Opcion(producto.id, tienda, a, "tm7", c,
-                                       valorar_articulo(a), t.preparacion))
+    t = _transformacion(producto, transformaciones)
+    termino = producto.alternativa_tm7 or (t.alternativa if t else None)
+    if termino:
+        preparacion = t.preparacion if t else "preparar en TM7"
+        mejores = _mas_barato_por_tienda(articulos_por_termino.get(termino, []),
+                                         producto.cantidad, vida_util_semanas, pesos,
+                                         producto.unidad_lista)
+        for tienda, (a, c) in mejores.items():
+            opciones.append(Opcion(producto.id, tienda, a, "tm7", c,
+                                   valorar_articulo(a), preparacion))
     for clave, receta in recetas.items():
         if clave.lower() in nombre and receta["unidad"] == producto.cantidad.unidad:
             opciones += _casera(producto, receta, articulos_por_termino, valorar_articulo)

@@ -21,6 +21,7 @@ class ProductoLista:
     alternativa_tm7: str | None
     comprar: bool
     notas: str
+    unidad_lista: str = ""  # palabra de unidad original de lista.csv (bote, ud, kg...)
 
 
 @dataclass(frozen=True)

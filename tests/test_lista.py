@@ -61,6 +61,20 @@ def test_basicos_no_se_compran(tmp_path):
     assert cafe.comprar is False
     assert arroz.comprar is True
     assert arroz.cantidad == Cantidad(340, "g")
+    assert arroz.unidad_lista == "g"
+
+
+def test_unidad_lista_conserva_la_palabra_original(tmp_path):
+    f = tmp_path / "lista.csv"
+    f.write_text(
+        """producto,cantidad,unidad,seccion
+Garbanzos,2,bote,Despensa
+Kiwi,3,ud,Fruta
+""",
+        encoding="utf-8",
+    )
+    garbanzos, kiwi = leer_lista(f, PESOS)
+    assert (garbanzos.unidad_lista, kiwi.unidad_lista) == ("bote", "ud")
 
 
 def test_cargar_pesos():

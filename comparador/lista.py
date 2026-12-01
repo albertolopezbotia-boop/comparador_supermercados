@@ -85,6 +85,7 @@ def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
                     alternativa_tm7=(fila.get("alternativa_tm7") or "").strip() or None,
                     comprar=comprar,
                     notas=(fila.get("notas") or "").strip(),
+                    unidad_lista=(fila.get("unidad") or "").strip().lower(),
                 )
             )
     return productos

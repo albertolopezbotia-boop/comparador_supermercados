@@ -124,5 +124,22 @@ def test_parmesano_tm7():
     assert o.coste.envases == 1 and o.coste.sobra == Cantidad(120, "g")
 
 
+def test_tm7_usa_alternativa_tm7_de_la_lista_como_termino():
+    trans = cargar_transformaciones(RAIZ / "config" / "transformaciones.csv")
+    cuna = art("condis", "Parmesano cuña", Cantidad(200, "g"), 3.5)
+    p = prod(1, "Parmesano", Cantidad(80, "g"), alt="parmesano cuña")
+    ops = opciones_alternativas(p, {"parmesano cuña": [cuna]}, {}, trans)
+    assert [(o.tipo, o.tienda, o.preparacion) for o in ops] == [("tm7", "condis", "rallar en TM7")]
+    # la clave del csv no se usa cuando la lista indica su propio término
+    assert opciones_alternativas(p, {"parmesano/grana padano en cuña": [cuna]}, {}, trans) == []
+
+
+def test_tm7_no_casa_por_subcadena():
+    trans = cargar_transformaciones(RAIZ / "config" / "transformaciones.csv")
+    cuna = art("dia", "x", Cantidad(200, "g"), 3.5)
+    p = prod(1, "Parmesano vegano", Cantidad(80, "g"))
+    assert opciones_alternativas(p, {"parmesano/grana padano en cuña": [cuna]}, {}, trans) == []
+
+
 def test_sin_alternativa_para_otros_productos():
     assert opciones_alternativas(prod(1, "Arroz", Cantidad(100, "g")), {}, {}, []) == []

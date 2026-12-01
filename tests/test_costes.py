@@ -51,8 +51,41 @@ def test_piezas_por_unidades_o_docena(nombre, piezas):
 
 def test_bote_en_ud_contra_gramos_un_ud_es_un_envase():
     a = art("Garbanzos cocidos", Cantidad(400, "g"), 0.9)
-    c = coste_semana(Cantidad(2, "ud"), a, 26, {})
-    assert c.envases == 2 and c.importe == 1.8 and not c.revisar
+    c = coste_semana(Cantidad(2, "ud"), a, 26, {}, unidad_lista="bote")
+    assert c.envases == 2 and c.importe == 1.8 and not c.revisar and c.aviso is None
+
+
+@pytest.mark.parametrize("palabra", ["ud", "pieza", "barra", ""])
+def test_unidad_no_envase_contra_gramos_pide_revisar(palabra):
+    a = art("Pan integral 400 g", Cantidad(400, "g"), 1.5)
+    c = coste_semana(Cantidad(2, "ud"), a, 0, {}, unidad_lista=palabra)
+    assert c.envases == 2 and c.revisar and c.aviso == "1 unidad = 1 envase, revisar"
+
+
+@pytest.mark.parametrize("nombre", ["Cerveza 1,5 L x 6", "Agua pack 6 botellas"])
+def test_piezas_en_formatos_con_multiplicador(nombre):
+    a = art(nombre, Cantidad(9000, "ml"), 4.0)
+    c = coste_semana(Cantidad(12, "ud"), a, 3, {}, unidad_lista="ud")
+    assert c.envases == 2 and not c.revisar
+
+
+def test_descuento_mayor_que_el_precio():
+    a = art("Aceite", Cantidad(1000, "ml"), 0.8, oferta="Dto 1.00€ en la unidad")
+    c = coste_semana(Cantidad(1000, "ml"), a, 26, {})
+    assert c.importe == 0.0 and c.revisar and c.oferta_aplicada is None and c.aviso
+
+
+def test_gramatica_de_semanas_y_sin_texto_de_compra_extra():
+    a = art("Arroz", Cantidad(1000, "g"), 2.0, oferta="2x1")
+    c = coste_semana(Cantidad(1000, "g"), a, 26, {})  # compra 2, dura 2 semanas
+    assert "te duran 2 semanas" in c.aviso
+    c = coste_semana(Cantidad(2000, "g"), a, 26, {})  # ya necesita 2: nada de más
+    assert c.aviso == "2x1: ahorras 2,00 €"
+    a = art("Arroz", Cantidad(1000, "g"), 2.0, oferta="Segunda Unidad 50%")
+    c = coste_semana(Cantidad(500, "g"), a, 26, {})  # compra 2, dura 4 semanas
+    assert "te duran 4 semanas" in c.aviso
+    c = coste_semana(Cantidad(2000, "g"), art("Arroz", Cantidad(1000, "g"), 2.0, oferta="3x2"), 26, {})
+    assert c.envases == 3 and "te dura" in c.aviso
 
 
 def test_envase_no_interpretable_revisar():
@@ -76,7 +109,7 @@ def test_3x2_en_arroz_se_aplica_con_aviso_de_duracion():
     c = coste_semana(Cantidad(340, "g"), a, 26, {})
     assert c.envases == 3 and c.importe == 4.0
     assert c.oferta_aplicada == "3x2"
-    assert "te dura 8,8 semanas" in c.aviso and "ahorras 2,00 €" in c.aviso
+    assert "te duran 8,8 semanas" in c.aviso and "ahorras 2,00 €" in c.aviso
 
 
 def test_segunda_unidad_en_arandanos_no_se_aplica():
@@ -125,6 +158,25 @@ def test_oferta_ininterpretable_da_aviso():
 def test_parsear_multiunidad(texto, tipo, unidades, pago):
     o = parsear_oferta(texto)
     assert (o.tipo, o.unidades) == (tipo, unidades) and o.pago == pytest.approx(pago)
+
+
+@pytest.mark.parametrize("seccion,nombre,semanas", [
+    ("Despensa", "Pasta fresca rellena", 1),
+    ("Despensa", "Pasta seca", 26),
+    ("Postres", "Arroz con leche", 2),
+    ("Lácteos", "Yogur congelado", 12),
+    ("Verdura y fruta", "Verdura congelada", 12),
+    ("Leche, huevos y mantequilla", "Leche entera UHT", 12),
+    ("Lácteos", "Leche entera UHT", 12),
+    ("Lácteos", "Leche entera", 12),
+    ("Lácteos", "Bebida de coco", 12),
+    ("Lácteos", "Natillas de vainilla", 2),
+    ("Carne, pescado y huevos", "Pechuga de pollo refrigerada", 1),
+    ("Leche, huevos y mantequilla", "Mantequilla", 3),
+])
+def test_vida_util_por_raiz_y_prioridad(seccion, nombre, semanas):
+    tabla = cargar_vida_util(RAIZ / "config" / "vida_util.csv")
+    assert vida_util_para(seccion, None, nombre, tabla) == semanas
 
 
 def test_vida_util_por_palabras():
