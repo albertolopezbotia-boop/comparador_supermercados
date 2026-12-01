@@ -1,0 +1,76 @@
+from pathlib import Path
+
+import pytest
+
+from comparador.lista import cargar_pesos, interpretar_cantidad, leer_lista
+from comparador.modelo import Cantidad
+
+PESOS = {"cebolla": 180.0, "lombarda": 1000.0, "loncha de jamón": 15.0}
+RAIZ = Path(__file__).resolve().parent.parent
+
+
+def test_kg_a_gramos():
+    assert interpretar_cantidad("1,5", "kg", "tomate", PESOS) == Cantidad(1500, "g")
+
+
+def test_rango_usa_maximo():
+    assert interpretar_cantidad("6-7", "ud", "cebolla", PESOS) == Cantidad(7 * 180, "g")
+
+
+def test_fraccion():
+    r = interpretar_cantidad("½", "pieza", "lombarda", PESOS)
+    assert r == Cantidad(0.5 * PESOS["lombarda"], "g")
+
+
+def test_aproximado():
+    assert interpretar_cantidad("~770", "g", "zanahoria", PESOS) == Cantidad(770, "g")
+
+
+def test_unidades_sin_peso_quedan_en_ud():
+    assert interpretar_cantidad("22", "ud", "huevos", PESOS) == Cantidad(22, "ud")
+
+
+def test_envases_quedan_en_ud():
+    r = interpretar_cantidad("2", "bote", "garbanzos cocidos", PESOS)
+    assert r == Cantidad(2, "ud")
+
+
+def test_loncha_y_cucharada():
+    assert interpretar_cantidad("6", "loncha", "jamón serrano", PESOS) == Cantidad(90, "g")
+    assert interpretar_cantidad("1", "cucharada", "levadura química", PESOS) == Cantidad(15, "g")
+
+
+def test_litros_a_ml():
+    assert interpretar_cantidad("1", "l", "leche", PESOS) == Cantidad(1000, "ml")
+
+
+def test_unidad_desconocida():
+    with pytest.raises(ValueError):
+        interpretar_cantidad("1", "caja", "x", PESOS)
+
+
+def test_basicos_no_se_compran(tmp_path):
+    f = tmp_path / "lista.csv"
+    f.write_text(
+        "producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas\n"
+        "Café,,,Básicos,,no,\n"
+        "Arroz,340,g,Despensa,,,\n",
+        encoding="utf-8",
+    )
+    cafe, arroz = leer_lista(f, PESOS)
+    assert cafe.comprar is False
+    assert arroz.comprar is True
+    assert arroz.cantidad == Cantidad(340, "g")
+
+
+def test_cargar_pesos():
+    pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
+    assert pesos["calabacín"] == 300
+    assert pesos["loncha de jamón"] == 15
+
+
+def test_lista_real_se_lee_entera():
+    pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
+    lista = leer_lista(RAIZ / "lista.csv", pesos)
+    assert len(lista) == 78
+    assert sum(1 for p in lista if not p.comprar) == 7

@@ -1,0 +1,83 @@
+"""Lectura de la lista de la compra (lista.csv) y normalización de cantidades."""
+
+import csv
+import re
+from pathlib import Path
+
+from comparador.modelo import Cantidad, ProductoLista
+
+_PESO_VOLUMEN = {"g": ("g", 1), "kg": ("g", 1000), "ml": ("ml", 1), "l": ("ml", 1000)}
+_PIEZAS = {"ud", "pieza", "cabeza", "manojo"}
+_ENVASES = {"bandeja", "bolsa", "bote", "brik", "tarrina", "paquete", "lata", "botellín"}
+_GRAMOS_CUCHARADA = 15
+_FRACCIONES = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3}
+
+
+def cargar_pesos(ruta: Path) -> dict[str, float]:
+    """Lee pesos_medios.csv (producto,gramos) con claves en minúsculas."""
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        return {
+            fila["producto"].strip().lower(): float(fila["gramos"])
+            for fila in csv.DictReader(f)
+        }
+
+
+def _numero(texto: str) -> float:
+    t = texto.strip().lstrip("~").strip()
+    if "-" in t:  # rango: se usa el máximo
+        t = t.split("-")[-1].strip()
+    if t in _FRACCIONES:
+        return _FRACCIONES[t]
+    return float(t.replace(",", "."))
+
+
+def _peso_loncha(producto: str, pesos: dict[str, float]) -> float | None:
+    p = producto.strip().lower()
+    return pesos.get(p) or pesos.get("loncha de " + p.split()[0]) if p else None
+
+
+def interpretar_cantidad(
+    texto_cantidad: str, unidad: str, producto: str, pesos: dict[str, float]
+) -> Cantidad:
+    """Convierte cantidad y unidad de la lista a g, ml o ud."""
+    if not texto_cantidad.strip():
+        return Cantidad(0, "ud")
+    valor = _numero(texto_cantidad)
+    u = unidad.strip().lower() or "ud"
+    if u in _PESO_VOLUMEN:
+        base, factor = _PESO_VOLUMEN[u]
+        return Cantidad(valor * factor, base)
+    if u in _ENVASES:
+        return Cantidad(valor, "ud")
+    if u == "cucharada":
+        return Cantidad(valor * _GRAMOS_CUCHARADA, "g")
+    if u == "loncha":
+        peso = _peso_loncha(producto, pesos)
+        return Cantidad(valor * peso, "g") if peso else Cantidad(valor, "ud")
+    if u in _PIEZAS:
+        peso = pesos.get(producto.strip().lower())
+        return Cantidad(valor * peso, "g") if peso else Cantidad(valor, "ud")
+    raise ValueError(f"Unidad desconocida: {unidad!r} (producto {producto!r})")
+
+
+def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
+    """Lee lista.csv; los ids son correlativos desde 1."""
+    productos = []
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        for i, fila in enumerate(csv.DictReader(f), start=1):
+            nombre = fila["producto"].strip()
+            comprar = (fila.get("comprar") or "si").strip().lower() != "no"
+            productos.append(
+                ProductoLista(
+                    id=i,
+                    producto=nombre,
+                    cantidad=interpretar_cantidad(
+                        fila.get("cantidad") or "", fila.get("unidad") or "", nombre, pesos
+                    ),
+                    seccion=(fila.get("seccion") or "").strip(),
+                    alternativa_tm7=(fila.get("alternativa_tm7") or "").strip() or None,
+                    comprar=comprar,
+                    notas=(fila.get("notas") or "").strip(),
+                )
+            )
+    return productos
