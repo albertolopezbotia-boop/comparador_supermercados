@@ -305,3 +305,14 @@ def test_solo_informativa_nunca_para_alternativas(tmp_path):
     ops = [o for p in datos["productos"] for o in p["opciones"]]
     assert all(not o["solo_informativa"] for o in ops if o["tipo"] != "normal")
     assert any(o["solo_informativa"] for o in ops if o["tienda"] == "lidl")
+
+
+def test_json_lleva_lo_necesario_para_recalcular_costes(tmp_path):
+    h = html(tmp_path)
+    crudo = h[h.index('id="datos">') + len('id="datos">'):h.index("</script>", h.index('id="datos">'))]
+    datos = json.loads(crudo)
+    assert set(datos["tiendas_cesta"]["combinada"]) == {"dia", "condis"}
+    for p in datos["productos"]:
+        for o in p["opciones"]:
+            assert {"precio", "al_peso", "contenido", "por_envase", "oferta",
+                    "vida_util_semanas", "marca", "antiguo"} <= set(o)

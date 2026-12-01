@@ -7,11 +7,14 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
-from comparador.cestas import Cesta, Cestas, Opcion
+from comparador.cestas import Cesta, Cestas, Opcion, cargar_recetas
+from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
+from comparador.lista import cargar_pesos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.ofertas import parsear_oferta
 
 DIRECTORIO = Path(__file__).resolve().parent
+DIR_CONFIG = DIRECTORIO.parent.parent / "config"
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 ICONOS = {"verde": ("ok", "✓", "Buena"), "ambar": ("mid", "▲", "Regular"),
           "rojo": ("bad", "✖", "Mala"), "sin_datos": ("nod", "?", "Sin datos")}
@@ -307,28 +310,69 @@ def _cant_json(c: Cantidad | None) -> dict | None:
     return None if c is None else {"valor": c.valor, "unidad": c.unidad}
 
 
-def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict]) -> dict:
+def _config(dir_config: Path) -> tuple[dict, list, dict]:
+    """(pesos medios, reglas de vida útil, recetas) para recalcular costes en la página.
+
+    Si falta algún fichero se sigue con valores vacíos: la edición recalcula igual, solo
+    pierde esos refinamientos.
+    """
+    def leer(cargar, nombre, vacio):
+        try:
+            return cargar(Path(dir_config) / nombre)
+        except (OSError, ValueError, KeyError):
+            return vacio
+    return (leer(cargar_pesos, "pesos_medios.csv", {}),
+            leer(cargar_vida_util, "vida_util.csv", []),
+            leer(cargar_recetas, "recetas.yaml", {}))
+
+
+def _rendimiento_receta(o: Opcion, recetas: dict) -> float | None:
+    """Rendimiento del lote de la receta de una opción casera (se identifica por su preparación)."""
+    for receta in recetas.values():
+        if receta.get("preparacion") == o.preparacion and receta.get("rendimiento"):
+            return float(receta["rendimiento"])
+    return None
+
+
+def _opcion_json(o: Opcion, p: ProductoLista, ids: dict[int, str], informe: Informe,
+                 pesos: dict, reglas_vida: list, recetas: dict) -> dict:
+    """Todo lo que el JS necesita para recalcular el coste de la opción con otra cantidad."""
+    a = o.articulo
+    oferta = parsear_oferta(a.texto_oferta)
+    datos = {
+        "id": ids[id(o)], "tienda": o.tienda, "tipo": o.tipo, "nombre": a.nombre,
+        "marca": a.marca, "formato": a.formato, "precio": a.precio,
+        "contenido": _cant_json(a.contenido), "al_peso": a.al_peso,
+        "por_envase": None if a.al_peso else cantidad_envase(p.cantidad.unidad, a, pesos),
+        "oferta": asdict(oferta) if oferta else None,
+        "vida_util_semanas": vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
+        "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
+        "preparacion": o.preparacion, "envases": o.coste.envases, "importe": o.coste.importe,
+        "antiguo": _fecha_antigua(o, informe.articulos_antiguos),
+        "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda}
+    if o.tipo == "casera":  # varios lotes de receta: el coste es por lote, no por envase
+        rendimiento = _rendimiento_receta(o, recetas)
+        datos["lote"] = (None if rendimiento is None
+                         else {"rendimiento": rendimiento,
+                               "coste": o.coste.importe / max(1, o.coste.envases)})
+    return datos
+
+
+def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
+           dir_config: Path = DIR_CONFIG) -> dict:
+    pesos, reglas_vida, recetas = _config(dir_config)
     productos = []
     for p in informe.productos:
-        opciones = []
-        for o in informe.opciones:
-            if o.producto_id != p.id:
-                continue
-            a = o.articulo
-            oferta = parsear_oferta(a.texto_oferta) if a.en_oferta or a.texto_oferta else None
-            opciones.append({
-                "id": ids[id(o)], "tienda": o.tienda, "tipo": o.tipo, "nombre": a.nombre,
-                "formato": a.formato, "precio": a.precio, "contenido": _cant_json(a.contenido),
-                "al_peso": a.al_peso, "oferta": asdict(oferta) if oferta else None,
-                "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
-                "preparacion": o.preparacion, "envases": o.coste.envases,
-                "importe": o.coste.importe,
-                "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda})
+        opciones = [_opcion_json(o, p, ids, informe, pesos, reglas_vida, recetas)
+                    for o in informe.opciones if o.producto_id == p.id]
         productos.append({"id": p.id, "nombre": p.producto, "cantidad": _cant_json(p.cantidad),
                           "unidad_lista": p.unidad_lista, "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
                          for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
-    return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas}
+    todas = list(informe.cestas.por_tienda)
+    tiendas = {v["clave"]: todas if v["clave"] == "combinada" else [v["clave"]] for v in vistas}
+    return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
+            "tiendas_cesta": tiendas}
 
 
 def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
@@ -348,7 +392,8 @@ def _entorno() -> Environment:
 
 
 def generar_pagina(informe: Informe, ruta: Path,
-                   cesta_lista: tuple[str, str] = ("combinada", "saludable")) -> Path:
+                   cesta_lista: tuple[str, str] = ("combinada", "saludable"),
+                   dir_config: Path = DIR_CONFIG) -> Path:
     """Escribe la página en `ruta`. `cesta_lista` = (tienda o «combinada», modo) elegida al abrir."""
     nombres = {p.id: p.producto for p in informe.productos + informe.basicos}
     ids = {id(o): f"o{i}" for i, o in enumerate(informe.opciones)}
@@ -366,7 +411,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
         "antiguos": _antiguos_por_tienda(informe),
-        "datos_json": json_para_html(_datos(informe, ids, vistas)),
+        "datos_json": json_para_html(_datos(informe, ids, vistas, dir_config)),
     }
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)

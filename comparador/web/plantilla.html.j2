@@ -161,6 +161,8 @@
   {% for v in vistas %}
   <div data-cesta="{{ v.key }}"{% if v.key != elegida %} hidden{% endif %}>
     <p class="subl">Cesta: <strong>{{ v.titulo }}, {{ v.modo_es|lower }}</strong></p>
+    <div class="edic-barra" data-edicion hidden><span>Lista con tus cambios</span><button type="button" data-deshacer>Deshacer cambios</button></div>
+    <div data-lineas>
     {% for g in v.tiendas %}
     <div class="card" data-tienda="{{ g.tienda }}">
       <div class="cab"><h3>{{ g.tienda|tienda }}</h3><span class="p nowrap">{{ g.total|euros }}</span></div>
@@ -171,7 +173,9 @@
       </ul>
     </div>
     {% endfor %}
-    <div class="totlin"><span>Total{% if v.tiendas|length > 1 %} {% for g in v.tiendas %}{{ g.total|euros }}{% if not loop.last %} + {% endif %}{% endfor %}{% endif %}</span><b class="nowrap" data-total-general>{{ v.total|euros }}</b></div>
+    </div>
+    <div class="quitados" data-quitados hidden><h3>Quitados de la lista</h3><ul></ul></div>
+    <div class="totlin"><span data-total-texto>Total{% if v.tiendas|length > 1 %} {% for g in v.tiendas %}{{ g.total|euros }}{% if not loop.last %} + {% endif %}{% endfor %}{% endif %}</span><b class="nowrap" data-total-general>{{ v.total|euros }}</b></div>
     {% if v.faltan %}<div class="avisos"><p><b>&#9888; Faltan:</b> {{ v.faltan|join(', ') }}</p></div>{% endif %}
     <div class="casa" data-casa hidden>
       <h3>&#127968; Para preparar en casa</h3>
@@ -234,6 +238,9 @@
 <script type="application/json" id="datos">{{ datos_json|safe }}</script>
 <script>
 {% include "vistas.js" %}
+</script>
+<script>
+{% include "edicion.js" %}
 </script>
 </body>
 </html>
