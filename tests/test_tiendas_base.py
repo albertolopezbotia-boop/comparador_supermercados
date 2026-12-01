@@ -5,7 +5,7 @@ import pytest
 from comparador.almacen import Almacen
 from comparador.modelo import Articulo, Ficha
 from comparador.tiendas.base import (
-    Pausador, TiendaFallida, VerificacionPendiente, consultar,
+    LectorFichas, Pausador, TiendaFallida, VerificacionPendiente, consultar,
 )
 
 
@@ -282,3 +282,112 @@ def test_fetch_json():
                  {"status": 200, "texto": "[1]"}, {"status": 200, "texto": ""},
                  None, "x", RuntimeError("red")):
         assert fetch_json(_Pag(malo), "/x") is None
+
+
+# --- fichas por la misma pestaña y pausas ---
+
+class TiendaFichas(TiendaFalsa):
+    def __init__(self, nombre, fallos_ficha=None, **kw):
+        super().__init__(nombre, **kw)
+        self.fallos_ficha = dict(fallos_ficha or {})  # nombre del artículo -> excepción
+        self.fichas = []
+        self.pendiente_ficha = 0
+
+    def ficha(self, articulo):
+        if self.pendiente_ficha:
+            self.pendiente_ficha -= 1
+            raise VerificacionPendiente()
+        self.fichas.append(articulo.nombre)
+        if articulo.nombre in self.fallos_ficha:
+            raise self.fallos_ficha[articulo.nombre]
+        return Ficha(f"ingredientes de {articulo.nombre}", "84", self.nombre)
+
+
+def test_ficha_usa_cache_de_30_dias(almacen):
+    t = TiendaFichas("t")
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    a = art("t", "Leche")
+    assert lector.leer(t, a).ingredientes == "ingredientes de Leche"
+    assert lector.leer(t, a).ingredientes == "ingredientes de Leche"
+    assert t.fichas == ["Leche"]
+    assert almacen.ficha_reciente("t", a.id_tienda, 30, a.nombre, a.formato) is not None
+    # --refrescar lo fuerza todo
+    LectorFichas(c, almacen, refrescar=True, pausador=pausador_nulo()).leer(t, a)
+    assert t.fichas == ["Leche", "Leche"]
+
+
+def test_ficha_prepara_la_tienda_si_las_busquedas_venian_de_cache_y_pausa(almacen):
+    t = TiendaFichas("t")
+    consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())  # todo en caché
+    assert t.preparada == 1
+    esperas = []
+    lector = LectorFichas(c, almacen, pausador=Pausador(1.5, 3.0, dormir=esperas.append))
+    lector.leer(t, art("t", "Leche"))
+    lector.leer(t, art("t", "Arroz"))
+    assert t.preparada == 2  # la consulta de ahora no la había preparado
+    assert len(esperas) == 1 and 1.5 <= esperas[0] <= 3.0  # sin pausa antes de la primera
+
+
+def test_ficha_pausa_tras_las_busquedas_de_la_misma_tienda(almacen):
+    t = TiendaFichas("t")
+    esperas = []
+    p = Pausador(1.5, 3.0, dormir=esperas.append)
+    c = consultar([t], ["leche"], almacen, False, pausador=p)
+    LectorFichas(c, almacen, pausador=p).leer(t, art("t", "Leche"))
+    assert t.preparada == 1
+    assert len(esperas) == 1
+
+
+def test_error_en_una_ficha_no_para_las_demas(almacen):
+    t = TiendaFichas("t", fallos_ficha={"Leche": RuntimeError("boom")})
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    assert lector.leer(t, art("t", "Leche")) is None
+    assert lector.leer(t, art("t", "Arroz")).ingredientes == "ingredientes de Arroz"
+    assert any("Leche" in a and "boom" in a for a in c.avisos)
+    assert c.fallidas == {}
+
+
+def test_tienda_sin_fichas_no_se_vuelve_a_pedir_y_otra_sigue(almacen):
+    mala = TiendaFichas("mala", fallos_ficha={"Leche": TiendaFallida("la web respondió 500")})
+    buena = TiendaFichas("buena")
+    c = consultar([mala, buena], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    assert lector.leer(mala, art("mala", "Leche")) is None
+    assert lector.leer(mala, art("mala", "Arroz")) is None
+    assert mala.fichas == ["Leche"]
+    assert lector.leer(buena, art("buena", "Leche")) is not None
+    assert sum("mala" in a and "500" in a for a in c.avisos) == 1
+    assert c.fallidas == {}  # los precios sí se consultaron
+
+
+def test_tienda_fallida_no_pide_fichas_pero_usa_la_cache(almacen):
+    t = TiendaFichas("t", fallo_preparar=TiendaFallida("sin conexión"))
+    a = art("t", "Leche")
+    almacen.guardar_ficha("t", a.id_tienda, Ficha("leche", None, "t"), a.nombre, a.formato)
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    lector = LectorFichas(c, almacen, pausador=pausador_nulo())
+    assert lector.leer(t, a).ingredientes == "leche"
+    assert lector.leer(t, art("t", "Arroz")) is None
+    assert t.fichas == [] and t.preparada == 1
+
+
+def test_ficha_espera_a_que_la_persona_resuelva_la_verificacion(almacen):
+    reloj = Reloj()
+    t = TiendaFichas("t")
+    c = consultar([t], ["leche"], almacen, False, pausador=pausador_nulo())
+    t.pendiente_ficha = 1
+    t.resuelve_en = 2
+    lector = LectorFichas(c, almacen, pausador=Pausador(1, 1, dormir=reloj.dormir),
+                          reloj=reloj.ahora)
+    assert lector.leer(t, art("t", "Leche")) is not None
+    assert t.fichas == ["Leche"]
+
+
+def test_consultar_informa_del_progreso_por_termino(almacen):
+    lineas = []
+    consultar([TiendaFalsa("t")], ["leche", "arroz"], almacen, False,
+              pausador=pausador_nulo(), progreso=lineas.append)
+    assert lineas == ["Buscando «leche» (1/2)", "Buscando «arroz» (2/2)"]

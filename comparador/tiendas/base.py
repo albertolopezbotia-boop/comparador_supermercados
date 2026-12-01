@@ -129,38 +129,51 @@ class Consulta:
     fallidas: dict[str, str] = field(default_factory=dict)
     antiguos: set[tuple[str, str]] = field(default_factory=set)
     avisos: list[str] = field(default_factory=list)
+    preparadas: set[str] = field(default_factory=set)  # tiendas con la pestaña abierta
+    con_peticion: set[str] = field(default_factory=set)  # tiendas que ya recibieron una petición
 
 
 def _motivo(exc: Exception) -> str:
     return str(exc) or type(exc).__name__
 
 
+def _con_verificacion(tienda: Tienda, llamada: Callable[[], object], pausador: Pausador,
+                      espera_verificacion_s: float, reloj: Callable[[], float]):
+    """Ejecuta `llamada`; ante una verificación anti-robot espera a la persona y repite una vez."""
+    try:
+        return llamada()
+    except VerificacionPendiente:
+        pass
+    # Nunca se intenta resolver: se espera a que la persona lo haga en la
+    # ventana, sin navegar, y solo entonces se repite la petición una vez.
+    inicio = reloj()
+    while not tienda.verificacion_resuelta():
+        if reloj() - inicio >= espera_verificacion_s:
+            raise TiendaFallida(MOTIVO_VERIFICACION)
+        pausador.esperar()
+    try:
+        return llamada()
+    except VerificacionPendiente:
+        raise TiendaFallida(MOTIVO_VERIFICACION)
+
+
 def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
               refrescar: bool, contexto=None, *, max_horas: float = 12,
               pausador: Pausador | None = None, espera_verificacion_s: float = 120,
-              reloj: Callable[[], float] = time.monotonic) -> Consulta:
-    """Busca cada término en cada tienda; un fallo en una tienda no afecta a las demás."""
+              reloj: Callable[[], float] = time.monotonic,
+              progreso: Callable[[str], None] | None = None) -> Consulta:
+    """Busca cada término en cada tienda; un fallo en una tienda no afecta a las demás.
+
+    `progreso`, si se da, recibe una línea de texto por término.
+    """
     pausador = pausador or Pausador(1.5, 3.0)
     consulta = Consulta()
-    preparadas: set[str] = set()
-    con_peticion: set[str] = set()
+    preparadas = consulta.preparadas
+    con_peticion = consulta.con_peticion
 
     def buscar_con_verificacion(tienda: Tienda, termino: str) -> list[Articulo]:
-        try:
-            return tienda.buscar(termino)
-        except VerificacionPendiente:
-            pass
-        # Nunca se intenta resolver: se espera a que la persona lo haga en la
-        # ventana, sin navegar, y solo entonces se repite la búsqueda una vez.
-        inicio = reloj()
-        while not tienda.verificacion_resuelta():
-            if reloj() - inicio >= espera_verificacion_s:
-                raise TiendaFallida(MOTIVO_VERIFICACION)
-            pausador.esperar()
-        try:
-            return tienda.buscar(termino)
-        except VerificacionPendiente:
-            raise TiendaFallida(MOTIVO_VERIFICACION)
+        return _con_verificacion(tienda, lambda: tienda.buscar(termino), pausador,
+                                 espera_verificacion_s, reloj)
 
     def usar_antiguo(nombre: str, termino: str) -> None:
         previo = almacen.ultima_busqueda(nombre, termino)
@@ -170,7 +183,9 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             consulta.articulos[(nombre, termino)] = previo[0]
             consulta.antiguos.add((nombre, termino))
 
-    for termino in terminos:
+    for i, termino in enumerate(terminos, start=1):
+        if progreso is not None:
+            progreso(f"Buscando «{termino}» ({i}/{len(terminos)})")
         for tienda in tiendas:
             nombre = tienda.nombre
             clave = (nombre, termino)
@@ -204,3 +219,65 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
             almacen.guardar_busqueda(nombre, termino, resultado)
             consulta.articulos[clave] = resultado
     return consulta
+
+
+class LectorFichas:
+    """Fichas de artículos por la misma pestaña y con las mismas pausas que las búsquedas.
+
+    Usa la caché de fichas del almacén (30 días; `refrescar` la ignora). Un fallo
+    nunca para la ejecución: `leer` devuelve None y deja un aviso en `consulta.avisos`.
+    Si una tienda falla del todo al pedir fichas (TiendaFallida), no se le piden más
+    en esta ejecución, pero sus precios siguen valiendo. A las tiendas fallidas en
+    la búsqueda no se les piden fichas (solo se usa la caché).
+    """
+
+    def __init__(self, consulta: Consulta, almacen: Almacen, contexto=None, *,
+                 max_dias: float = 30, refrescar: bool = False,
+                 pausador: Pausador | None = None, espera_verificacion_s: float = 120,
+                 reloj: Callable[[], float] = time.monotonic):
+        self.consulta = consulta
+        self.almacen = almacen
+        self.contexto = contexto
+        self.max_dias = max_dias
+        self.refrescar = refrescar
+        self.pausador = pausador or Pausador(1.5, 3.0)
+        self.espera_verificacion_s = espera_verificacion_s
+        self.reloj = reloj
+        self.sin_fichas: dict[str, str] = {}
+
+    def _anular(self, nombre: str, exc: Exception) -> None:
+        self.sin_fichas[nombre] = _motivo(exc)
+        self.consulta.avisos.append(f"{nombre}: no se pudieron leer más fichas: {_motivo(exc)}")
+
+    def leer(self, tienda: Tienda, articulo: Articulo) -> Ficha | None:
+        nombre = tienda.nombre
+        if not self.refrescar:
+            cache = self.almacen.ficha_reciente(nombre, articulo.id_tienda, self.max_dias,
+                                                articulo.nombre, articulo.formato)
+            if cache is not None:
+                return cache
+        if nombre in self.consulta.fallidas or nombre in self.sin_fichas:
+            return None
+        if nombre not in self.consulta.preparadas:
+            try:
+                tienda.preparar(self.contexto)
+            except Exception as exc:
+                self._anular(nombre, exc)
+                return None
+            self.consulta.preparadas.add(nombre)
+        if nombre in self.consulta.con_peticion:
+            self.pausador.esperar()
+        self.consulta.con_peticion.add(nombre)
+        try:
+            ficha = _con_verificacion(tienda, lambda: tienda.ficha(articulo), self.pausador,
+                                      self.espera_verificacion_s, self.reloj)
+        except TiendaFallida as exc:
+            self._anular(nombre, exc)
+            return None
+        except Exception as exc:
+            self.consulta.avisos.append(
+                f"{nombre}: no se pudo leer la ficha de «{articulo.nombre}»: {_motivo(exc)}")
+            return None
+        self.almacen.guardar_ficha(nombre, articulo.id_tienda, ficha, articulo.nombre,
+                                   articulo.formato)
+        return ficha

@@ -1,0 +1,300 @@
+"""Proceso completo con tiendas falsas que leen las fixtures guardadas (sin navegador ni red)."""
+
+import json
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from comparador import proceso
+from comparador.almacen import Almacen
+from comparador.modelo import Articulo, Cantidad, Ficha
+from comparador.tiendas import condis, dia, lidl
+from comparador.tiendas.base import TiendaFallida
+
+FIX = Path(__file__).parent / "fixtures"
+AJUSTES = {"cp": "08830", "tiendas": ["dia", "lidl", "condis"], "pausa_min": 0,
+           "pausa_max": 0, "cache_precios_horas": 12, "cache_salud_dias": 30,
+           "espera_verificacion_s": 1}
+FIXTURE_DE = {"Tomate": "tomate", "Tomate frito": "tomate_frito", "Hummus": "hummus",
+              "Clara de huevo pasteurizada": "clara"}
+LISTA = """producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas
+Tomate,"1,5",kg,Verdura y fruta,,si,
+Tomate frito,1,bote,Despensa,,si,
+Hummus,2,tarrina,Despensa,,si,
+Clara de huevo pasteurizada,1,brik,Huevos,,si,
+Yogur natural,8,ud,Lácteos,,si,
+Sal,,,Básicos,,no,
+"""
+
+
+def leer(ruta: str) -> str:
+    return (FIX / ruta).read_text(encoding="utf-8")
+
+
+class TiendaFixture:
+    """Tienda falsa: busca y lee fichas con las funciones puras de la tienda real."""
+
+    def __init__(self, nombre):
+        self.nombre = nombre
+        self.solo_ofertas = nombre == "lidl"
+        self.busquedas: list[str] = []
+        self.fichas: list[str] = []
+
+    def preparar(self, contexto):
+        pass
+
+    def buscar(self, termino):
+        self.busquedas.append(termino)
+        clave = FIXTURE_DE.get(termino)
+        if clave is None:
+            return []
+        fecha = datetime.now().isoformat()
+        if self.nombre == "dia":
+            return dia.extraer_articulos(leer(f"dia/busqueda_{clave}.html"), fecha)
+        modulo = lidl if self.nombre == "lidl" else condis
+        return modulo.extraer_articulos_json(
+            json.loads(leer(f"{self.nombre}/api_busqueda_{clave}.json")), fecha)
+
+    def ficha(self, articulo):
+        self.fichas.append(articulo.nombre)
+        nombre = articulo.nombre.lower()
+        clave = "hummus" if "hummus" in nombre else "tomate_frito" if "frito" in nombre else None
+        if clave is None or self.nombre == "lidl":
+            raise RuntimeError("sin ficha guardada")
+        modulo = dia if self.nombre == "dia" else condis
+        return modulo.extraer_ficha(leer(f"{self.nombre}/ficha_{clave}.html"))
+
+    def verificacion_resuelta(self):
+        return True
+
+
+class TiendaRota(TiendaFixture):
+    def preparar(self, contexto):
+        raise TiendaFallida("sin conexión")
+
+
+def articulo_viejo(tienda: str) -> Articulo:
+    return Articulo(
+        tienda=tienda, id_tienda="h-1", nombre="Hummus clásico viejo 200 g", marca=None,
+        formato="200 g", contenido=None, al_peso=False, precio=1.10,
+        precio_unidad_base=None, en_oferta=False, texto_oferta=None, precio_socio=None,
+        disponible=True, url="https://rota.es/h-1", categoria=None, ean=None,
+        fecha="2026-11-20T10:00:00")
+
+
+class OffFalso:
+    def __init__(self):
+        self.llamadas = []
+
+    def __call__(self, ean, nombre, almacen):
+        self.llamadas.append(nombre)
+        if "clara" in nombre.lower():
+            return "clara de huevo pasteurizada", "off:nombre"
+        return None, None
+
+
+@pytest.fixture
+def entorno(tmp_path):
+    lista = tmp_path / "lista.csv"
+    lista.write_text(LISTA, encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    almacen.guardar_busqueda("rota", "Hummus", [articulo_viejo("rota")],
+                             ahora=datetime.now() - timedelta(days=10))
+    tiendas = [TiendaFixture("dia"), TiendaFixture("lidl"), TiendaFixture("condis"),
+               TiendaRota("rota")]
+    off = OffFalso()
+    informe = proceso.ejecutar(lista, tiendas, almacen, AJUSTES, False, buscar_off=off,
+                               progreso=lambda texto: None)
+    yield informe, tiendas, off, almacen
+    almacen.cerrar()
+
+
+def test_informe_basico(entorno):
+    informe, tiendas, _, _ = entorno
+    assert informe.fecha == date.today().isoformat()
+    assert informe.tiendas == ["dia", "lidl", "condis", "rota"]
+    assert informe.fallidas == {"rota": "sin conexión"}
+    assert [p.producto for p in informe.productos] == [
+        "Tomate", "Tomate frito", "Hummus", "Clara de huevo pasteurizada", "Yogur natural"]
+    assert [p.producto for p in informe.basicos] == ["Sal"]
+
+
+def test_terminos_incluyen_ingredientes_de_recetas_sin_duplicados(entorno):
+    # «yogur natural» de la receta es el mismo término que el producto «Yogur natural»
+    _, tiendas, _, _ = entorno
+    assert tiendas[0].busquedas == ["Tomate", "Tomate frito", "Hummus",
+                                    "Clara de huevo pasteurizada", "Yogur natural",
+                                    "leche entera"]
+
+
+def test_cestas_con_total_y_lidl_fuera(entorno):
+    informe, *_ = entorno
+    assert set(informe.cestas.por_tienda) == {"dia", "condis", "rota"}
+    for tienda in ("dia", "condis"):
+        for modo in ("barata", "saludable"):
+            assert informe.cestas.por_tienda[tienda][modo].total > 0
+    assert informe.cestas.combinada["barata"].total > 0
+    assert any(o.tienda == "lidl" for o in informe.cestas.ofertas_solo)
+
+
+def test_no_encontrados(entorno):
+    informe, *_ = entorno
+    nombres = {p.id: p.producto for p in informe.productos}
+    assert [nombres[i] for i in informe.no_encontrados] == ["Yogur natural"]
+
+
+def test_articulos_antiguos_de_la_tienda_que_falla(entorno):
+    informe, *_ = entorno
+    assert informe.articulos_antiguos == {("rota", "h-1")}
+    assert any(o.tienda == "rota" for o in informe.opciones)
+
+
+def test_fichas_solo_de_candidatos_y_no_de_frescos(entorno):
+    informe, tiendas, _, _ = entorno
+    dia_t = tiendas[0]
+    candidatos_dia = {o.articulo.nombre for o in informe.opciones if o.tienda == "dia"}
+    assert set(dia_t.fichas) <= candidatos_dia
+    assert not any(n.lower().startswith("tomate pera") for n in dia_t.fichas)  # fresco
+    assert len(dia_t.fichas) == len(set(dia_t.fichas))  # nunca dos veces el mismo
+    tomates = [o for o in informe.opciones if o.producto_id == 1 and o.tienda == "dia"]
+    assert tomates and all(o.valoracion.puntuacion == 10 for o in tomates)
+
+
+def test_valoracion_con_ficha_y_avisos_de_fichas(entorno):
+    informe, *_ = entorno
+    hummus = [o for o in informe.opciones if o.producto_id == 3 and o.tienda == "dia"]
+    assert hummus and all(o.valoracion.nivel != "sin_datos" for o in hummus)
+    assert any("aroma" in m for o in hummus for m in o.valoracion.motivos)
+    assert any("sin ficha guardada" in a for a in informe.avisos)
+
+
+def test_ingredientes_de_open_food_facts_se_marcan(entorno):
+    informe, _, off, _ = entorno
+    claras = [o for o in informe.opciones if o.producto_id == 4]
+    assert claras
+    for o in claras:
+        assert o.valoracion.puntuacion is not None
+        assert "ingredientes según Open Food Facts" in o.valoracion.motivos
+    assert any("clara" in n.lower() for n in off.llamadas)
+
+
+def test_segunda_ejecucion_usa_la_cache_de_fichas(entorno, tmp_path):
+    _, _, _, almacen = entorno
+    tiendas = [TiendaFixture("dia"), TiendaFixture("condis")]
+    proceso.ejecutar(tmp_path / "lista.csv", tiendas, almacen, AJUSTES, False,
+                     buscar_off=OffFalso(), progreso=lambda texto: None)
+    assert tiendas[0].busquedas == [] and tiendas[1].busquedas == []  # precios < 12 h
+    assert all("hummus" not in n.lower() and "frito" not in n.lower()
+               for t in tiendas for n in t.fichas)
+
+
+def test_escribe_pagina_y_csv(entorno, tmp_path):
+    informe, *_ = entorno
+    html, csv = proceso.escribir_salidas(informe, tmp_path / "salidas")
+    hoy = date.today().isoformat()
+    assert html == tmp_path / "salidas" / f"comparador_{hoy}.html"
+    assert csv == tmp_path / "salidas" / f"resultado_{hoy}.csv"
+    texto = html.read_text(encoding="utf-8")
+    assert "Hummus" in texto and "<html" in texto.lower()
+    assert csv.read_text(encoding="utf-8-sig").startswith("producto;")
+
+
+# --- main ---
+
+@pytest.fixture
+def main_falso(tmp_path, monkeypatch):
+    lista = tmp_path / "lista.csv"
+    lista.write_text(LISTA, encoding="utf-8")
+    abiertas = []
+    usadas = {}
+
+    @contextmanager
+    def navegador(dir_perfil):
+        usadas["perfil"] = dir_perfil
+        yield None
+
+    def crear(nombres):
+        usadas["tiendas"] = list(nombres)
+        return [TiendaRota(n) if n == "condis" else TiendaFixture(n) for n in nombres]
+
+    monkeypatch.setattr(proceso, "abrir_navegador", navegador)
+    monkeypatch.setattr(proceso, "crear_tiendas", crear)
+    monkeypatch.setattr(proceso, "dir_datos", lambda: tmp_path / "datos")
+    monkeypatch.setattr(proceso, "DIR_SALIDAS", tmp_path / "salidas")
+    monkeypatch.setattr(proceso, "buscar_ingredientes_off_detalle",
+                        lambda ean, nombre, almacen: (None, None))
+    monkeypatch.setattr(proceso.webbrowser, "open", abiertas.append)
+    monkeypatch.setattr(proceso, "cargar_ajustes", lambda: dict(AJUSTES))
+    return lista, abiertas, usadas
+
+
+def test_main_genera_y_abre_la_pagina(main_falso, tmp_path, capsys):
+    lista, abiertas, usadas = main_falso
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia,condis"]) == 0
+    hoy = date.today().isoformat()
+    html = tmp_path / "salidas" / f"comparador_{hoy}.html"
+    assert html.exists() and (tmp_path / "salidas" / f"resultado_{hoy}.csv").exists()
+    assert abiertas == [html.resolve().as_uri()]
+    assert usadas["tiendas"] == ["dia", "condis"]
+    assert usadas["perfil"] == tmp_path / "datos" / "perfil"
+    assert (tmp_path / "datos" / "comparador.sqlite").exists()
+    salida = capsys.readouterr().out
+    assert "Tiempo total" in salida and "condis" in salida and "sin conexión" in salida
+
+
+def test_main_sin_abrir(main_falso):
+    lista, abiertas, _ = main_falso
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"]) == 0
+    assert abiertas == []
+
+
+def test_main_falla_si_no_funciona_ninguna_tienda(main_falso):
+    lista, _, _ = main_falso
+    assert proceso.main(["--lista", str(lista), "--tiendas", "condis", "--sin-abrir"]) == 1
+
+
+def test_main_falla_si_no_puede_leer_la_lista(main_falso, tmp_path, capsys):
+    assert proceso.main(["--lista", str(tmp_path / "no_existe.csv"), "--sin-abrir"]) == 1
+    assert "lista" in capsys.readouterr().out.lower()
+
+
+def test_main_rechaza_tiendas_desconocidas(main_falso, capsys):
+    lista, _, _ = main_falso
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia,mercadona"]) == 2
+    assert "mercadona" in capsys.readouterr().out
+
+
+class TiendaYogur(TiendaFixture):
+    def buscar(self, termino):
+        self.busquedas.append(termino)
+        def art(id_, nombre, precio, contenido):
+            return Articulo(
+                tienda=self.nombre, id_tienda=id_, nombre=nombre, marca=None, formato="",
+                contenido=contenido, al_peso=False, precio=precio, precio_unidad_base=None,
+                en_oferta=False, texto_oferta=None, precio_socio=None, disponible=True,
+                url="https://x.es/" + id_, categoria=None, ean=None,
+                fecha=datetime.now().isoformat())
+        if termino == "leche entera":
+            return [art("l", "Leche entera 1 l", 1.0, Cantidad(1000, "ml"))]
+        if termino.lower() == "yogur natural":
+            return [art("y", "Yogur natural 4 x 125 g", 1.2, Cantidad(4, "ud"))]
+        return []
+
+    def ficha(self, articulo):
+        return Ficha("leche", None, self.nombre)
+
+
+def test_casera_con_termino_de_receta_en_otra_capitalizacion(tmp_path):
+    lista = tmp_path / "lista.csv"
+    lista.write_text("producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas\n"
+                     "Yogur natural,8,ud,Lácteos,,si,\n", encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    tienda = TiendaYogur("dia")
+    informe = proceso.ejecutar(lista, [tienda], almacen, AJUSTES, False,
+                               buscar_off=OffFalso(), progreso=None)
+    almacen.cerrar()
+    assert tienda.busquedas == ["Yogur natural", "leche entera"]
+    tipos = {o.tipo for o in informe.opciones}
+    assert tipos == {"normal", "casera"}
