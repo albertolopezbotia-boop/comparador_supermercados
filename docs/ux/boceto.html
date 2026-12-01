@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Comparador de supermercados - 01/12/2026 (boceto)</title>
+<style>
+:root{
+  --bg:#f6f5f1; --card:#ffffff; --txt:#1d1d1b; --mut:#55554f; --line:#d6d4cc; --acc:#0b4f8a; --accbg:#e4effa;
+  --ok:#0f5f27; --okbg:#dff3e4; --mid:#7a4600; --midbg:#fdeccb; --bad:#9a1515; --badbg:#fde4e4;
+  --nod:#444; --nodbg:#e8e8e4; --warn:#7a4600; --warnbg:#fff3d6;
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#121311; --card:#1c1d1b; --txt:#ecebe6; --mut:#b4b3ab; --line:#3a3b37; --acc:#8cc4f5; --accbg:#1b2c3d;
+    --ok:#8fe0a4; --okbg:#173322; --mid:#f5c26b; --midbg:#3b2c10; --bad:#ff9d9d; --badbg:#42191a;
+    --nod:#cfcfc8; --nodbg:#2b2c29; --warn:#f5c26b; --warnbg:#3b2c10;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--acc)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1000px;margin:0 auto;padding:0 12px 48px}
+header.top{padding:16px 0 8px}
+h1{font-size:1.4rem;margin:0}
+h2{font-size:1.25rem;margin:28px 0 10px}
+h3{font-size:1.05rem;margin:0}
+.sub{color:var(--mut);margin:2px 0 0}
+nav.idx{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin:0 -12px;padding-left:12px}
+nav.idx a{white-space:nowrap;padding:6px 12px;border:1px solid var(--line);border-radius:99px;text-decoration:none;color:var(--txt);background:var(--card);font-size:.92rem}
+.avisos{display:grid;gap:8px;margin-top:12px}
+.aviso{border-left:6px solid var(--warn);background:var(--warnbg);color:var(--txt);padding:8px 12px;border-radius:6px}
+.aviso b{color:var(--warn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.grid{display:grid;gap:12px}
+@media(min-width:720px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c4{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){.grid.c4{grid-template-columns:repeat(4,1fr)}}
+/* cestas */
+.destacadas{display:grid;gap:12px}
+@media(min-width:720px){.destacadas{grid-template-columns:1fr 1fr}}
+.cesta{position:relative}
+.cesta .tit{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cesta .tienda{font-weight:700}
+.total{font-size:1.9rem;font-weight:800;line-height:1.1;margin:4px 0}
+.etq{display:inline-block;font-size:.8rem;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid currentColor;margin:2px 4px 2px 0}
+.etq.barata{color:var(--acc);background:var(--accbg)}
+.etq.sana{color:var(--ok);background:var(--okbg)}
+.etq.neutra{color:var(--nod);background:var(--nodbg)}
+.cesta.elegida{border:3px solid var(--acc)}
+.cesta .pie{color:var(--mut);font-size:.9rem;margin:4px 0 0}
+.elegida-badge{font-size:.8rem;font-weight:700;color:var(--acc)}
+/* valoracion */
+.val{display:inline-flex;align-items:center;gap:5px;font-weight:700;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;font-size:.9rem;white-space:nowrap}
+.val.ok{color:var(--ok);background:var(--okbg)}
+.val.mid{color:var(--mid);background:var(--midbg)}
+.val.bad{color:var(--bad);background:var(--badbg)}
+.val.nod{color:var(--nod);background:var(--nodbg)}
+.motivo{margin:4px 0 0;font-size:.92rem;color:var(--txt)}
+.motivo::before{content:"Por qué: ";font-weight:700}
+/* sort */
+.sortbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.sortbar button{font:inherit;padding:6px 12px;border-radius:8px;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);cursor:pointer;min-height:40px}
+.sortbar button[aria-pressed="true"]{background:var(--acc);color:var(--bg);font-weight:700}
+/* secciones */
+details.sec{margin-bottom:12px}
+details.sec>summary{cursor:pointer;font-weight:700;font-size:1.1rem;padding:10px 12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);list-style:none;min-height:44px}
+details.sec>summary::before{content:"\25B8  "}
+details.sec[open]>summary::before{content:"\25BE  "}
+details.sec>summary small{font-weight:400;color:var(--mut)}
+.prod{margin-top:10px}
+.prod>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+.necesita{color:var(--mut);font-size:.92rem}
+ul.ops{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+@media(min-width:900px){ul.ops{grid-template-columns:1fr 1fr}}
+li.op{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg)}
+li.op.enlacesta{border:2px solid var(--acc);background:var(--accbg)}
+li.op .l1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+li.op .tienda{font-weight:700}
+li.op .art{margin:0;color:var(--txt)}
+li.op .precio{font-size:1.3rem;font-weight:800;white-space:nowrap}
+li.op .datos{display:flex;flex-wrap:wrap;gap:2px 14px;color:var(--mut);font-size:.9rem;margin:4px 0}
+.tag{display:inline-block;font-size:.78rem;font-weight:700;padding:1px 7px;border-radius:5px;margin-right:4px;border:1px solid currentColor}
+.tag.cesta{color:var(--acc)}
+.tag.info{color:var(--nod)}
+.tag.prep{color:var(--warn);background:var(--warnbg)}
+.tag.oferta{color:var(--ok);background:var(--okbg)}
+.tag.viejo{color:var(--bad);background:var(--badbg)}
+.nota{font-size:.9rem;margin:6px 0 0;padding:6px 8px;border-radius:6px;background:var(--card);border:1px dashed var(--line)}
+.nota.prep{border-style:solid;border-color:var(--warn);background:var(--warnbg)}
+/* listas */
+.chk{list-style:none;padding:0;margin:6px 0 0}
+.chk li{padding:6px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+.chk .r{margin-left:auto;white-space:nowrap;font-weight:600}
+table.lidl{width:100%;border-collapse:collapse;font-size:.95rem}
+table.lidl th,table.lidl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.lidl th{color:var(--mut);font-weight:600;font-size:.85rem}
+@media(max-width:699px){
+  table.lidl thead{display:none}
+  table.lidl tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  table.lidl td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}
+  table.lidl td::before{content:attr(data-h);color:var(--mut)}
+}
+.dif-menos{color:var(--ok);font-weight:700}
+.dif-mas{color:var(--bad);font-weight:700}
+footer{color:var(--mut);font-size:.85rem;margin-top:32px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- 1. CABECERA -->
+<header class="top" id="cabecera">
+  <h1>Comparador de supermercados</h1>
+  <p class="sub">Precios del <strong>martes 01/12/2026</strong> &middot; CP de Alberto &middot; Tiendas consultadas: Dia, Condis, Lidl (solo ofertas)</p>
+  <p class="sub">Boceto: 5 productos de ejemplo de los 59 de la lista. Los precios son ilustrativos.</p>
+  <div class="avisos" role="region" aria-label="Avisos">
+    <div class="aviso"><b>&#9888; Tienda con fallos:</b> Condis no respondió en 3 productos (brócoli, tomate cherry, kiwi). Se usa el último precio guardado, de hace 9 días, marcado como «precio antiguo».</div>
+    <div class="aviso"><b>&#9888; Sin encontrar (2):</b> clara pasteurizada, rabanitos. <a href="#">Ver cuáles</a></div>
+    <div class="aviso"><b>&#9888; Para revisar (1):</b> «Merluza o dorada» casó con dos pescados distintos. <a href="#">Revisar</a></div>
+  </div>
+</header>
+
+<nav class="idx" aria-label="Secciones">
+  <a href="#cestas">Cestas</a><a href="#productos">Producto a producto</a><a href="#lista">Lista de la compra</a><a href="#lidl">Ofertas Lidl</a><a href="#basicos">Básicos</a>
+</nav>
+
+<!-- 2. CESTAS -->
+<section id="cestas" aria-labelledby="h-cestas">
+  <h2 id="h-cestas">Cestas</h2>
+  <p class="sub">Elige una cesta y abajo verás tu lista de la compra. Lidl no tiene cesta: solo ofertas.</p>
+
+  <div class="destacadas">
+    <article class="card cesta">
+      <div class="tit"><span class="tienda">Combinación Dia + Condis</span></div>
+      <span class="etq barata">&#9733; La más barata</span>
+      <div class="total">9,39&nbsp;€</div>
+      <span class="val mid"><span aria-hidden="true">&#9650;</span> Valoración media 8,0/10 &middot; Regular</span>
+      <p class="pie">Dia: brócoli, hummus, parmesano rallado, yogur casero &middot; Condis: arroz</p>
+    </article>
+    <article class="card cesta elegida">
+      <div class="tit"><span class="tienda">Combinación Dia + Condis</span><span class="elegida-badge">&#10003; Cesta elegida</span></div>
+      <span class="etq sana">&#10084; La más saludable</span><span class="etq neutra">3,13&nbsp;€ más cara que la más barata</span>
+      <div class="total">12,52&nbsp;€</div>
+      <span class="val ok"><span aria-hidden="true">&#10003;</span> Valoración media 9,0/10 &middot; Buena</span>
+      <p class="pie">Dia: brócoli, yogur casero &middot; Condis: arroz, hummus, parmesano en cuña</p>
+    </article>
+  </div>
+
+  <h3 style="margin-top:18px">Por tienda</h3>
+  <div class="grid c2" style="margin-top:8px">
+    <article class="card cesta">
+      <div class="tit"><span class="tienda">Dia</span><span class="sub">5 de 5 productos</span></div>
+      <p style="margin:6px 0 2px"><span class="etq barata">&#9733; La más barata</span></p>
+      <div class="total" style="font-size:1.5rem">9,99&nbsp;€ <span class="val mid" style="font-size:.85rem"><span aria-hidden="true">&#9650;</span> 8,0/10</span></div>
+      <p style="margin:10px 0 2px"><span class="etq sana">&#10084; La más saludable</span><span class="etq neutra">2,60&nbsp;€ más cara</span></p>
+      <div class="total" style="font-size:1.5rem">12,59&nbsp;€ <span class="val ok" style="font-size:.85rem"><span aria-hidden="true">&#10003;</span> 8,4/10</span></div>
+    </article>
+    <article class="card cesta">
+      <div class="tit"><span class="tienda">Condis</span><span class="sub">5 de 5 productos &middot; <span class="tag viejo">3 precios antiguos</span></span></div>
+      <p style="margin:6px 0 2px"><span class="etq barata">&#9733; La más barata</span><span class="etq sana">&#10084; La más saludable</span></p>
+      <div class="total" style="font-size:1.5rem">14,12&nbsp;€ <span class="val ok" style="font-size:.85rem"><span aria-hidden="true">&#10003;</span> 9,0/10</span></div>
+      <p class="pie">En Condis la opción más barata y la más saludable coinciden.</p>
+    </article>
+  </div>
+</section>
+
+<!-- 3. PRODUCTO A PRODUCTO -->
+<section id="productos" aria-labelledby="h-prod">
+  <h2 id="h-prod">Producto a producto</h2>
+  <div class="sortbar" role="group" aria-label="Ordenar opciones">
+    <span>Ordenar opciones por:</span>
+    <button type="button" data-orden="precio" aria-pressed="true">Precio</button>
+    <button type="button" data-orden="val" aria-pressed="false">Valoración</button>
+  </div>
+
+  <details class="sec" open>
+    <summary>Verdura y fruta <small>(1 de 26 productos en el boceto)</small></summary>
+    <div class="prod card">
+      <header><h3>Brócoli</h3><span class="necesita">Necesitas 1 kg</span></header>
+      <ul class="ops">
+        <li class="op enlacesta" data-precio="2.70" data-val="10">
+          <div class="l1"><div><span class="tienda">Dia</span> <span class="tag cesta">En tu cesta</span><p class="art">Brócoli bandeja 500 g</p></div><span class="precio">2,70&nbsp;€</span></div>
+          <div class="datos"><span>2 envases</span><span>2,70&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Verdura fresca sin elaborar.</p>
+        </li>
+        <li class="op" data-precio="2.95" data-val="10">
+          <div class="l1"><div><span class="tienda">Condis</span> <span class="tag viejo">&#9201; Precio antiguo (hace 9 días)</span><p class="art">Brócoli a granel, 1 kg</p></div><span class="precio">2,95&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>2,95&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Verdura fresca sin elaborar.</p>
+          <p class="nota">Condis no respondió hoy. El precio puede haber cambiado.</p>
+        </li>
+        <li class="op" data-precio="2.29" data-val="10">
+          <div class="l1"><div><span class="tienda">Lidl</span> <span class="tag info">Solo informativa</span><p class="art">Brócoli bolsa 1 kg, oferta de la semana</p></div><span class="precio">2,29&nbsp;€</span></div>
+          <div class="datos"><span>Lidl Plus: 1,99&nbsp;€ (no se aplica)</span><span>2,29&nbsp;€/kg</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Verdura fresca sin elaborar.</p>
+        </li>
+      </ul>
+    </div>
+  </details>
+
+  <details class="sec" open>
+    <summary>Lácteos <small>(2 de 7 productos en el boceto)</small></summary>
+    <div class="prod card">
+      <header><h3>Parmesano</h3><span class="necesita">Necesitas 80 g aprox.</span></header>
+      <ul class="ops">
+        <li class="op" data-precio="1.35" data-val="7">
+          <div class="l1"><div><span class="tienda">Dia</span><p class="art">Parmesano rallado 80 g</p></div><span class="precio">1,35&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>16,88&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val mid"><span aria-hidden="true">&#9650;</span> 7/10 &middot; Regular</span>
+          <p class="motivo">Lleva antiaglomerante (celulosa en polvo).</p>
+        </li>
+        <li class="op enlacesta" data-precio="3.60" data-val="9">
+          <div class="l1"><div><span class="tienda">Condis</span> <span class="tag cesta">En tu cesta</span><p class="art">Parmesano en cuña 200 g</p></div><span class="precio">3,60&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>18,00&nbsp;€/kg</span><span>Sobra: 120 g</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 9/10 &middot; Buena</span>
+          <p class="motivo">Solo leche, sal y cuajo. Lleva conservante natural (lisozima).</p>
+        </li>
+        <li class="op" data-precio="3.95" data-val="9">
+          <div class="l1"><div><span class="tienda">Dia</span> <span class="tag prep">&#9881; Alternativa TM7</span><p class="art">Grana padano en cuña 250 g, rallado en la Thermomix</p></div><span class="precio">3,95&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>15,80&nbsp;€/kg</span><span>Sobra: 170 g</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 9/10 &middot; Buena</span>
+          <p class="motivo">Solo leche, sal y cuajo. Lleva conservante natural (lisozima).</p>
+          <p class="nota prep"><strong>Hay que prepararlo:</strong> rallar la cuña en la TM7 (unos 10 s, velocidad 10). El resto se guarda en la nevera.</p>
+        </li>
+      </ul>
+    </div>
+
+    <div class="prod card">
+      <header><h3>Yogur natural</h3><span class="necesita">Necesitas 8 ud</span></header>
+      <ul class="ops">
+        <li class="op enlacesta" data-precio="1.15" data-val="10">
+          <div class="l1"><div><span class="tienda">Dia</span> <span class="tag cesta">En tu cesta</span> <span class="tag prep">&#127968; Casero</span><p class="art">1 L de leche entera + 1 yogur natural = 8 yogures</p></div><span class="precio">1,15&nbsp;€</span></div>
+          <div class="datos"><span>Leche 1 L: 0,95&nbsp;€ + yogur: 0,20&nbsp;€</span><span>1,15&nbsp;€/l</span></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo leche y fermentos lácteos.</p>
+          <p class="nota prep"><strong>Hay que prepararlo:</strong> unos 15 min de trabajo y 8-12 h de reposo en la yogurtera o el horno apagado con luz. Se hace el día antes. Ahorra 0,45&nbsp;€ frente al pack de Dia.</p>
+        </li>
+        <li class="op" data-precio="1.60" data-val="10">
+          <div class="l1"><div><span class="tienda">Dia</span><p class="art">Yogur natural pack 8 × 125 g</p></div><span class="precio">1,60&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>1,60&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo leche y fermentos lácteos.</p>
+        </li>
+        <li class="op" data-precio="2.50" data-val="10">
+          <div class="l1"><div><span class="tienda">Condis</span><p class="art">Yogur natural pack 4 × 125 g</p></div><span class="precio">2,50&nbsp;€</span></div>
+          <div class="datos"><span>2 envases × 1,25&nbsp;€</span><span>5,00&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo leche y fermentos lácteos.</p>
+        </li>
+      </ul>
+    </div>
+  </details>
+
+  <details class="sec" open>
+    <summary>Despensa <small>(2 de 27 productos en el boceto)</small></summary>
+    <div class="prod card">
+      <header><h3>Arroz integral</h3><span class="necesita">Necesitas 340 g</span></header>
+      <ul class="ops">
+        <li class="op enlacesta" data-precio="1.29" data-val="10">
+          <div class="l1"><div><span class="tienda">Condis</span> <span class="tag cesta">En tu cesta</span><p class="art">Arroz integral 500 g</p></div><span class="precio">1,29&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>2,58&nbsp;€/kg</span><span>Sobra: 160 g</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo arroz integral.</p>
+        </li>
+        <li class="op" data-precio="1.89" data-val="10">
+          <div class="l1"><div><span class="tienda">Dia</span><p class="art">Arroz integral 1 kg</p></div><span class="precio">1,89&nbsp;€</span></div>
+          <div class="datos"><span>1 envase</span><span>1,89&nbsp;€/kg</span><span>Sobra: 660 g</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo arroz integral.</p>
+        </li>
+        <li class="op" data-precio="2.84" data-val="10">
+          <div class="l1"><div><span class="tienda">Dia</span> <span class="tag oferta">% Segunda unidad 50 %</span> <span class="tag info">Propuesta, no incluida en la cesta</span><p class="art">Arroz integral 1 kg × 2</p></div><span class="precio">2,84&nbsp;€</span></div>
+          <div class="datos"><span>2 envases (1,89&nbsp;€ + 0,95&nbsp;€)</span><span>1,42&nbsp;€/kg</span><span>Sobra: 1,66 kg</span><a href="#">Ver ficha</a></div>
+          <span class="val ok"><span aria-hidden="true">&#10003;</span> 10/10 &middot; Buena</span>
+          <p class="motivo">Solo arroz integral.</p>
+          <p class="nota"><strong>Por qué se propone:</strong> 2 paquetes te duran unas 6 semanas (2 kg ÷ 340 g por semana) y el arroz aguanta 26 semanas o más sin estropearse. Pagas 0,95&nbsp;€ de más esta semana, pero ahorras 0,94&nbsp;€ frente a comprarlos sueltos más adelante.</p>
+        </li>
+      </ul>
+    </div>
+
+    <div class="prod card">
+      <header><h3>Hummus</h3><span class="necesita">Necesitas 2 tarrinas</span></header>
+      <ul class="ops">
+        <li class="op" data-precio="2.90" data-val="3">
+          <div class="l1"><div><span class="tienda">Dia</span><p class="art">Hummus clásico 250 g</p></div><span class="precio">2,90&nbsp;€</span></div>
+          <div class="datos"><span>2 envases × 1,45&nbsp;€</span><span>5,80&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val bad"><span aria-hidden="true">&#10006;</span> 3/10 &middot; Mala</span>
+          <p class="motivo">Lleva aceite de girasol refinado, conservante (E-202) y más de 5 ingredientes.</p>
+        </li>
+        <li class="op enlacesta" data-precio="3.78" data-val="6">
+          <div class="l1"><div><span class="tienda">Condis</span> <span class="tag cesta">En tu cesta</span> <span class="tag viejo">&#9201; Precio antiguo (hace 9 días)</span><p class="art">Hummus 200 g</p></div><span class="precio">3,78&nbsp;€</span></div>
+          <div class="datos"><span>2 envases × 1,89&nbsp;€</span><span>9,45&nbsp;€/kg</span><span>Sobra: nada</span><a href="#">Ver ficha</a></div>
+          <span class="val mid"><span aria-hidden="true">&#9650;</span> 6/10 &middot; Regular</span>
+          <p class="motivo">Lleva aroma y más de 5 ingredientes. Usa aceite de oliva, sin azúcar añadido.</p>
+        </li>
+        <li class="op" data-precio="2.98" data-val="-1">
+          <div class="l1"><div><span class="tienda">Lidl</span> <span class="tag info">Solo informativa</span><p class="art">Hummus 215 g, oferta de la semana</p></div><span class="precio">2,98&nbsp;€</span></div>
+          <div class="datos"><span>2 × 1,49&nbsp;€ &middot; Lidl Plus: 1,29&nbsp;€ (no se aplica)</span><span>6,93&nbsp;€/kg</span><a href="#">Ver ficha</a></div>
+          <span class="val nod"><span aria-hidden="true">?</span> Sin datos</span>
+          <p class="motivo">Lidl no publica los ingredientes. No se puede valorar.</p>
+        </li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<!-- 4. LISTA DE LA COMPRA -->
+<section id="lista" aria-labelledby="h-lista">
+  <h2 id="h-lista">Lista de la compra</h2>
+  <p class="sub">Según la cesta elegida: <strong>la más saludable, Dia + Condis (12,52&nbsp;€)</strong>.</p>
+  <div class="grid c2">
+    <article class="card">
+      <h3>Dia <span class="sub">&middot; 3,85&nbsp;€</span></h3>
+      <ul class="chk">
+        <li><input type="checkbox" id="d1"><label for="d1">Brócoli bandeja 500 g × 2</label><span class="r">2,70&nbsp;€</span></li>
+        <li><input type="checkbox" id="d2"><label for="d2">Leche entera 1 L × 1 <small>(para el yogur casero)</small></label><span class="r">0,95&nbsp;€</span></li>
+        <li><input type="checkbox" id="d3"><label for="d3">Yogur natural × 1 <small>(el fermento)</small></label><span class="r">0,20&nbsp;€</span></li>
+      </ul>
+    </article>
+    <article class="card">
+      <h3>Condis <span class="sub">&middot; 8,67&nbsp;€</span></h3>
+      <ul class="chk">
+        <li><input type="checkbox" id="c1"><label for="c1">Arroz integral 500 g × 1</label><span class="r">1,29&nbsp;€</span></li>
+        <li><input type="checkbox" id="c2"><label for="c2">Hummus 200 g × 2 <small>(precio antiguo)</small></label><span class="r">3,78&nbsp;€</span></li>
+        <li><input type="checkbox" id="c3"><label for="c3">Parmesano en cuña 200 g × 1</label><span class="r">3,60&nbsp;€</span></li>
+      </ul>
+    </article>
+  </div>
+  <p class="sub">Total: 3,85&nbsp;€ + 8,67&nbsp;€ = <strong>12,52&nbsp;€</strong>. Para preparar en casa: yogur casero (el día antes), rallar el parmesano si compras cuña.</p>
+</section>
+
+<!-- 4b. OFERTAS LIDL -->
+<section id="lidl" aria-labelledby="h-lidl">
+  <h2 id="h-lidl">Ofertas de Lidl esta semana</h2>
+  <p class="sub">Artículos de Lidl que casan con tu lista. Lidl Plus no se aplica en ninguna cesta.</p>
+  <div class="card">
+    <table class="lidl">
+      <thead><tr><th>Producto</th><th>Artículo Lidl</th><th>Precio normal</th><th>Con Lidl Plus</th><th>Frente a la mejor de Dia/Condis</th></tr></thead>
+      <tbody>
+        <tr><td data-h="Producto">Brócoli (1 kg)</td><td data-h="Artículo">Brócoli bolsa 1 kg</td><td data-h="Normal">2,29&nbsp;€</td><td data-h="Lidl Plus">1,99&nbsp;€</td><td data-h="Diferencia"><span class="dif-menos">&#8595; 0,41&nbsp;€ más barato</span> (normal) &middot; Mejor de Dia: 2,70&nbsp;€</td></tr>
+        <tr><td data-h="Producto">Hummus (2 tarrinas)</td><td data-h="Artículo">Hummus 215 g × 2</td><td data-h="Normal">2,98&nbsp;€</td><td data-h="Lidl Plus">2,58&nbsp;€</td><td data-h="Diferencia"><span class="dif-mas">&#8593; 0,08&nbsp;€ más caro</span> (normal) &middot; Mejor de Dia: 2,90&nbsp;€. Sin valoración.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 5. BASICOS -->
+<section id="basicos" aria-labelledby="h-bas">
+  <h2 id="h-bas">Básicos para mirar en casa</h2>
+  <div class="card">
+    <p class="sub" style="margin-top:0">No se compran por defecto. Mira si te quedan.</p>
+    <ul class="chk">
+      <li><input type="checkbox" id="b1"><label for="b1">Aceite de oliva <small>(unos 355 ml)</small></label></li>
+      <li><input type="checkbox" id="b2"><label for="b2">Vinagre</label></li>
+      <li><input type="checkbox" id="b3"><label for="b3">Pimentón, laurel y orégano</label></li>
+      <li><input type="checkbox" id="b4"><label for="b4">Pimienta y sal</label></li>
+      <li><input type="checkbox" id="b5"><label for="b5">Hierbabuena y albahaca</label></li>
+      <li><input type="checkbox" id="b6"><label for="b6">Café</label></li>
+      <li><input type="checkbox" id="b7"><label for="b7">Molde para el horno</label></li>
+    </ul>
+  </div>
+</section>
+
+<footer>Leyenda de valoración: &#10003; Buena (8-10) &middot; &#9650; Regular (5-7) &middot; &#10006; Mala (0-4) &middot; ? Sin datos. Generado el 01/12/2026. Boceto estático.</footer>
+</div>
+
+<script>
+// Ordenar opciones por precio o valoracion ("sin datos" siempre al final)
+(function(){
+  var btns=document.querySelectorAll('.sortbar button');
+  function ordenar(k){
+    document.querySelectorAll('ul.ops').forEach(function(ul){
+      var items=[].slice.call(ul.children);
+      items.sort(function(a,b){
+        var pa=+a.dataset.precio,pb=+b.dataset.precio,va=+a.dataset.val,vb=+b.dataset.val;
+        if(k==='precio')return pa-pb;
+        if(va<0&&vb>=0)return 1; if(vb<0&&va>=0)return -1;
+        return (vb-va)||(pa-pb);
+      });
+      items.forEach(function(li){ul.appendChild(li)});
+    });
+    btns.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.orden===k)});
+  }
+  btns.forEach(function(b){b.addEventListener('click',function(){ordenar(b.dataset.orden)})});
+  ordenar('precio');
+})();
+</script>
+</body>
+</html>
