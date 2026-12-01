@@ -39,3 +39,30 @@ def test_formato_ininterpretable():
 )
 def test_interpretar_precio(texto, esperado):
     assert interpretar_precio(texto) == pytest.approx(esperado)
+
+
+@pytest.mark.parametrize(
+    "texto, esperado",
+    [
+        ("Arroz 1.000 g", (Cantidad(1000, "g"), False)),
+        ("Aceite 1.5 L", (Cantidad(1500, "ml"), False)),
+        ("Arroz 1.250,5 g", (Cantidad(1250.5, "g"), False)),
+        ("Sal 500 gramos", (Cantidad(500, "g"), False)),
+        ("Sal 1 gramo", (Cantidad(1, "g"), False)),
+        ("Yogur 0% 4 x 125 g", (Cantidad(500, "g"), False)),
+        ("Papel Higiénico 4+2", (None, False)),
+        ("Pan 400g 2 u", (Cantidad(400, "g"), False)),
+    ],
+)
+def test_formato_casos_adicionales(texto, esperado):
+    assert interpretar_formato(texto) == esperado
+
+
+def test_precio_primer_numero():
+    assert interpretar_precio("1,95 € 0,50 €/100g") == pytest.approx(1.95)
+
+
+@pytest.mark.parametrize("texto", ["", "Gratis"])
+def test_precio_sin_numero(texto):
+    with pytest.raises(ValueError, match="precio"):
+        interpretar_precio(texto)

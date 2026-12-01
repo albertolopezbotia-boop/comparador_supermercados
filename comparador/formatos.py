@@ -4,8 +4,9 @@ import re
 
 from comparador.modelo import Cantidad
 
-_NUM = r"(\d+(?:[.,]\d+)?)"
-_UNIDAD = r"(kg|gr?|ml|cl|dl|l|lt|litros?)(?![a-záéíóúñ])"
+_NUM_TXT = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
+_NUM = rf"({_NUM_TXT})"
+_UNIDAD = r"(kg|gramos?|gr?|ml|cl|dl|l|lt|litros?)(?![a-záéíóúñ])"
 _RE_MULT = re.compile(rf"(\d+)\s*[x×]\s*{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_MEDIDA = re.compile(rf"{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_UDS = re.compile(r"(\d+)\s*(?:unidades|unidad|uds?|u)\b\.?", re.IGNORECASE)
@@ -14,13 +15,15 @@ _RE_GRANEL = re.compile(r"\b(?:a\s+granel|granel|al\s+peso)\b", re.IGNORECASE)
 
 # unidad → (unidad base, factor)
 _FACTORES = {
-    "kg": ("g", 1000), "g": ("g", 1), "gr": ("g", 1),
+    "kg": ("g", 1000), "gramo": ("g", 1), "gramos": ("g", 1), "g": ("g", 1), "gr": ("g", 1),
     "l": ("ml", 1000), "lt": ("ml", 1000), "litro": ("ml", 1000),
     "litros": ("ml", 1000), "dl": ("ml", 100), "cl": ("ml", 10), "ml": ("ml", 1),
 }
 
 
 def _numero(texto: str) -> float:
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+(?:,\d+)?", texto):
+        texto = texto.replace(".", "")
     return float(texto.replace(",", "."))
 
 
@@ -46,10 +49,8 @@ def interpretar_formato(texto: str) -> tuple[Cantidad | None, bool]:
 
 
 def interpretar_precio(texto: str) -> float:
-    """Convierte '1.234,50 €' o '2.29€' en float."""
-    limpio = re.sub(r"[^\d.,]", "", texto)
-    if "," in limpio:
-        limpio = limpio.replace(".", "").replace(",", ".")
-    elif limpio.count(".") > 1:
-        limpio = limpio.replace(".", "")
-    return float(limpio)
+    """Extrae el primer precio de '1.234,50 €', '2.29€' o '1,95 € 0,50 €/100g'."""
+    m = re.search(_NUM_TXT, texto)
+    if not m:
+        raise ValueError(f"No se encontró ningún precio en el texto: {texto!r}")
+    return _numero(m.group(0))
