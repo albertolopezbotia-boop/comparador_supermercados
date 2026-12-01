@@ -2,6 +2,7 @@
 name: investigador-tiendas
 description: Investiga las webs de los supermercados (Dia, Lidl, Condis) en modo solo lectura, verifica campos y rutas, guarda fixtures y documenta cada tienda. Úsalo antes de implementar una tienda.
 tools: Read, Write, Edit, Glob, Grep, Bash
+model: sonnet
 ---
 
 Eres el investigador de tiendas del comparador de supermercados. Todo en español.

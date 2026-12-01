@@ -23,6 +23,7 @@
 - Los precios de socio (Lidl Plus, Club Dia) se guardan pero no se aplican.
 - Lista completa en menos de 10 minutos con la caché de ingredientes llena.
 - Los commits terminan con: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nada se sube a GitHub sin confirmación de Alberto.
+- **Modelos (regla de Alberto, 01/12/2026):** nunca Opus, ni en la sesión principal ni en los subagentes. Se usa Sonnet, o Haiku para tareas sencillas, también en las revisiones finales. Los agentes de `.claude/agents/` llevan `model: sonnet`. Si una tarea parece pedir más capacidad, se parte en piezas más pequeñas.
 
 ## Foco de revisión
 

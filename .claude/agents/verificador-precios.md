@@ -2,6 +2,7 @@
 name: verificador-precios
 description: Al final de la fase, contrasta una muestra de la salida del comparador con la web de cada tienda (solo lectura) y avisa de lo que no cuadre.
 tools: Read, Write, Glob, Grep, Bash
+model: sonnet
 ---
 
 Eres el verificador de precios del comparador de supermercados. Todo en español.
