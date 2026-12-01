@@ -5,7 +5,7 @@ import pytest
 
 from comparador.almacen import Almacen
 from comparador.salud import open_food_facts
-from comparador.salud.open_food_facts import buscar_ingredientes_off
+from comparador.salud.open_food_facts import buscar_ingredientes_off, buscar_ingredientes_off_detalle
 
 T0 = datetime(2026, 12, 1, 10, 0, 0)
 
@@ -72,11 +72,11 @@ def test_json_malo_no_cachea(almacen):
 
 def test_fallo_por_ean_cae_a_nombre(almacen):
     http = FakeHttp({"status": 0, "product": {}},
-                    {"products": [{"ingredients_text": "tomate, aceite"}]})
+                    {"products": [{"product_name": "Tomate frito", "ingredients_text": "tomate, aceite"}]})
     assert _buscar(http, almacen, ean="9", nombre="Tomate Frito") == "tomate, aceite"
     assert "search_terms=" in http.llamadas[1][0]
     assert "countries_tags_en=spain" in http.llamadas[1][0]
-    assert "page_size=1" in http.llamadas[1][0]
+    assert "page_size=5" in http.llamadas[1][0]
     assert almacen.off_reciente("nombre:tomate frito", 30, ahora=T0) == (True, "tomate, aceite")
     # el fallo por EAN también se cachea como no encontrado
     assert almacen.off_reciente("ean:9", 30, ahora=T0) == (True, None)
@@ -91,20 +91,20 @@ def test_sin_resultado_se_cachea_como_miss(almacen):
 
 
 def test_cache_caduca_a_los_30_dias(almacen):
-    http = FakeHttp({"products": []}, {"products": [{"ingredients_text": "x"}]})
+    http = FakeHttp({"products": []}, {"products": [{"product_name": "Cosa", "ingredients_text": "x"}]})
     _buscar(http, almacen, nombre="Cosa")
     assert _buscar(http, almacen, nombre="Cosa", ahora=T0 + timedelta(days=31)) == "x"
     assert len(http.llamadas) == 2
 
 
 def test_prefiere_texto_en_espanol(almacen):
-    http = FakeHttp({"products": [{"ingredients_text_es": "es", "ingredients_text": "en"}]})
-    assert _buscar(http, almacen, nombre="a") == "es"
+    http = FakeHttp({"products": [{"product_name": "Tomate frito", "ingredients_text_es": "es", "ingredients_text": "en"}]})
+    assert _buscar(http, almacen, nombre="Tomate frito") == "es"
 
 
 def test_texto_vacio_es_miss(almacen):
     http = FakeHttp({"product": {"ingredients_text_es": "  ", "ingredients_text": ""}},
-                    {"products": [{"ingredients_text": ""}]})
+                    {"products": [{"product_name": "Tomate frito", "ingredients_text": ""}]})
     assert _buscar(http, almacen, ean="5") is None
     assert almacen.off_reciente("ean:5", 30, ahora=T0) == (True, None)
 
@@ -121,3 +121,34 @@ def test_respuesta_con_forma_inesperada(almacen):
     http = FakeHttp([1, 2, 3])
     assert _buscar(http, almacen, ean="8") is None
     assert almacen.off_reciente("ean:8", 30, ahora=T0) == (False, None)
+
+
+def _prod(nombre, ing):
+    return {"product_name": nombre, "ingredients_text": ing}
+
+
+def test_nombre_acepta_el_primero_que_coincide(almacen):
+    http = FakeHttp({"products": [_prod("Leche entera", "leche"), _prod("Yogur natural", "leche, fermentos"),
+                                  _prod("Tomate frito Hacendado", "tomate, aceite"),
+                                  _prod("Tomate frito otro", "no")]})
+    assert _buscar(http, almacen, nombre="Tomate frito") == "tomate, aceite"
+
+
+def test_nombre_ninguno_coincide_cachea_miss(almacen):
+    http = FakeHttp({"products": [_prod("Leche entera", "leche"), _prod("Yogur natural", "y")]})
+    assert _buscar(http, almacen, nombre="Tomate frito") is None
+    assert almacen.off_reciente("nombre:tomate frito", 30, ahora=T0) == (True, None)
+    assert _buscar(http, almacen, nombre="Tomate frito") is None
+    assert len(http.llamadas) == 1
+
+
+def test_detalle_indica_la_fuente(almacen):
+    http = FakeHttp({"product": {"ingredients_text": "tomate"}})
+    r = buscar_ingredientes_off_detalle("1", "x", almacen, http, dormir=lambda s: None, ahora=T0)
+    assert r == ("tomate", "off:ean")
+    http = FakeHttp({"product": {}}, {"products": [_prod("Tomate frito", "tomate, sal")]})
+    r = buscar_ingredientes_off_detalle("2", "Tomate frito", almacen, http, dormir=lambda s: None, ahora=T0)
+    assert r == ("tomate, sal", "off:nombre")
+    http = FakeHttp({"products": []})
+    r = buscar_ingredientes_off_detalle(None, "Nada", almacen, http, dormir=lambda s: None, ahora=T0)
+    assert r == (None, None)

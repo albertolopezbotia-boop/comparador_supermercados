@@ -1,5 +1,9 @@
-"""Ingredientes desde Open Food Facts (API pública), con caché de 30 días."""
+"""Ingredientes desde Open Food Facts (API pública), con caché de 30 días.
 
+La función HTTP es inyectable: `http(url, cabeceras, timeout) -> str` (cuerpo de la
+respuesta; levanta una excepción ante errores de red o códigos de error). Por defecto
+usa urllib. Las pruebas la sustituyen, así que no hay red en los tests.
+"""
 import json
 import time
 import urllib.error
@@ -8,13 +12,16 @@ import urllib.request
 from datetime import datetime
 
 from comparador.almacen import Almacen
-from comparador.emparejar import normalizar
+from comparador.emparejar import normalizar, puntuar
+from comparador.modelo import Articulo, Cantidad, ProductoLista
 
 USER_AGENT = "comparador-super/0.1 (uso personal)"
 BASE = "https://world.openfoodfacts.org"
 TIMEOUT_S = 10
 PAUSA_S = 1.0
 CACHE_DIAS = 30
+CANDIDATOS = 5
+UMBRAL_NOMBRE = 75
 
 _ultima_peticion: float | None = None
 
@@ -69,37 +76,68 @@ def _por_ean(ean: str, http, dormir) -> str | None:
     return _texto(_consultar(url, http, dormir).get("product"))
 
 
+def _coincide_nombre(nombre: str, nombre_off: str) -> bool:
+    """Reutiliza el emparejador: ¿el producto de OFF corresponde al nombre buscado?"""
+    producto = ProductoLista(0, nombre, Cantidad(1, "ud"), "", None, True, "")
+    articulo = Articulo(
+        tienda="off", id_tienda="", nombre=nombre_off, marca=None, formato="",
+        contenido=None, al_peso=False, precio=0.0, precio_unidad_base=None,
+        en_oferta=False, texto_oferta=None, precio_socio=None, disponible=True,
+        url="", categoria=None, ean=None, fecha="",
+    )
+    return puntuar(producto, articulo) >= UMBRAL_NOMBRE
+
+
 def _por_nombre(nombre: str, http, dormir) -> str | None:
     consulta = urllib.parse.urlencode({
-        "search_terms": nombre, "countries_tags_en": "spain", "page_size": 1,
+        "search_terms": nombre, "countries_tags_en": "spain", "page_size": CANDIDATOS,
         "fields": "ingredients_text_es,ingredients_text,product_name", "json": 1,
     })
     datos = _consultar(f"{BASE}/cgi/search.pl?{consulta}", http, dormir)
     productos = datos.get("products")
     if not isinstance(productos, list):
         raise _Fallo("respuesta sin products")
-    return _texto(productos[0]) if productos else None
+    for p in productos:
+        if not isinstance(p, dict):
+            continue
+        nombre_off = p.get("product_name")
+        if isinstance(nombre_off, str) and _coincide_nombre(nombre, nombre_off):
+            texto = _texto(p)
+            if texto:
+                return texto
+    return None
 
 
-def buscar_ingredientes_off(ean: str | None, nombre: str, almacen: Almacen,
-                            http=_http_urllib, *, dormir=time.sleep,
-                            ahora: datetime | None = None) -> str | None:
-    """Ingredientes por EAN y luego por nombre. Aciertos y fallos se cachean 30 días;
-    los errores de red o de formato devuelven None sin cachear (se reintentan)."""
+def buscar_ingredientes_off_detalle(
+        ean: str | None, nombre: str, almacen: Almacen, http=_http_urllib, *,
+        dormir=time.sleep, ahora: datetime | None = None,
+) -> tuple[str | None, str | None]:
+    """(ingredientes, fuente) con fuente «off:ean», «off:nombre» o None.
+
+    Aciertos y fallos se cachean 30 días; los errores de red o de formato devuelven
+    (None, None) sin cachear (se reintentan)."""
     pasos = []
     if ean:
-        pasos.append((f"ean:{ean}", lambda: _por_ean(ean, http, dormir)))
-    nombre_norm = normalizar(nombre or "")
-    if nombre_norm:
-        pasos.append((f"nombre:{nombre_norm}", lambda: _por_nombre(nombre_norm, http, dormir)))
-    for clave, buscar in pasos:
+        pasos.append(("off:ean", f"ean:{ean}", lambda: _por_ean(ean, http, dormir)))
+    if normalizar(nombre or ""):
+        pasos.append(("off:nombre", f"nombre:{normalizar(nombre)}",
+                      lambda: _por_nombre(nombre, http, dormir)))
+    for fuente, clave, buscar in pasos:
         vigente, texto = almacen.off_reciente(clave, CACHE_DIAS, ahora=ahora)
         if not vigente:
             try:
                 texto = buscar()
             except _Fallo:
-                return None
+                return None, None
             almacen.guardar_off(clave, texto, ahora=ahora)
         if texto:
-            return texto
-    return None
+            return texto, fuente
+    return None, None
+
+
+def buscar_ingredientes_off(ean: str | None, nombre: str, almacen: Almacen,
+                            http=_http_urllib, *, dormir=time.sleep,
+                            ahora: datetime | None = None) -> str | None:
+    """Solo los ingredientes (ver buscar_ingredientes_off_detalle)."""
+    return buscar_ingredientes_off_detalle(
+        ean, nombre, almacen, http, dormir=dormir, ahora=ahora)[0]
