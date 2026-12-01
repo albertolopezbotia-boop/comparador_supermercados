@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS precios (
     articulo_id INTEGER NOT NULL REFERENCES articulos(id),
     fecha TEXT NOT NULL,
     precio_lineal REAL NOT NULL,
+    descuento_directo REAL,
+    valor_vale REAL,
+    precio_efectivo REAL,
     precio_unidad_base REAL,
     en_oferta INTEGER NOT NULL,
     texto_oferta TEXT,
@@ -114,9 +117,10 @@ class Almacen:
                 ).fetchone()[0]
                 precio_id = con.execute(
                     """INSERT INTO precios (articulo_id, fecha, precio_lineal,
-                           precio_unidad_base, en_oferta, texto_oferta, precio_socio, disponible)
-                       VALUES (?,?,?,?,?,?,?,?)""",
-                    (articulo_id, a.fecha, a.precio, a.precio_unidad_base,
+                           precio_efectivo, precio_unidad_base, en_oferta, texto_oferta,
+                           precio_socio, disponible)
+                       VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (articulo_id, a.fecha, a.precio, a.precio, a.precio_unidad_base,
                      int(a.en_oferta), a.texto_oferta, a.precio_socio, int(a.disponible)),
                 ).lastrowid
                 con.execute(

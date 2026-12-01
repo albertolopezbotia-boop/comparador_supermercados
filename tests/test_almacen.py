@@ -104,3 +104,13 @@ def test_persiste_entre_instancias(tmp_path):
     b = Almacen(ruta)
     assert b.ultima_busqueda("dia", "t")[0] == [_articulo()]
     b.cerrar()
+
+
+def test_precio_efectivo_igual_al_lineal_en_fase_1(almacen):
+    almacen.guardar_busqueda("dia", "t", [_articulo(precio=2.35)], ahora=T0)
+    fila = almacen._con.execute(
+        "SELECT precio_lineal, precio_efectivo, descuento_directo, valor_vale FROM precios"
+    ).fetchone()
+    assert fila[0] == 2.35
+    assert fila[1] == fila[0]
+    assert fila[2] is None and fila[3] is None
