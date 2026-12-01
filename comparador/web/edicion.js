@@ -9,6 +9,8 @@
   if(!D||!D.cestas||!D.productos)return;
 
   var PASO={ud:1,g:50,ml:100};
+  var TOPE={ud:50,g:20000,ml:20000};  // máximo editable: 20 veces lo pedido o este mínimo
+  function maximo(p){return Math.max(20*p.cantidad.valor,TOPE[p.cantidad.unidad]||50)}
   var prod={},opc={};
   D.productos.forEach(function(p){
     prod[p.id]=p;
@@ -50,6 +52,7 @@
 
   // --- Formato ------------------------------------------------------------------------------
   function euros(x){
+    if(typeof x!=='number'||!isFinite(x)||Math.abs(x)>=1e12)return '—';
     var t=x.toFixed(2).split('.');
     return t[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+t[1]+' €';
   }
@@ -81,7 +84,7 @@
       if(!e||typeof e!=='object'||!p)return;
       if(e.quitado===true)r.quitado=true;
       if(typeof e.oid==='string'&&permitidas(key,p).some(function(o){return o.id===e.oid}))r.oid=e.oid;
-      if(typeof e.qty==='number'&&isFinite(e.qty)&&e.qty>0)r.qty=e.qty;
+      if(typeof e.qty==='number'&&isFinite(e.qty)&&e.qty>0)r.qty=Math.min(e.qty,maximo(p));
       if(Object.keys(r).length)limpio[b.producto]=r;
     });
     return limpio;
@@ -155,8 +158,10 @@
     ed.appendChild(menos);
     ed.appendChild(el('span',{'class':'cant nowrap','data-cantidad':''},
       numero(l.qty)+' '+p.cantidad.unidad));
-    ed.appendChild(el('button',{type:'button','class':'paso','data-accion':'mas',
-      'aria-label':'Más '+p.nombre},'+'));
+    var mas=el('button',{type:'button','class':'paso','data-accion':'mas',
+      'aria-label':'Más '+p.nombre},'+');
+    mas.disabled=l.qty+paso>maximo(p)+1e-9;
+    ed.appendChild(mas);
     var otras=permitidas(key,p);
     if(otras.length>1){
       var sel=el('select',{'data-accion':'cambiar','aria-label':'Cambiar la opción de '+p.nombre});
@@ -172,6 +177,34 @@
     if(l.mod)ed.appendChild(el('span',{'class':'mod'},'modificado'));
     li.appendChild(ed);
     return li;
+  }
+
+  // La pestaña Cestas refleja el total de la lista editada de la cesta elegida.
+  function pintarCestas(key,total,editada){
+    var txt=euros(total),parte=key.split(':');
+    document.querySelectorAll('.hero[data-cesta],.resumen[data-cesta]').forEach(function(n){
+      if(n.dataset.cesta!==key)return;
+      var esResumen=n.classList.contains('resumen');
+      if(esResumen){
+        if(!n.dataset.original)n.dataset.original=n.dataset.total;
+        n.dataset.total=editada?txt:n.dataset.original;
+        n.querySelector('.tot').textContent=n.dataset.total;
+      }else{
+        if(!n.dataset.original)n.dataset.original=n.querySelector('em').textContent;
+        n.querySelector('em').textContent=editada?txt:n.dataset.original;
+      }
+      var m=n.querySelector('[data-modificada]');
+      if(m){
+        m.hidden=!editada;
+        if(esResumen)m.textContent='Con tus cambios en la lista (original: '+n.dataset.original+').';
+      }
+    });
+    var sel=document.querySelector('.seg [data-clave][aria-pressed="true"]');
+    if(sel&&sel.dataset.clave===parte[0]){
+      var b=document.querySelector('.seg [data-modo="'+parte[1]+'"] .total-modo'),
+          r=document.querySelectorAll('.resumen');
+      for(var i=0;i<r.length;i++){if(r[i].dataset.cesta===key&&b)b.textContent=r[i].dataset.total}
+    }
   }
 
   function pintar(key){
@@ -223,7 +256,9 @@
       uq.appendChild(li);
     });
     q.hidden=r.quitadas.length===0;
-    pn.querySelector('[data-edicion]').hidden=Object.keys(estado[key]).length===0;
+    var editada=Object.keys(estado[key]).length>0;
+    pn.querySelector('[data-edicion]').hidden=!editada;
+    pintarCestas(key,general,editada);
 
     if(recuperar){
       var lis=cont.querySelectorAll('li[data-producto]');
@@ -251,7 +286,7 @@
       var paso=PASO[p.cantidad.unidad]||1;
       if(accion==='quitar')editar(key,pid,{quitado:true});
       else if(accion==='reponer')editar(key,pid,{quitado:false});
-      else if(l&&accion==='mas')editar(key,pid,{qty:Math.round((l.qty+paso)*1e6)/1e6});
+      else if(l&&accion==='mas'&&l.qty+paso<=maximo(p)+1e-9)editar(key,pid,{qty:Math.round((l.qty+paso)*1e6)/1e6});
       else if(l&&accion==='menos'&&l.qty-paso>1e-9)editar(key,pid,{qty:Math.round((l.qty-paso)*1e6)/1e6});
     });
     pn.addEventListener('change',function(ev){

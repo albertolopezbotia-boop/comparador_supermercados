@@ -244,11 +244,13 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     )
 
 
-def escribir_salidas(informe: Informe, directorio: Path) -> tuple[Path, Path]:
+def escribir_salidas(informe: Informe, directorio: Path,
+                     dir_config: Path = DIR_CONFIG) -> tuple[Path, Path]:
     """Escribe comparador_AAAA-MM-DD.html y resultado_AAAA-MM-DD.csv en `directorio`."""
     directorio = Path(directorio)
     directorio.mkdir(parents=True, exist_ok=True)
-    html = generar_pagina(informe, directorio / f"comparador_{informe.fecha}.html")
+    html = generar_pagina(informe, directorio / f"comparador_{informe.fecha}.html",
+                           dir_config=dir_config)
     csv = escribir_csv(informe, directorio / f"resultado_{informe.fecha}.csv")
     return html, csv
 

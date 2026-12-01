@@ -316,3 +316,17 @@ def test_json_lleva_lo_necesario_para_recalcular_costes(tmp_path):
         for o in p["opciones"]:
             assert {"precio", "al_peso", "contenido", "por_envase", "oferta",
                     "vida_util_semanas", "marca", "antiguo"} <= set(o)
+
+
+def test_aviso_si_no_se_puede_leer_la_configuracion(tmp_path):
+    h = html(tmp_path, dir_config=tmp_path / "no_existe")
+    assert "No se pudo leer config/pesos_medios.csv" in h
+    assert "No se pudo leer config/vida_util.csv" in h
+    assert "No se pudo leer" not in html(tmp_path)
+
+
+def test_escribir_salidas_pasa_dir_config(tmp_path):
+    from comparador import proceso
+    pagina, _ = proceso.escribir_salidas(informe_ejemplo(), tmp_path / "s",
+                                         dir_config=tmp_path / "no_existe")
+    assert "No se pudo leer config/vida_util.csv" in pagina.read_text(encoding="utf-8")

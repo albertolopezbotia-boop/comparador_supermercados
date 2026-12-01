@@ -28,6 +28,8 @@ class Opcion:
     coste: Coste
     valoracion: Valoracion
     preparacion: str | None = None
+    importe_por_lote: float | None = None  # solo caseras: coste exacto de un lote de receta
+    rendimiento: float | None = None  # solo caseras: unidades que salen de un lote
 
 
 @dataclass
@@ -166,6 +168,8 @@ def _casera(producto, receta, articulos_por_termino, valorar_articulo) -> list[O
             producto.id, tienda, elegidos[0][0], "casera",
             Coste(lotes, importe, None, None, aviso, False),
             _peor([valorar_articulo(a) for a, _ in elegidos]), receta["preparacion"],
+            importe_por_lote=sum(c for _, c in elegidos),
+            rendimiento=float(receta["rendimiento"]),
         ))
     return opciones
 

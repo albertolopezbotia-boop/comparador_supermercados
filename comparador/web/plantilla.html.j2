@@ -38,7 +38,7 @@
 
 <section class="vista activa" id="cestas" aria-labelledby="h-cestas">
   {% for v in vistas %}
-  <p class="hero" data-cesta="{{ v.key }}"{% if v.key != elegida %} hidden{% endif %}>Tu cesta {{ v.modo_es|lower }} cuesta <em class="nowrap">{{ v.total|euros }}</em></p>
+  <p class="hero" data-cesta="{{ v.key }}"{% if v.key != elegida %} hidden{% endif %}>Tu cesta {{ v.modo_es|lower }} cuesta <em class="nowrap">{{ v.total|euros }}</em><span data-modificada hidden> &middot; con tus cambios</span></p>
   {% endfor %}
   <h2 class="t" id="h-cestas">Cestas</h2>
   <p class="subl">Precios del {{ informe.fecha|fecha }} &middot; Tiendas consultadas: {{ informe.tiendas|map('tienda')|join(', ') }}</p>
@@ -50,7 +50,7 @@
     {% for t, n in antiguos.items() %}<p><b>&#9201; Precios antiguos de {{ t|tienda }} ({{ n }}):</b> se usa el último precio guardado, no el de hoy.</p>{% endfor %}
     {% if no_encontrados %}<p><b>&#9888; Sin encontrar ({{ no_encontrados|length }}):</b> {{ no_encontrados|join(', ') }}.</p>{% endif %}
     {% if revisar %}<p><b>&#9888; Para revisar ({{ revisar|length }}):</b> {{ revisar|unique|join(', ') }}.</p>{% endif %}
-    {% for a in informe.avisos %}<p>{{ a }}</p>{% endfor %}
+    {% for a in avisos %}<p>{{ a }}</p>{% endfor %}
   </div>
 
   <div class="seg cestas" role="group" aria-label="Elegir tiendas de la cesta">
@@ -73,6 +73,7 @@
     </div>
     <p class="det">{% for g in v.tiendas %}<b>{{ g.tienda|tienda }} {{ g.total|euros }}:</b> {{ g.lineas|map(attribute='producto')|join(', ') }}{% if not loop.last %}<br>{% endif %}{% endfor %}</p>
     <p class="det">{{ v.nota }}</p>
+    <p class="det" data-modificada hidden></p>
     {% if v.faltan %}<p class="det"><b>&#9888; Faltan:</b> {{ v.faltan|join(', ') }}</p>{% endif %}
   </div>
   {% endfor %}

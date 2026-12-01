@@ -238,3 +238,82 @@ def test_si_el_navegador_no_guarda_la_edicion_sigue_funcionando(tmp_path):
         linea(page, 1).locator('[data-accion="quitar"]').click()
         assert linea(page, 1).count() == 0
         navegador.close()
+
+
+# --- Ronda 1: pestaña Cestas, cantidades enormes, caseras ----------------------------------
+
+def _con_ediciones(tmp_path, ediciones, informe=None):
+    """Página con localStorage ya relleno; devuelve (playwright, navegador, página)."""
+    ruta = generar_pagina(informe or _informe(), tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    pw = sync_api.sync_playwright().start()
+    try:
+        navegador = pw.chromium.launch()
+    except Exception as e:
+        pw.stop()
+        pytest.skip(f"Chromium no disponible: {e}")
+    page = navegador.new_page()
+    page.set_default_timeout(3000)
+    page.add_init_script(
+        f"localStorage.setItem({CLAVE_GUARDADO!r}, JSON.stringify({ediciones}))")
+    page.goto(ruta.as_uri())
+    page.click('.tabbar a[data-v="lista"]')
+    return pw, navegador, page
+
+
+def test_la_pestana_cestas_refleja_los_cambios(pagina):
+    hero = pagina.locator(f'#cestas .hero[data-cesta="{CESTA}"] em')
+    resumen = pagina.locator(f'#cestas .resumen[data-cesta="{CESTA}"] .tot')
+    original = hero.inner_text()
+    assert original == resumen.inner_text()
+    linea(pagina, 1).locator('[data-accion="quitar"]').click()
+    nuevo = total(pagina)
+    assert nuevo != original
+    assert hero.inner_text() == nuevo and resumen.inner_text() == nuevo
+    pagina.click('.tabbar a[data-v="cestas"]')
+    assert pagina.locator(f'#cestas .resumen[data-cesta="{CESTA}"] [data-modificada]').is_visible()
+    assert pagina.locator(f'#cestas .hero[data-cesta="{CESTA}"] [data-modificada]').is_visible()
+    assert pagina.locator('.seg [data-modo="barata"] .total-modo').inner_text() == nuevo
+    pagina.click('.tabbar a[data-v="lista"]')
+    pagina.click(f'#lista [data-cesta="{CESTA}"] [data-deshacer]')
+    assert hero.inner_text() == original and resumen.inner_text() == original
+    assert not pagina.locator(f'#cestas .resumen[data-cesta="{CESTA}"] [data-modificada]').is_visible()
+    assert pagina.locator('.seg [data-modo="barata"] .total-modo').inner_text() == original
+
+
+@pytest.mark.parametrize("enorme", ["1e21", "1e300"])
+def test_cantidad_guardada_enorme_se_limita(tmp_path, enorme):
+    pw, navegador, page = _con_ediciones(tmp_path, f'{{"1":{{"qty":{enorme}}}}}')
+    try:
+        texto = linea(page, 1).inner_text() + total(page)
+        assert "e+" not in texto and "NaN" not in texto and "undefined" not in texto
+        assert linea(page, 1).locator("[data-cantidad]").inner_text() == "160 ud"
+        assert linea(page, 1).locator('[data-accion="mas"]').is_disabled()
+    finally:
+        navegador.close()
+        pw.stop()
+
+
+def test_casera_varios_lotes_igual_que_cestas(tmp_path):
+    from comparador.cestas import opciones_alternativas, cargar_recetas
+    from dataclasses import replace
+    recetas = cargar_recetas(CONFIG / "recetas.yaml")
+    arts = {"leche entera": [articulo("dia", "Leche entera", 0.83, contenido=Cantidad(1000, "ml"))],
+            "yogur natural": [articulo("dia", "Yogur suelto", 0.37, contenido=Cantidad(1, "ud"))]}
+    informe = _informe()
+    casera = opciones_alternativas(PRODUCTOS[0], arts, recetas, [])[0]
+    assert casera.tipo == "casera"
+    informe.opciones.append(casera)
+    oid = f"o{len(informe.opciones) - 1}"
+    for cantidad, lotes in ((16, 2), (24, 3)):
+        esp = opciones_alternativas(replace(PRODUCTOS[0], cantidad=Cantidad(cantidad, "ud")),
+                                    arts, recetas, [])[0].coste
+        assert esp.envases == lotes
+        pw, navegador, page = _con_ediciones(
+            tmp_path, f'{{"1":{{"oid":"{oid}","qty":{cantidad}}}}}', informe)
+        try:
+            assert linea(page, 1).get_attribute("data-opcion") == oid
+            assert linea(page, 1).get_attribute("data-envases") == str(lotes)
+            assert importe(page, 1) == euros(esp.importe)
+        finally:
+            navegador.close()
+            pw.stop()
