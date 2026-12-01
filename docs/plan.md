@@ -201,7 +201,7 @@ Como la Tarea 6, con `lidl` y `https://www.lidl.es/q/search?q=…` (fixtures en 
 
 ### Task 9: Tienda Lidl — *backend*
 
-Como la Tarea 7, con `comparador/tiendas/lidl.py`, `tests/tiendas/test_lidl.py` y `class Lidl(Tienda)`. Test clave: en «tomate», `"Tomate ensalada granel"` sale con `al_peso=True`, `precio == 2.39` (precio sin Lidl Plus) y `precio_socio == 2.29` (o los valores de la fixture guardada).
+Como la Tarea 7, con `comparador/tiendas/lidl.py`, `tests/tiendas/test_lidl.py` y `class Lidl(Tienda)`, siguiendo `docs/tiendas/lidl.md`: API JSON `items[].gridbox.data` (enfoque C) con respaldo `data-grid-data`. `ficha` devuelve `Ficha(ingredientes=None, ean=<gtin13>)`. La búsqueda nunca devuelve 0 resultados (es semántica): no filtres aquí, lo hace el emparejamiento. Lidl es **solo ofertas de la semana** (decisión de Alberto, `docs/diseno.md` §6.5): la clase expone `solo_ofertas = True` para que las cestas la excluyan. Test clave: en «tomate», `"Tomate ensalada granel"` sale con `al_peso=True`, `precio == 2.39` (precio sin Lidl Plus) y `precio_socio == 2.29` (o los valores de la fixture guardada).
 
 ### Task 10: Investigación de Condis — *investigador-tiendas*
 
@@ -278,6 +278,7 @@ Como la Tarea 7, con `comparador/tiendas/condis.py`, `tests/tiendas/test_condis.
   - La barata elige el menor importe y desempata por valoración.
   - `test_cesta_lista_faltantes`: una tienda sin el producto X → X en `faltan` y fuera del total.
   - La combinada elige tienda por producto.
+  - `test_lidl_solo_ofertas`: las opciones de una tienda con `solo_ofertas` (Lidl) no generan cesta propia ni entran en la combinada; `Cestas` expone `ofertas_solo: list[Opcion]` con ellas (una por producto, la más barata).
   - En las etiquetas aparecen «la más barata» y «X € más cara que la más barata».
   - `sin_datos` se ordena detrás de los valorados.
 - [ ] **Pasos 4–6:** FALLA → implementar → PASA. **Paso 7:** Commit.

@@ -109,6 +109,7 @@ La versión TM7 y la hecha en casa se comparan como opciones del mismo producto.
 ### 6.5 Cestas
 
 - **Cesta por tienda**: para cada tienda, la mejor opción de cada producto, en dos versiones: la más barata y la más saludable. Total, valoración media y productos que esa tienda no tiene (marcados, sin inventar su coste).
+- **Lidl solo como ofertas de la semana [decidido por Alberto el 01/12/2026]**: su web publica solo unos 50 productos de alimentación (ofertas y novedades) y sin ingredientes. Lidl **no tiene cesta propia** y no entra en las combinaciones entre tiendas. Los artículos de Lidl que casan con la lista aparecen como opción informativa en «producto a producto», con el precio normal y el de Lidl Plus. Además se muestran en una sección «Ofertas de Lidl esta semana».
 - **Combinación entre tiendas**: la más barata y la más saludable eligiendo la mejor tienda de cada producto.
 - **Etiquetas comparativas**: «la más barata», «la más saludable», «X € más cara que la más barata», «valoración X/10».
 - Desempates: en la versión saludable, el más barato; en la barata, el más saludable.
@@ -120,6 +121,7 @@ Un único `comparador_AAAA-MM-DD.html` autocontenido en `salidas/`, que se abre 
 2. **Cestas**: tarjetas por tienda y combinaciones, con total y valoración.
 3. **Producto a producto**: por secciones de la lista. Para cada producto, sus opciones con tienda, artículo, formato, envases, coste, €/kg, oferta, valoración con su motivo y enlace a la ficha. Se puede ordenar por precio o por valoración.
 4. **Lista de la compra por tienda**: según la cesta elegida, lista para llevar.
+4b. **Ofertas de Lidl esta semana**: artículos de Lidl que casan con productos de la lista, con su precio normal y Lidl Plus, y la diferencia con la mejor opción de Dia o Condis.
 5. **Básicos para mirar en casa**.
 
 Pensada «mobile-first» aunque se valide en el PC. Sin dependencias externas en tiempo de ejecución.
