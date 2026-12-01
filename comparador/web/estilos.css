@@ -74,6 +74,8 @@ h2.t{font-size:1rem;margin:18px 0 8px}
 .etq.kg{color:var(--band2);background:var(--soft)}
 .etq.rev{color:var(--warn);background:var(--warnbg)}
 .etq.of{color:var(--ok);background:var(--okbg)}
+.etq.baja{color:var(--ok);background:var(--okbg)}
+.sub{align-self:flex-start;font-size:.72rem;color:var(--nod)}
 .etq.neu{color:var(--nod);background:var(--nodbg)}
 .val{display:inline-flex;align-items:center;gap:4px;font-weight:700;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;font-size:.8rem;white-space:nowrap}
 .val.ok{color:var(--ok);background:var(--okbg)}

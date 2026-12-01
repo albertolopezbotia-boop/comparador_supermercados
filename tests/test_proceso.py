@@ -2,6 +2,7 @@
 
 import json
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -432,3 +433,72 @@ def test_terminos_de_busqueda_sin_espacio_antes_del_porcentaje():
     from comparador.proceso import _sin_repetir
     assert _sin_repetir(["Queso fresco batido 0 %"]) == {
         "Queso fresco batido 0 %": "Queso fresco batido 0%"}
+
+
+# --- alertas de precio (dos ejecuciones con reloj inyectado) ---
+
+class TiendaPrecioCambiante(TiendaFixture):
+    def __init__(self, nombre, reloj, precios):
+        super().__init__(nombre)
+        self.reloj, self.precios = reloj, precios
+
+    def buscar(self, termino):
+        if termino != "Hummus":
+            return []
+        a = articulo_sintetico(self.nombre, "h1", "Hummus clásico", self.precios[0])
+        return [replace(a, fecha=self.reloj[0].isoformat())]
+
+    def ficha(self, articulo):
+        return Ficha("garbanzo, sal", None, self.nombre)
+
+
+def test_bajada_entre_dos_ejecuciones_llega_a_informe_pagina_y_csv(tmp_path, capsys):
+    lista = tmp_path / "lista.csv"
+    lista.write_text("producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas\n"
+                     "Hummus,1,tarrina,Despensa,,si,\n", encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    reloj, precios = [datetime(2026, 11, 20, 10, 0)], [2.00]
+    tienda = TiendaPrecioCambiante("dia", reloj, precios)
+
+    def correr():
+        return proceso.ejecutar(lista, [tienda], almacen, AJUSTES, True, buscar_off=OffFalso(),
+                                progreso=None, ahora=reloj[0])
+    primero = correr()
+    assert primero.alertas == {} and primero.fecha == "2026-11-20"
+    reloj[0], precios[0] = datetime(2026, 11, 27, 10, 0), 1.50
+    segundo = correr()
+    almacen.cerrar()
+    alerta, = segundo.alertas[("dia", "h1")]
+    assert (alerta.tipo, alerta.precio_anterior, alerta.variacion_pct) == ("bajada", 2.0, -25.0)
+
+    html, csv = proceso.escribir_salidas(segundo, tmp_path / "salidas")
+    texto = html.read_text(encoding="utf-8")
+    assert "Bajó de precio" in texto and "1 bajada esta semana" in texto
+    cuerpo = csv.read_text(encoding="utf-8-sig").splitlines()
+    assert cuerpo[0].endswith(";precio_anterior;variacion_pct")
+    assert cuerpo[1].endswith(";2,00;-25,00")
+
+    lineas = proceso._resumen(segundo, [tienda], html, csv, proceso.Estadisticas(), 1.0)
+    assert any("Bajadas" in ln for ln in lineas)
+    assert any("Hummus clásico" in ln and "-25" in ln and "2,00" in ln for ln in lineas)
+
+
+def test_resumen_sin_alertas_no_imprime_bajadas(tmp_path):
+    from tests._informe_ejemplo import informe_ejemplo
+    lineas = proceso._resumen(informe_ejemplo(), [], tmp_path / "a", tmp_path / "b",
+                              proceso.Estadisticas(), 1.0)
+    assert not any("Bajadas" in ln for ln in lineas)
+
+
+def test_resumen_solo_las_cinco_mayores_bajadas(tmp_path):
+    from comparador.alertas import Alerta
+    from tests._informe_ejemplo import informe_ejemplo
+    inf = informe_ejemplo()
+    nombres = [o.articulo.id_tienda for o in inf.opciones][:6]
+    inf.alertas = {(o.tienda, o.articulo.id_tienda): [
+        Alerta(o.tienda, o.articulo.id_tienda, "bajada", 1.0, 2.0, -10.0 - i, False)]
+        for i, o in enumerate(inf.opciones[:6])}
+    lineas = proceso._resumen(inf, [], tmp_path / "a", tmp_path / "b",
+                              proceso.Estadisticas(), 1.0)
+    detalle = [ln for ln in lineas if ln.startswith("  · ")]
+    assert len(detalle) == 5 and "-15" in detalle[0] and nombres[5] in detalle[0]

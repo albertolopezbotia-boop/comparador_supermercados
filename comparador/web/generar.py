@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
 
+from comparador.alertas import Alerta
 from comparador.cestas import Cesta, Cestas, Opcion
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
@@ -34,6 +35,7 @@ class Informe:
     basicos: list[ProductoLista]
     avisos: list[str] = field(default_factory=list)
     articulos_antiguos: set[tuple[str, str]] = field(default_factory=set)  # (tienda, id_tienda)
+    alertas: dict[tuple[str, str], list[Alerta]] = field(default_factory=dict)
 
 
 # --- Formato español ----------------------------------------------------------------
@@ -197,8 +199,24 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
     return filas
 
 
+def _alerta_vista(alerta: Alerta | None) -> dict | None:
+    if alerta is None:
+        return None
+    return {"pct": num(round(abs(alerta.variacion_pct))), "antes": euros(alerta.precio_anterior),
+            "oferta": alerta.en_oferta}
+
+
+def _alertas_de(o: Opcion, informe: Informe) -> tuple[dict | None, dict | None]:
+    """(bajada, subida) del artículo de la opción, listas para la plantilla."""
+    lista = informe.alertas.get((o.tienda, o.articulo.id_tienda), [])
+    return (_alerta_vista(next((a for a in lista if a.tipo == "bajada"), None)),
+            _alerta_vista(next((a for a in lista if a.tipo == "subida"), None)))
+
+
 def _vista_opcion(o: Opcion, ids: dict[int, str], informe: Informe) -> dict:
+    bajada, subida = _alertas_de(o, informe)
     return {"o": o, "id": ids[id(o)], "val": _val(o), "tipo": TIPOS[o.tipo],
+            "bajada": bajada, "subida": subida,
             "info": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda,
             "antiguo": _fecha_antigua(o, informe.articulos_antiguos)}
 
@@ -263,6 +281,8 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
                               or x["o"].articulo.texto_oferta]
         if tarjeta["ofertas"]:
             tags.append("oferta")
+        if any(x["bajada"] for x in normales + resto_info):
+            tags.append("bajada")
         if any(x["o"].coste.revisar or x["antiguo"] for x in mostradas):
             tags.append("revisar")
         tarjeta["mas"] = [x for x in por_precio if x not in mostradas] + resto_info
@@ -288,7 +308,7 @@ def _productos(informe: Informe, ids: dict[int, str]) -> list[dict]:
 
 
 def _conteos(tarjetas: list[dict]) -> dict[str, int]:
-    cuenta = {f: 0 for f in ("sano", "barato", "oferta", "revisar")}
+    cuenta = {f: 0 for f in ("sano", "barato", "oferta", "revisar", "bajada")}
     for t in tarjetas:
         for f in t["tags"].split():
             cuenta[f] += 1
@@ -364,6 +384,12 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
             "tiendas_cesta": tiendas}
 
 
+def _n_bajadas(informe: Informe) -> int:
+    """Artículos distintos de la página con una bajada."""
+    return len({(o.tienda, o.articulo.id_tienda) for o in informe.opciones
+                if _alertas_de(o, informe)[0]})
+
+
 def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
     cuenta: dict[str, int] = {}
     for o in informe.opciones:
@@ -400,7 +426,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "lidl": _lidl(informe, nombres), "modos_es": MODOS_ES,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
-        "antiguos": _antiguos_por_tienda(informe),
+        "antiguos": _antiguos_por_tienda(informe), "n_bajadas": _n_bajadas(informe),
         "avisos": list(informe.avisos) + avisos_config,
         "datos_json": json_para_html(_datos(informe, ids, vistas, pesos, reglas_vida)),
     }

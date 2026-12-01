@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 {# Aspecto v2 (docs/ux/boceto-v2.html). Los ids data-producto / data-opcion de la lista y el JSON «datos» son el enganche de la edición. #}
 {% macro valoracion(v) %}<span class="val {{ v.clase }}"><span aria-hidden="true">{{ v.icono }}</span> {% if v.punt is not none %}{{ v.punt|num }}/10 &middot; {% endif %}{{ v.texto }}</span>{% endmacro %}
+{% macro alertas(x) %}{% if x.bajada %}<span class="etq baja">&#8595; Bajó de precio −{{ x.bajada.pct }} % (antes {{ x.bajada.antes }}){% if x.bajada.oferta %} &middot; en oferta{% endif %}</span>{% endif %}{% if x.subida %}<span class="sub">Subió {{ x.subida.pct }} % (antes {{ x.subida.antes }})</span>{% endif %}{% endmacro %}
 {% macro opcion(x, gana=false) %}
 {% set o = x.o %}{% set a = o.articulo %}
 <div class="opt{% if gana %} gana{% endif %}" data-opcion="{{ x.id }}">
@@ -10,6 +11,7 @@
   <span class="f">{{ a.formato }} &times; {{ o.coste.envases }}{% if o.coste.sobra %} &middot; sobra {{ o.coste.sobra|cant }}{% endif %}</span>
   <span class="pr nowrap">{{ o.coste.importe|euros }}</span>
   {% if (a|unidad_base) %}<span class="u">{{ a|unidad_base }}</span>{% endif %}
+  {{ alertas(x) }}
   {% if x.antiguo %}<span class="viejo">&#9201; Precio antiguo ({{ x.antiguo }})</span>{% endif %}
   {% if o.coste.revisar %}<span class="viejo">&#9888; Revisar</span>{% endif %}
   {{ valoracion(x.val) }}
@@ -31,6 +33,7 @@
   <div class="gut">
     <h1>Comparador de súper</h1>
     <span class="fecha">{{ dia_semana[:3]|capitalize }} {{ informe.fecha|fecha }}</span>
+    {% if n_bajadas %}<span class="fecha" id="n-bajadas">{{ n_bajadas }} bajada{{ 's' if n_bajadas != 1 }} esta semana</span>{% endif %}
   </div>
 </header>
 
@@ -107,6 +110,7 @@
     <button type="button" data-f="sano" aria-pressed="false">&#10084; Más sano<i>{{ conteos.sano }}</i></button>
     <button type="button" data-f="barato" aria-pressed="false">&#9733; Más barato<i>{{ conteos.barato }}</i></button>
     <button type="button" data-f="oferta" aria-pressed="false">% Con oferta<i>{{ conteos.oferta }}</i></button>
+    <button type="button" data-f="bajada" aria-pressed="false">&#8595; Bajadas<i>{{ conteos.bajada }}</i></button>
     <button type="button" data-f="revisar" aria-pressed="false">&#9888; Revisar<i>{{ conteos.revisar }}</i></button>
   </div>
   <p class="vacio" id="vacio" hidden>Ningún producto con este filtro.</p>
@@ -143,7 +147,7 @@
       <ul>
         {% for x in t.mas %}{% set o = x.o %}{% set a = o.articulo %}
         <li data-opcion="{{ x.id }}"><div class="l1"><span><b>{{ o.tienda|tienda }}</b> &middot; {{ a.nombre }}{% if a.formato %} {{ a.formato }}{% endif %} &times; {{ o.coste.envases }}</span><span class="pp nowrap">{{ o.coste.importe|euros }}</span></div>
-          <p>{% if x.info %}Solo informativa &middot; {% endif %}{% if (a|unidad_base) %}{{ a|unidad_base }} &middot; {% endif %}{% if x.info and a.precio_socio is not none %}Lidl Plus {{ (a.precio_socio * o.coste.envases)|euros }} (no se aplica) &middot; {% endif %}{% if x.antiguo %}Precio antiguo ({{ x.antiguo }}) &middot; {% endif %}{{ valoracion(x.val) }}{% if x.val.clase == 'nod' %} Lidl no publica los ingredientes.{% endif %}
+          <p>{% if x.info %}Solo informativa &middot; {% endif %}{% if (a|unidad_base) %}{{ a|unidad_base }} &middot; {% endif %}{% if x.info and a.precio_socio is not none %}Lidl Plus {{ (a.precio_socio * o.coste.envases)|euros }} (no se aplica) &middot; {% endif %}{% if x.antiguo %}Precio antiguo ({{ x.antiguo }}) &middot; {% endif %}{{ alertas(x) }} {{ valoracion(x.val) }}{% if x.val.clase == 'nod' %} Lidl no publica los ingredientes.{% endif %}
           {% set enlace = a.url|url_segura %}{% if enlace %} <a href="{{ enlace }}">Ver ficha</a>{% endif %}</p>
           {% if o.valoracion.motivos %}<p>{{ o.valoracion.motivos|join(' ') }}</p>{% endif %}</li>
         {% endfor %}

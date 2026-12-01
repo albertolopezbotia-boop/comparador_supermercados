@@ -7,3 +7,10 @@ cache_salud_dias = 30
 espera_verificacion_s = 120
 fichas_por_producto = 3
 # maximo_candidatos = 8   # opcional: por defecto sale de config/sinonimos.yaml
+
+[alertas]
+bajada_pct = 10        # bajada frente a la última vez (con al menos dias_minimos de diferencia)
+dias_minimos = 6
+subida_pct = 15        # subida notable (solo informativa)
+semanas_minimo = 8     # ventana del «mínimo de las últimas semanas»
+registros_minimos = 3

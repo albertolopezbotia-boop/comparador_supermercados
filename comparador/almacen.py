@@ -186,6 +186,19 @@ class Almacen:
         res = self._ultima(tienda, termino)
         return None if res is None else res[:2]
 
+    def historial_precio(self, tienda: str, id_tienda: str, desde: datetime,
+                         ahora: datetime | None = None) -> list[tuple[datetime, float, bool]]:
+        """Registros de precio de lineal (nunca el de socio) entre `desde` y `ahora`,
+        de más antiguo a más reciente: (fecha, precio_lineal, en_oferta)."""
+        filas = self._con.execute(
+            """SELECT p.fecha, p.precio_lineal, p.en_oferta
+               FROM precios p JOIN articulos a ON a.id = p.articulo_id
+               WHERE a.tienda=? AND a.id_tienda=? AND p.disponible=1 AND p.fecha>=? AND p.fecha<=?
+               ORDER BY p.fecha, p.id""",
+            (tienda, id_tienda, desde.isoformat(), _ahora(ahora).isoformat()),
+        ).fetchall()
+        return [(datetime.fromisoformat(f), precio, bool(oferta)) for f, precio, oferta in filas]
+
     # --- fichas ---
 
     def guardar_ficha(self, tienda: str, id_tienda: str, ficha: Ficha, nombre: str,

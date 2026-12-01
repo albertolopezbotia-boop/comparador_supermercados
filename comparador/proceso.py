@@ -12,10 +12,11 @@ import tomllib
 import webbrowser
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
+from comparador.alertas import SEMANAS_MINIMO, Alerta, detectar
 from comparador.almacen import Almacen
 from comparador.cestas import (
     Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
@@ -155,17 +156,24 @@ def _off_contado(buscar_off: Callable | None, estadisticas: Estadisticas) -> Cal
         ean, nombre, almacen, http)
 
 
+def _semanas(ajustes: dict) -> int:
+    return int(ajustes.get("alertas", {}).get("semanas_minimo", SEMANAS_MINIMO))
+
+
 def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict,
              refrescar: bool, *, contexto=None, buscar_off: Callable | None = None,
              dir_config: Path = DIR_CONFIG,
              progreso: Callable[[str], None] | None = print,
-             estadisticas: Estadisticas | None = None) -> Informe:
+             estadisticas: Estadisticas | None = None,
+             ahora: datetime | None = None) -> Informe:
     """Todo el proceso sin navegador: devuelve el informe para la página y el CSV.
 
     `buscar_off(ean, nombre, almacen) -> (ingredientes, fuente)` permite sustituir
     Open Food Facts en los tests; `progreso` recibe líneas de texto para mostrar;
-    `estadisticas`, si se da, se rellena con los recuentos de la ejecución.
+    `estadisticas`, si se da, se rellena con los recuentos de la ejecución;
+    `ahora` inyecta el reloj (por defecto, la hora actual).
     """
+    ahora = ahora or datetime.now()
     est = estadisticas if estadisticas is not None else Estadisticas()
     avisar = progreso or (lambda texto: None)
     buscar_off = _off_contado(buscar_off, est)
@@ -201,6 +209,9 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     por_termino: dict[str, list[Articulo]] = {
         pedido: [a for t in tiendas for a in consulta.articulos.get((t.nombre, real), [])]
         for pedido, real in buscado.items()}
+    antiguos = {(tienda, a.id_tienda) for (tienda, termino) in consulta.antiguos
+                for a in consulta.articulos.get((tienda, termino), [])}
+    alertas: dict[tuple[str, str], list[Alerta]] = {}
     opciones: list[Opcion] = []
     for i, p in enumerate(productos, start=1):
         avisar(f"Fichas y costes de «{p.producto}» ({i}/{len(productos)})")
@@ -209,6 +220,16 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
             articulos = [a for a in consulta.articulos.get((t.nombre, buscado[p.producto]), [])
                          if a.disponible]
             elegidos = candidatos(p, articulos, maximo=maximo)
+            for a, _, _ in elegidos:  # alertas solo de candidatos, no de cada resultado
+                clave = (t.nombre, a.id_tienda)
+                if clave in alertas or clave in antiguos:  # un precio antiguo no es de hoy
+                    continue
+                historial = almacen.historial_precio(
+                    t.nombre, a.id_tienda, ahora - timedelta(weeks=_semanas(ajustes)), ahora)
+                encontradas = detectar(historial, a.precio, ahora, ajustes, tienda=t.nombre,
+                                       id_tienda=a.id_tienda, en_oferta_hoy=a.en_oferta)
+                if encontradas:
+                    alertas[clave] = encontradas
             costes = []
             for n, (a, _, revisar) in enumerate(elegidos):
                 coste = coste_semana(
@@ -236,13 +257,12 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     est.fichas_red += lector.fichas_red
     cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas)
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
-    antiguos = {(tienda, a.id_tienda) for (tienda, termino) in consulta.antiguos
-                for a in consulta.articulos.get((tienda, termino), [])}
     return Informe(
-        fecha=date.today().isoformat(), tiendas=[t.nombre for t in tiendas],
+        fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
         fallidas=dict(consulta.fallidas), productos=productos, opciones=opciones,
         cestas=cestas, no_encontrados=[p.id for p in productos if p.id not in con_opcion],
         basicos=basicos, avisos=list(consulta.avisos), articulos_antiguos=antiguos,
+        alertas=alertas,
     )
 
 
@@ -295,6 +315,10 @@ def _minutos(segundos: float) -> str:
     return f"{m} min {s} s" if m else f"{s} s"
 
 
+def _eur(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",") + " €"
+
+
 def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
              est: Estadisticas, segundos: float) -> list[str]:
     lineas = ["", f"Página: {html}", f"CSV: {csv}"]
@@ -309,6 +333,18 @@ def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
     if informe.avisos:
         lineas.append(f"Avisos ({len(informe.avisos)}):")
         lineas += [f"  - {aviso}" for aviso in informe.avisos]
+    bajadas = sorted(((a, tienda, id_)
+                      for (tienda, id_), lista in informe.alertas.items()
+                      for a in lista if a.tipo == "bajada"), key=lambda r: r[0].variacion_pct)
+    if bajadas:
+        nombres_art = {(o.tienda, o.articulo.id_tienda): o.articulo.nombre
+                       for o in informe.opciones}
+        lineas.append(f"Bajadas de precio ({len(bajadas)}), las {min(5, len(bajadas))} mayores:")
+        for a, tienda, id_ in bajadas[:5]:
+            nombre = nombres_art.get((tienda, id_), id_)
+            extra = " (en oferta)" if a.en_oferta else ""
+            lineas.append(f"  · {tienda}: {nombre}: {_eur(a.precio_anterior)} -> "
+                          f"{_eur(a.precio)} ({a.variacion_pct:.0f} %){extra}")
     lineas.append(f"Búsquedas: {est.busquedas_cache} en caché, {est.busquedas_red} en la web")
     lineas.append(f"Fichas: {est.fichas_cache} en caché, {est.fichas_red} en la web")
     lineas.append(f"Consultas a Open Food Facts: {est.llamadas_off}")

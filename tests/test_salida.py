@@ -5,7 +5,7 @@ from tests._informe_ejemplo import informe_ejemplo
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
             "coste_semana", "precio_unidad_base", "sobra", "en_oferta", "valoración",
-            "motivos", "revisar", "fecha", "url"]
+            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct"]
 
 
 def leer(ruta):
@@ -49,3 +49,18 @@ def test_csv_precio_unidad_base_calculado_con_el_helper(tmp_path):
            "contenido": a.contenido.__class__(12, "ud")})
     d = dict(zip(COLUMNAS, leer(escribir_csv(inf, tmp_path / "r.csv"))[1]))
     assert d["precio_unidad_base"] == "0,31"
+
+
+def test_columnas_de_alerta_con_coma_y_vacias_si_no_hay(tmp_path):
+    from comparador.alertas import Alerta
+    inf = informe_ejemplo()
+    inf.alertas = {("dia", "Hummus clásico"): [
+        Alerta("dia", "Hummus clásico", "subida", 2.9, 2.0, 45.0, False),
+        Alerta("dia", "Hummus clásico", "bajada", 2.9, 3.3, -12.12, True)]}
+    filas = leer(escribir_csv(inf, tmp_path / "r.csv"))
+    assert filas[0][-2:] == ["precio_anterior", "variacion_pct"]
+    por_art = {f[3]: dict(zip(filas[0], f)) for f in filas[1:]}
+    assert por_art["Hummus clásico"]["precio_anterior"] == "3,30"
+    assert por_art["Hummus clásico"]["variacion_pct"] == "-12,12"
+    assert por_art["Hummus Condis"]["precio_anterior"] == ""
+    assert por_art["Hummus Condis"]["variacion_pct"] == ""

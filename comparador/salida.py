@@ -8,7 +8,7 @@ from comparador.web.generar import Informe, url_segura
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
             "coste_semana", "precio_unidad_base", "sobra", "en_oferta", "valoración",
-            "motivos", "revisar", "fecha", "url"]
+            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct"]
 
 
 def _dec(x: float | None) -> str:
@@ -29,6 +29,16 @@ def _texto(valor: str) -> str:
     return "'" + valor if valor.startswith(("=", "+", "-", "@", chr(9), chr(13))) else valor
 
 
+def _alerta_csv(informe: Informe, o) -> tuple[str, str]:
+    """(precio_anterior, variacion_pct) de la alerta principal del artículo, o vacíos."""
+    lista = informe.alertas.get((o.tienda, o.articulo.id_tienda), [])
+    for tipo in ("bajada", "minimo", "subida"):
+        a = next((x for x in lista if x.tipo == tipo), None)
+        if a:
+            return _dec(a.precio_anterior), _dec(a.variacion_pct)
+    return "", ""
+
+
 def escribir_csv(informe: Informe, ruta: Path) -> Path:
     nombres = {p.id: p.producto for p in informe.productos + informe.basicos}
     ruta = Path(ruta)
@@ -44,5 +54,6 @@ def escribir_csv(informe: Informe, ruta: Path) -> Path:
                 _texto(a.marca or ""), _texto(a.formato), c.envases, _dec(c.importe), _dec(_base(a)), sobra,
                 "sí" if a.en_oferta else "no", _num(o.valoracion.puntuacion)
                 if o.valoracion.puntuacion is not None else "",
-                _texto(" | ".join(o.valoracion.motivos)), "sí" if c.revisar else "no", a.fecha, url_segura(a.url) or ""])
+                _texto(" | ".join(o.valoracion.motivos)), "sí" if c.revisar else "no", a.fecha, url_segura(a.url) or "",
+                *_alerta_csv(informe, o)])
     return ruta

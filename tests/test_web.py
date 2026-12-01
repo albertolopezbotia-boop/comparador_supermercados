@@ -345,3 +345,57 @@ def test_unidad_base_se_calcula_del_precio_y_el_contenido():
     assert unidad_base(art(1.5, Cantidad(500, "g"), 9.9)) == "3,00 €/kg"
     assert unidad_base(art(2.89, None, 2.89, al_peso=True)) == "2,89 €/kg"
     assert unidad_base(art(2.0, None, None)) == ""
+
+
+# --- alertas de precio ---
+
+def _informe_con_alertas(oferta=False):
+    from comparador.alertas import Alerta
+    inf = informe_ejemplo()
+    inf.alertas = {
+        ("dia", "Hummus clásico"): [Alerta("dia", "Hummus clásico", "bajada", 2.90, 3.30,
+                                           -12.12, oferta)],
+        ("condis", "Hummus Condis"): [Alerta("condis", "Hummus Condis", "subida", 3.78, 3.0,
+                                             26.0, False)],
+    }
+    return inf
+
+
+def test_chip_bajo_de_precio_con_porcentaje_y_precio_anterior(tmp_path):
+    h = html(tmp_path, _informe_con_alertas())
+    assert "Bajó de precio" in h
+    assert "−12 %" in h and "3,30 €" in h
+    assert "en oferta" not in h.split("Bajó de precio", 1)[1][:200]
+
+
+def test_chip_bajada_en_oferta(tmp_path):
+    h = html(tmp_path, _informe_con_alertas(oferta=True))
+    assert "en oferta" in h.split("Bajó de precio", 1)[1][:250]
+
+
+def test_filtro_bajadas_con_conteo_real_y_cabecera(tmp_path):
+    h = html(tmp_path, _informe_con_alertas())
+    assert re.search(r'data-f="bajada"[^>]*>[^<]*<i>1</i>', h)
+    tarjetas = re.findall(r'<article class="cmp" data-tags="([^"]*)"', h)
+    assert sum("bajada" in t.split() for t in tarjetas) == 1
+    assert "1 bajada esta semana" in h
+
+
+def test_subida_solo_como_informacion(tmp_path):
+    h = html(tmp_path, _informe_con_alertas())
+    assert "Subió" in h and "26 %" in h
+    assert "Subió" not in h.split('data-f="bajada"')[1].split("</div>")[0]
+
+
+def test_sin_alertas_no_hay_chip_ni_cabecera(tmp_path):
+    h = html(tmp_path)
+    assert "Bajó de precio" not in h and "esta semana" not in h
+    assert re.search(r'data-f="bajada"[^>]*>[^<]*<i>0</i>', h)
+
+
+def test_cabecera_plural(tmp_path):
+    from comparador.alertas import Alerta
+    inf = _informe_con_alertas()
+    inf.alertas[("condis", "Hummus Condis")] = [
+        Alerta("condis", "Hummus Condis", "bajada", 3.78, 5.0, -24.4, False)]
+    assert "2 bajadas esta semana" in html(tmp_path, inf)

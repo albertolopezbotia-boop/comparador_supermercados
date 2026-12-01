@@ -135,3 +135,19 @@ def test_migracion_anade_la_columna_agotada_a_una_base_antigua(tmp_path):
         assert a.busqueda_reciente("dia", "arroz", 12, ahora=T0 + timedelta(hours=5)) == []
     finally:
         a.cerrar()
+
+
+def test_historial_precio_ascendente_y_con_ventana(almacen):
+    ahora = T0
+
+    def art(dias, precio, socio, oferta):
+        return _articulo("h1", ahora - timedelta(days=dias), precio,
+                         precio_socio=socio, en_oferta=oferta)
+    for dias, precio, socio, oferta in [(3, 1.5, 0.5, True), (70, 3.0, None, False),
+                                        (10, 2.0, None, False)]:
+        almacen.guardar_busqueda("dia", f"t{dias}", [art(dias, precio, socio, oferta)])
+    almacen.guardar_busqueda("dia", "otro", [_articulo("h2", precio=9.9)])
+    res = almacen.historial_precio("dia", "h1", ahora - timedelta(weeks=8), ahora)
+    assert res == [(ahora - timedelta(days=10), 2.0, False),
+                   (ahora - timedelta(days=3), 1.5, True)]
+    assert almacen.historial_precio("lidl", "h1", ahora - timedelta(weeks=8), ahora) == []
