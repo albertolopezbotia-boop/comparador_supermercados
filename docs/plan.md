@@ -25,6 +25,14 @@
 - Los commits terminan con: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Nada se sube a GitHub sin confirmación de Alberto.
 - **Modelos (regla de Alberto, 01/12/2026):** nunca Opus, ni en la sesión principal ni en los subagentes. Se usa Sonnet, o Haiku para tareas sencillas, también en las revisiones finales. Los agentes de `.claude/agents/` llevan `model: sonnet`. Si una tarea parece pedir más capacidad, se parte en piezas más pequeñas.
 
+## Reglas de trabajo para ahorrar tokens (aprobadas por Alberto el 02/12/2026)
+1. Haiku para tareas sencillas (renombrar, formatear, documentación, tareas mecánicas, búsquedas). Sonnet para el resto. Nunca Opus.
+2. Una sola ronda de revisión por bloque, y solo de lo que cambió. La revisión del código entero se hace solo al cerrar una fase.
+3. Las pruebas reales se hacen con los 20 productos de prueba. La lista completa se usa solo al cerrar cada fase.
+4. Durante el desarrollo se ejecutan solo los tests afectados. La suite completa se ejecuta antes del commit final de cada bloque.
+5. Menos subagentes en paralelo y respuestas más cortas.
+6. El orquestador no puede cambiar su propio modelo. Si la sesión no usa Sonnet, se avisa a Alberto una vez.
+
 ## Foco de revisión
 
 1. **Tienda bloqueada o verificación sin resolver:** la ejecución termina, la página se genera con las otras tiendas y la cabecera dice qué tienda falló y por qué (Tarea 5, `test_tienda_que_falla_no_para_las_demas`).
