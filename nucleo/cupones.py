@@ -79,7 +79,7 @@ def _fecha(d: date) -> str:
     return f"{d.day:02d}/{d.month:02d}/{d.year}"
 
 
-def _norm(texto: str | None) -> str:
+def normalizar_nombre(texto: str | None) -> str:
     t = unicodedata.normalize("NFKD", (texto or "").lower())
     t = "".join(c for c in t if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9]", " ", t)).strip()
@@ -188,8 +188,8 @@ def casa_con(cupon: Cupon, tienda: str, producto: str, nombre_articulo: str,
     """El cupón es de esa tienda, de ese producto de la lista y de ese artículo."""
     if cupon.tienda != tienda:
         return False
-    if cupon.producto and _norm(cupon.producto) != _norm(producto):
+    if cupon.producto and normalizar_nombre(cupon.producto) != normalizar_nombre(producto):
         return False
     if cupon.articulo:
-        return _norm(cupon.articulo) in _norm(f"{nombre_articulo} {marca or ''}")
+        return normalizar_nombre(cupon.articulo) in normalizar_nombre(f"{nombre_articulo} {marca or ''}")
     return True

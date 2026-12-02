@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 from nucleo.costes import *  # noqa: F401,F403
-from nucleo.costes import ReglaVida, _norm, reglas_vida_desde_filas  # noqa: F401
+from nucleo.costes import ReglaVida, normalizar_texto, reglas_vida_desde_filas  # noqa: F401
 
 
 def cargar_vida_util(ruta: Path) -> list[ReglaVida]:

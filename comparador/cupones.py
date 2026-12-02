@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from nucleo.cupones import *  # noqa: F401,F403
-from nucleo.cupones import CABECERA, _norm, cupones_desde_texto  # noqa: F401
+from nucleo.cupones import CABECERA, normalizar_nombre, cupones_desde_texto  # noqa: F401
 
 EJEMPLO = Path(__file__).resolve().parent.parent / "cupones.ejemplo.csv"
 _EJEMPLOS = (

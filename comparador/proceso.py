@@ -24,7 +24,7 @@ from comparador.cestas import (
     transformacion_para,
 )
 from comparador.cupones import (
-    Cupon, EstadoCupon, _norm, cargar_cupones, casa_con, crear_si_falta, motivo_no_vigente,
+    Cupon, EstadoCupon, normalizar_nombre, cargar_cupones, casa_con, crear_si_falta, motivo_no_vigente,
 )
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
@@ -66,7 +66,7 @@ class _Cupones:
         self.casan: set[int] = set()
         self.motivos: dict[int, list[str]] = {c.linea: [] for c in cupones}
         self.consultadas, self.fallidas = consultadas, fallidas
-        self.lista = {_norm(n) for n in nombres_lista}
+        self.lista = {normalizar_nombre(n) for n in nombres_lista}
         for c in cupones:
             motivo = motivo_no_vigente(c, ahora.date())
             if motivo:
@@ -116,7 +116,7 @@ class _Cupones:
                 e.motivo = f"{tienda} no se ha consultado en esta ejecución"
             elif c.tienda in self.fallidas:
                 e.motivo = f"{tienda} ha fallado en esta ejecución"
-            elif _norm(c.producto) not in self.lista:
+            elif normalizar_nombre(c.producto) not in self.lista:
                 e.motivo = f"el producto «{c.producto}» no está en lista.csv"
             else:
                 texto = f" y el texto «{c.articulo}»" if c.articulo else ""

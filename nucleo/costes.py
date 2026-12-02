@@ -38,7 +38,7 @@ class Coste:
     cupon_mas_hoy: float | None = None
 
 
-def _norm(texto: str) -> str:
+def normalizar_texto(texto: str) -> str:
     t = unicodedata.normalize("NFKD", texto.lower())
     return "".join(c for c in t if not unicodedata.combining(c))
 
@@ -72,7 +72,7 @@ def _techo(x: float) -> int:
 
 
 def _piezas(articulo: Articulo) -> int | None:
-    texto = _norm(f"{articulo.nombre} {articulo.formato}")
+    texto = normalizar_texto(f"{articulo.nombre} {articulo.formato}")
     for patron in _PIEZAS:
         if m := patron.search(texto):
             return int(m.group(1))
@@ -265,7 +265,7 @@ class ReglaVida:
 
 def reglas_vida_desde_filas(filas) -> list[ReglaVida]:
     """Reglas de vida útil desde filas con `palabra`, `semanas` y `prioridad` (ya sin comentarios)."""
-    return [ReglaVida(_norm(r["palabra"].strip()), float(r["semanas"]),
+    return [ReglaVida(normalizar_texto(r["palabra"].strip()), float(r["semanas"]),
                       int(r["prioridad"]), i) for i, r in enumerate(filas)]
 
 
@@ -280,7 +280,7 @@ def vida_util_para(seccion: str | None, categoria: str | None, nombre: str,
     for texto, solo_base in ((nombre, False), (categoria, True), (seccion, True)):
         if not texto:
             continue
-        t = _norm(texto)
+        t = normalizar_texto(texto)
         casan = []
         for r in tabla:
             if solo_base and r.prioridad > 10:

@@ -125,7 +125,44 @@ def test_costes_y_cupones_reexportados():
     import comparador.costes as vc, comparador.cupones as vq
     import nucleo.costes as nc, nucleo.cupones as nq
     for n in ("Coste", "coste_semana", "cantidad_envase", "redondear", "vida_util_para",
-              "ReglaVida", "CONTENEDORES", "_norm"):
+              "ReglaVida", "CONTENEDORES", "normalizar_texto"):
         assert getattr(vc, n) is getattr(nc, n)
     for n in ("Cupon", "EstadoCupon", "CABECERA", "casa_con", "motivo_no_vigente"):
         assert getattr(vq, n) is getattr(nq, n)
+
+
+def test_lista_y_valoracion_del_nucleo_sin_disco():
+    from nucleo.emparejar import construir_reglas
+    from nucleo.lista import pesos_desde_filas, productos_desde_filas
+    from nucleo.valorar import construir_reglas_valoracion, es_fresco, valorar
+
+    pesos = pesos_desde_filas([{"producto": "Tomate", "gramos": "150"}])
+    avisos = []
+    productos = productos_desde_filas([
+        {"producto": "Tomate", "cantidad": "2", "unidad": "ud", "seccion": "Verdura y fruta",
+         "en_casa": "quizá"},
+        {"producto": "Leche", "cantidad": "1,5", "unidad": "l", "comprar": "no"}], pesos, avisos)
+    assert [p.id for p in productos] == [1, 2]
+    assert productos[0].cantidad.valor == 300 and productos[0].cantidad.unidad == "g"
+    assert productos[1].cantidad.valor == 1500 and not productos[1].comprar
+    assert len(avisos) == 1 and "quizá" in avisos[0]
+
+    reglas = construir_reglas_valoracion({
+        "categorias": {"azucar": {"peso": 2, "motivo": "azúcar", "palabras": ["azucar"]}},
+        "niveles": {"verde": 8, "ambar": 5},
+        "ingredientes_max": {"peso": 1, "maximo": 10, "motivo": "muchos"},
+        "secciones_frescas": ["Verdura y fruta"], "elaborados": ["frito"]})
+    assert valorar("tomate, azúcar", False, reglas).puntuacion == 8
+    assert es_fresco(_articulo("Tomate pera"), productos[0], reglas, construir_reglas(None))
+    assert not es_fresco(_articulo("Tomate frito"), productos[0], reglas, construir_reglas(None))
+
+
+def test_cestas_lista_y_valorar_reexportados():
+    import comparador.cestas as vc, comparador.lista as vl, comparador.salud.valorar as vv
+    import nucleo.cestas as nc, nucleo.lista as nl, nucleo.valorar as nv
+    for n in ("Cesta", "Cestas", "Opcion", "Transformacion", "construir_cestas", "elegir_linea"):
+        assert getattr(vc, n) is getattr(nc, n)
+    for n in ("interpretar_cantidad", "marcar_en_casa"):
+        assert getattr(vl, n) is getattr(nl, n)
+    for n in ("Valoracion", "Reglas", "valorar"):
+        assert getattr(vv, n) is getattr(nv, n)
