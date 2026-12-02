@@ -1,7 +1,7 @@
 """Almacén SQLite: histórico de precios y caché de búsquedas, fichas e ingredientes."""
 
 import sqlite3
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from comparador.modelo import Articulo, Cantidad, Ficha
@@ -73,6 +73,8 @@ CREATE TABLE IF NOT EXISTS totales_cesta (
     modo TEXT NOT NULL,
     total REAL NOT NULL,
     productos_incluidos INTEGER NOT NULL,
+    ids_productos TEXT NOT NULL DEFAULT '',
+    fiable INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (fecha, clave_cesta, modo)
 );
 """
@@ -94,6 +96,11 @@ class Almacen:
         columnas = {f[1] for f in self._con.execute("PRAGMA table_info(busquedas)")}
         if "agotada" not in columnas:  # bases creadas antes de esta columna
             self._con.execute("ALTER TABLE busquedas ADD COLUMN agotada INTEGER NOT NULL DEFAULT 0")
+        columnas = {f[1] for f in self._con.execute("PRAGMA table_info(totales_cesta)")}
+        for nombre, definicion in (("ids_productos", "TEXT NOT NULL DEFAULT ''"),
+                                   ("fiable", "INTEGER NOT NULL DEFAULT 1")):
+            if nombre not in columnas:  # bases creadas antes de estas columnas
+                self._con.execute(f"ALTER TABLE totales_cesta ADD COLUMN {nombre} {definicion}")
         self._con.commit()
 
     def cerrar(self) -> None:
@@ -254,19 +261,33 @@ class Almacen:
     # --- totales de cesta por semana ---
 
     def guardar_total_cesta(self, fecha: str, clave_cesta: str, modo: str, total: float,
-                            productos_incluidos: int) -> None:
-        """Guarda el total de una cesta (fecha aaaa-mm-dd); el del mismo día se reemplaza."""
+                            ids_productos: str, fiable: bool = True) -> None:
+        """Guarda el total de una cesta (fecha aaaa-mm-dd); el del mismo día se reemplaza.
+
+        `ids_productos` son los ids de la lista incluidos, ordenados y separados por comas
+        («1,3,7»). Una ejecución no fiable se guarda, pero no pisa una fiable del mismo día.
+        """
+        fecha = fecha[:10]
         with self._con:
+            if not fiable and self._con.execute(
+                    "SELECT 1 FROM totales_cesta WHERE fecha=? AND clave_cesta=? AND modo=? "
+                    "AND fiable=1", (fecha, clave_cesta, modo)).fetchone():
+                return
             self._con.execute(
                 "INSERT OR REPLACE INTO totales_cesta (fecha, clave_cesta, modo, total, "
-                "productos_incluidos) VALUES (?,?,?,?,?)",
-                (fecha[:10], clave_cesta, modo, total, productos_incluidos),
+                "productos_incluidos, ids_productos, fiable) VALUES (?,?,?,?,?,?,?)",
+                (fecha, clave_cesta, modo, total,
+                 len([i for i in ids_productos.split(",") if i]), ids_productos, int(fiable)),
             )
 
     def totales_anteriores(self, clave_cesta: str, modo: str, antes_de: str,
-                           limite: int = 8) -> list[tuple[str, float, int]]:
-        """(fecha, total, productos_incluidos) de días anteriores a `antes_de`, el más reciente primero."""
-        return [tuple(f) for f in self._con.execute(
-            "SELECT fecha, total, productos_incluidos FROM totales_cesta "
-            "WHERE clave_cesta=? AND modo=? AND fecha<? ORDER BY fecha DESC LIMIT ?",
-            (clave_cesta, modo, antes_de[:10], limite))]
+                           semanas: int = 8) -> list[tuple[str, float, str, bool]]:
+        """(fecha, total, ids_productos, fiable) de las `semanas` anteriores a `antes_de`
+        (sin ese día), el más reciente primero."""
+        fin = date.fromisoformat(antes_de[:10])
+        desde = (fin - timedelta(weeks=semanas)).isoformat()
+        return [(f, t, ids, bool(fi)) for f, t, ids, fi in self._con.execute(
+            "SELECT fecha, total, ids_productos, fiable FROM totales_cesta "
+            "WHERE clave_cesta=? AND modo=? AND fecha<? AND fecha>=? "
+            "ORDER BY fecha DESC LIMIT 400",
+            (clave_cesta, modo, fin.isoformat(), desde))]

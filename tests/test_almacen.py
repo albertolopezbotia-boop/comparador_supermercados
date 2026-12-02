@@ -167,28 +167,65 @@ def test_historial_precio_no_mezcla_el_mismo_id_de_dos_tiendas(almacen):
 # --- totales de cesta por semana ---
 
 def test_totales_cesta_se_guardan_y_se_leen_del_mas_reciente_al_mas_antiguo(almacen):
-    for fecha, total, n in [("2026-11-10", 50.0, 10), ("2026-11-17", 52.5, 10),
-                            ("2026-11-24", 49.0, 11)]:
-        almacen.guardar_total_cesta(fecha, "combinada", "saludable", total, n)
-    almacen.guardar_total_cesta("2026-11-24", "dia", "saludable", 99.0, 5)
-    almacen.guardar_total_cesta("2026-11-24", "combinada", "barata", 98.0, 5)
+    for fecha, total, ids in [("2026-11-10", 50.0, "1,2"), ("2026-11-17", 52.5, "1,2"),
+                              ("2026-11-24", 49.0, "1,2,3")]:
+        almacen.guardar_total_cesta(fecha, "combinada", "saludable", total, ids)
+    almacen.guardar_total_cesta("2026-11-24", "dia", "saludable", 99.0, "5")
+    almacen.guardar_total_cesta("2026-11-24", "combinada", "barata", 98.0, "5")
     res = almacen.totales_anteriores("combinada", "saludable", "2026-12-01")
-    assert res == [("2026-11-24", 49.0, 11), ("2026-11-17", 52.5, 10), ("2026-11-10", 50.0, 10)]
+    assert res == [("2026-11-24", 49.0, "1,2,3", True), ("2026-11-17", 52.5, "1,2", True),
+                   ("2026-11-10", 50.0, "1,2", True)]
 
 
-def test_totales_anteriores_excluye_el_dia_dado_y_respeta_el_limite(almacen):
-    for d in range(1, 11):
-        almacen.guardar_total_cesta(f"2026-11-{d:02d}", "dia", "barata", float(d), 3)
-    res = almacen.totales_anteriores("dia", "barata", "2026-11-10", limite=4)
-    assert [f for f, _, _ in res] == ["2026-11-09", "2026-11-08", "2026-11-07", "2026-11-06"]
-    assert len(almacen.totales_anteriores("dia", "barata", "2026-12-01")) == 8  # límite por defecto
+def test_totales_anteriores_excluye_el_dia_dado_y_solo_mira_ocho_semanas(almacen):
+    almacen.guardar_total_cesta("2026-09-01", "dia", "barata", 1.0, "1")  # hace 13 semanas
+    for d in range(1, 15):  # 14 filas diarias: el límite no es por filas
+        almacen.guardar_total_cesta(f"2026-11-{d:02d}", "dia", "barata", float(d), "1")
+    res = almacen.totales_anteriores("dia", "barata", "2026-11-15")
+    assert [f for f, *_ in res][:2] == ["2026-11-14", "2026-11-13"]
+    assert len(res) == 14 and res[-1][0] == "2026-11-01"
+    assert almacen.totales_anteriores("dia", "barata", "2026-11-14")[0][0] == "2026-11-13"
 
 
 def test_total_de_cesta_del_mismo_dia_se_reemplaza(almacen):
-    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 40.0, 5)
-    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 38.5, 6)
-    assert almacen.totales_anteriores("dia", "barata", "2026-12-02") == [("2026-12-01", 38.5, 6)]
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 40.0, "1,2")
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 38.5, "1,2,3")
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-02") == [
+        ("2026-12-01", 38.5, "1,2,3", True)]
+
+
+def test_una_ejecucion_no_fiable_no_pisa_una_fiable_del_mismo_dia(almacen):
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 40.0, "1,2")
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 10.0, "1", fiable=False)
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-02") == [
+        ("2026-12-01", 40.0, "1,2", True)]
+    almacen.guardar_total_cesta("2026-12-08", "dia", "barata", 10.0, "1", fiable=False)
+    almacen.guardar_total_cesta("2026-12-08", "dia", "barata", 41.0, "1,2")  # la fiable sí pisa
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-09")[0] == (
+        "2026-12-08", 41.0, "1,2", True)
+
+
+def test_las_filas_no_fiables_se_guardan_y_se_marcan(almacen):
+    almacen.guardar_total_cesta("2026-11-24", "dia", "barata", 10.0, "1", fiable=False)
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-01") == [
+        ("2026-11-24", 10.0, "1", False)]
 
 
 def test_sin_historial_no_devuelve_nada(almacen):
     assert almacen.totales_anteriores("dia", "barata", "2026-12-01") == []
+
+
+def test_base_creada_con_el_esquema_anterior_se_amplia(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "vieja.sqlite"
+    con = sqlite3.connect(ruta)
+    con.execute("CREATE TABLE totales_cesta (fecha TEXT NOT NULL, clave_cesta TEXT NOT NULL, "
+                "modo TEXT NOT NULL, total REAL NOT NULL, productos_incluidos INTEGER NOT NULL, "
+                "PRIMARY KEY (fecha, clave_cesta, modo))")
+    con.execute("INSERT INTO totales_cesta VALUES ('2026-11-24','dia','barata',9.0,3)")
+    con.commit()
+    con.close()
+    a = Almacen(ruta)
+    assert a.totales_anteriores("dia", "barata", "2026-12-01") == [("2026-11-24", 9.0, "", True)]
+    a.guardar_total_cesta("2026-12-01", "dia", "barata", 8.0, "1,2")
+    a.cerrar()
