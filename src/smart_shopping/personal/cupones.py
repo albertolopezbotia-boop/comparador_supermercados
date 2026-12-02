@@ -1,10 +1,19 @@
-"""Cupones y descuentos apuntados a mano (los que no se leen solos): modelo y validación."""
+"""Cupones y descuentos apuntados a mano (los que no se leen solos): modelo, validación y ajuste.
+
+Vive fuera del dominio base (`smart_shopping.domain`): el dominio solo ofrece los puntos de
+extensión `AjusteCoste` (coste de un artículo) y el vale de cesta (`construir_cestas(vales=...)`).
+"""
 
 import csv
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
+
+from smart_shopping.domain import costes as _costes
+from smart_shopping.domain.costes import Coste, ResultadoAjuste, redondear
+from smart_shopping.domain.modelo import Articulo, Cantidad
 
 TIENDAS = ("dia", "lidl", "condis", "mercadona")
 TIPOS = ("porcentaje", "euros_unidad", "nxm", "segunda_pct", "importe_fijo")
@@ -193,3 +202,78 @@ def casa_con(cupon: Cupon, tienda: str, producto: str, nombre_articulo: str,
     if cupon.articulo:
         return normalizar_nombre(cupon.articulo) in normalizar_nombre(f"{nombre_articulo} {marca or ''}")
     return True
+
+
+class AjusteCupon:
+    """Cupón manual de producto (ya filtrado por tienda, producto y vigencia) como `AjusteCoste`."""
+
+    def __init__(self, cupon: Cupon):
+        self.cupon = cupon
+
+    def al_peso(self, importe: float) -> ResultadoAjuste | None:
+        cupon = self.cupon
+        if cupon.tipo == "porcentaje":
+            nuevo = redondear(importe * (1 - cupon.valor / 100))
+            return ResultadoAjuste(cupon.descripcion, 1, nuevo, redondear(importe - nuevo),
+                                   f"cupón manual: {cupon.descripcion}: "
+                                   f"ahorras {_costes._eur(importe - nuevo)}")
+        if cupon.tipo == "importe_fijo":
+            return None
+        return ResultadoAjuste(motivo="producto al peso: solo admite cupones en %")
+
+    def sin_envases(self) -> ResultadoAjuste | None:
+        if self.cupon.tipo == "importe_fijo":
+            return None
+        return ResultadoAjuste(motivo="no se puede calcular cuántos envases hacen falta")
+
+    def sobre_envases(self, envases, importe, c, necesario, vida, importe_de) -> ResultadoAjuste | None:
+        cupon = self.cupon
+        if cupon.tipo == "importe_fijo":
+            return None
+        _eur, _num, _semanas = _costes._eur, _costes._num, _costes._semanas
+        en_grupo = cupon.tipo in ("nxm", "segunda_pct")
+        minimo = max(cupon.unidades if en_grupo else 1, math.ceil(cupon.minimo or 0))
+        m, extra, base0, envases0 = envases, "", importe, envases
+        if envases < minimo:
+            if not en_grupo:
+                return ResultadoAjuste(motivo=f"mínimo {minimo} unidades (la cesta lleva {envases})")
+            m = minimo
+            semanas = m * c / necesario.valor
+            if semanas > vida:
+                return ResultadoAjuste(motivo=(
+                    f"{m} envases: {_semanas(semanas)} y caducan antes "
+                    f"({_num(vida)} de vida útil)"))
+            importe, extra = importe_de(m), f"compras {m}, {_semanas(semanas)}, "
+        p = importe / m
+        if cupon.tipo == "porcentaje":
+            nuevo = importe * (1 - cupon.valor / 100)
+        elif cupon.tipo == "euros_unidad":
+            nuevo = m * max(0.0, p - cupon.valor)
+        elif cupon.tipo == "nxm":
+            nuevo = importe - (m // cupon.unidades) * (cupon.unidades - cupon.pago) * p
+        else:
+            nuevo = importe - (m // 2) * (cupon.valor / 100) * p
+        nuevo = max(0.0, nuevo)
+        if m > envases0:
+            # compra de más: se compara con lo que costaría lo mismo sin cupón (a precio de hoy)
+            mas_hoy = redondear(nuevo - base0)
+            ahorro = redondear(m * base0 / envases0 - nuevo)
+            if ahorro <= 0:
+                return ResultadoAjuste(motivo="no rebaja nada sobre el precio actual")
+            signo = "+" if mas_hoy >= 0 else "−"
+            return ResultadoAjuste(cupon.descripcion, m, nuevo, ahorro, (
+                f"cupón manual: {cupon.descripcion}: {extra}pagas {signo}{_eur(abs(mas_hoy))} "
+                f"hoy, ahorras {_eur(ahorro)} a medio plazo"), mas_hoy)
+        ahorro = redondear(importe - nuevo)
+        if ahorro <= 0:
+            return ResultadoAjuste(motivo="no rebaja nada sobre el precio actual")
+        return ResultadoAjuste(cupon.descripcion, m, nuevo, ahorro,
+                               f"cupón manual: {cupon.descripcion}: ahorras {_eur(ahorro)}")
+
+
+def coste_semana(necesario: Cantidad, articulo: Articulo, vida_util_semanas: float,
+                 pesos: dict | None = None, unidad_lista: str = "",
+                 cupon: Cupon | None = None) -> Coste:
+    """`domain.costes.coste_semana` con un cupón manual de producto opcional."""
+    return _costes.coste_semana(necesario, articulo, vida_util_semanas, pesos, unidad_lista,
+                                ajuste=AjusteCupon(cupon) if cupon is not None else None)

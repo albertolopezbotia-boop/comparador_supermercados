@@ -108,7 +108,7 @@ def test_modulos_puros_reexportados(modulo, nombres):
 
 def test_cupones_y_vida_util_se_construyen_desde_datos_sin_disco():
     from smart_shopping.domain.costes import reglas_vida_desde_filas, vida_util_para
-    from smart_shopping.domain.cupones import cupones_desde_texto
+    from smart_shopping.personal.cupones import cupones_desde_texto
 
     texto = ("tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas\n"
              "dia,Tomate,,porcentaje,20,,,,no,\n"
@@ -123,8 +123,8 @@ def test_cupones_y_vida_util_se_construyen_desde_datos_sin_disco():
 
 def test_costes_y_cupones_reexportados():
     import comparador.costes as vc, comparador.cupones as vq
-    import smart_shopping.domain.costes as nc, smart_shopping.domain.cupones as nq
-    for n in ("Coste", "coste_semana", "cantidad_envase", "redondear", "vida_util_para",
+    import smart_shopping.domain.costes as nc, smart_shopping.personal.cupones as nq
+    for n in ("Coste", "cantidad_envase", "redondear", "vida_util_para",
               "ReglaVida", "CONTENEDORES", "normalizar_texto"):
         assert getattr(vc, n) is getattr(nc, n)
     for n in ("Cupon", "EstadoCupon", "CABECERA", "casa_con", "motivo_no_vigente"):
@@ -197,3 +197,50 @@ def test_el_dominio_se_ejecuta_aislado_sin_comparador_ni_la_raiz(tmp_path):
                          cwd=tmp_path, capture_output=True, text=True, timeout=60)
     assert res.returncode == 0, res.stderr
     assert res.stdout.strip() == "ok"
+
+
+def _modulos_importados_completos(ruta: Path) -> set[str]:
+    arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+    nombres = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.Import):
+            nombres |= {a.name for a in nodo.names}
+        elif isinstance(nodo, ast.ImportFrom) and nodo.level == 0 and nodo.module:
+            nombres.add(nodo.module)
+            nombres |= {f"{nodo.module}.{a.name}" for a in nodo.names}
+    return nombres
+
+
+@pytest.mark.parametrize("modulo", MODULOS, ids=lambda m: m.name)
+def test_el_dominio_no_importa_lo_personal(modulo):
+    """Los cupones manuales viven en `smart_shopping.personal`; el dominio no depende de ellos."""
+    assert [n for n in _modulos_importados_completos(modulo)
+            if n.startswith("smart_shopping.personal") or n.endswith(".cupones")] == []
+
+
+def test_lo_personal_si_depende_del_dominio_y_no_al_reves():
+    personal = Path(__file__).resolve().parent.parent / "src" / "smart_shopping" / "personal"
+    assert (personal / "cupones.py").exists()
+    assert any(n.startswith("smart_shopping.domain")
+               for n in _modulos_importados_completos(personal / "cupones.py"))
+
+
+def test_el_dominio_acepta_un_ajuste_externo_sin_conocer_cupones():
+    from smart_shopping.domain.costes import ResultadoAjuste, coste_semana
+    from smart_shopping.domain.modelo import Articulo, Cantidad
+
+    class MitadDePrecio:
+        def al_peso(self, importe):
+            return None
+
+        def sin_envases(self):
+            return None
+
+        def sobre_envases(self, envases, importe, c, necesario, vida, importe_de):
+            return ResultadoAjuste("mitad", envases, importe / 2, importe / 2, "aviso", None, None)
+
+    a = Articulo("dia", "d1", "Leche", None, "1 l", Cantidad(1000, "ml"), False, 1.0, 1.0,
+                 False, None, None, True, "", None, None, "2026-12-01")
+    c = coste_semana(Cantidad(1000, "ml"), a, 2, ajuste=MitadDePrecio())
+    assert (c.importe, c.cupon, c.descuento_cupon, c.aviso) == (0.5, "mitad", 0.5, "aviso")
+    assert coste_semana(Cantidad(1000, "ml"), a, 2).importe == 1.0

@@ -1,9 +1,9 @@
-"""Adaptador de cupones: lee y crea `cupones.csv` en disco; la lógica vive en `smart_shopping.domain.cupones`."""
+"""Adaptador de cupones: lee y crea `cupones.csv` en disco; la lógica vive en `smart_shopping.personal.cupones`."""
 
 from pathlib import Path
 
-from smart_shopping.domain.cupones import *  # noqa: F401,F403
-from smart_shopping.domain.cupones import CABECERA, normalizar_nombre, cupones_desde_texto  # noqa: F401
+from smart_shopping.personal.cupones import *  # noqa: F401,F403
+from smart_shopping.personal.cupones import CABECERA, normalizar_nombre, cupones_desde_texto  # noqa: F401
 
 EJEMPLO = Path(__file__).resolve().parent.parent / "cupones.ejemplo.csv"
 _EJEMPLOS = (

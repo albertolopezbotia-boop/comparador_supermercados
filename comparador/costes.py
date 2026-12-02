@@ -4,6 +4,7 @@ import csv
 from pathlib import Path
 
 from smart_shopping.domain.costes import *  # noqa: F401,F403
+from smart_shopping.personal.cupones import coste_semana  # noqa: F401  (acepta cupon=)
 from smart_shopping.domain.costes import ReglaVida, normalizar_texto, reglas_vida_desde_filas  # noqa: F401
 
 

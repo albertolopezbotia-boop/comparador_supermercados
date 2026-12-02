@@ -192,3 +192,10 @@ Todos los módulos pasan el guardián de `tests/test_nucleo.py` (ver abajo).
 - El dominio vive ahora en `src/smart_shopping/domain/` (paquetes `smart_shopping` y `smart_shopping.domain`), con layout `src`. `pyproject.toml` usa `packages.find` con `where = [".", "src"]` e `include = ["comparador*", "smart_shopping*"]`: el prototipo `comparador` sigue instalándose desde la raíz y el dominio desde `src`.
 - El paquete `nucleo` se **elimina** (sin alias): se han actualizado todos los imports del prototipo y de los tests a `smart_shopping.domain`. Tras el cambio hay que ejecutar `pip install -e .`.
 - Los adaptadores de `comparador/` siguen reexportando el dominio para no tocar el resto del prototipo.
+
+## 7. Aislamiento de los cupones personales (decisiones 3.3 y 3.5 de arquitectura)
+
+- Los cupones manuales y `EstadoCupon` salen del dominio a `src/smart_shopping/personal/cupones.py` (paquete `smart_shopping.personal`, junto al dominio y no en `comparador/`: así queda aislado técnicamente, es importable sin el prototipo y un test puede vigilar la dirección de la dependencia). El adaptador de disco `comparador/cupones.py` sigue leyendo y creando `cupones.csv`.
+- Las promociones públicas (`ofertas.py`: descuento directo, multiunidad, condiciones) se quedan en `domain`.
+- Puntos de extensión del dominio, sin importar la capa personal: `AjusteCoste` y `ResultadoAjuste` en `domain/costes.py` (`coste_semana(..., ajuste=...)`) y `DescuentoCesta` en `domain/cestas.py` (`construir_cestas(vales=...)`, estructural). `personal.cupones.AjusteCupon` implementa el primero y `personal.cupones.coste_semana(..., cupon=...)` compone ambos; `comparador.costes` reexporta esta versión, por lo que el prototipo no cambia.
+- Deuda: `Coste` conserva los campos `cupon`, `descuento_cupon`, `cupon_motivo`, `cupon_mas_hoy` (datos del ajuste externo) y `Opcion.cupon` es opaco; renombrarlos a «ajuste» queda para cuando se retiren los tests del prototipo.

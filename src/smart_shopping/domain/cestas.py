@@ -4,10 +4,9 @@ import math
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, Protocol
 
 from smart_shopping.domain.costes import Coste, cantidad_envase, coste_semana, normalizar_texto, redondear
-from smart_shopping.domain.cupones import Cupon
 from smart_shopping.domain.emparejar import ReglasEmparejamiento, candidatos
 from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista
 from smart_shopping.domain.valorar import Valoracion
@@ -15,6 +14,23 @@ from smart_shopping.domain.valorar import Valoracion
 Modo = Literal["barata", "saludable"]
 MODOS: tuple[Modo, ...] = ("barata", "saludable")
 _SIN_DATOS = Valoracion(None, "sin_datos", [])
+
+
+class DescuentoCesta(Protocol):
+    """Punto de extensión de `construir_cestas`: descuento externo sobre el subtotal de una
+    tienda (un vale de la capa personal). El dominio solo lee estos atributos."""
+
+    @property
+    def tienda(self) -> str: ...
+
+    @property
+    def descripcion(self) -> str: ...
+
+    @property
+    def minimo(self) -> float | None: ...
+
+    @property
+    def valor(self) -> float: ...
 
 
 @dataclass
@@ -29,7 +45,7 @@ class Opcion:
     importe_por_lote: float | None = None  # solo caseras: coste exacto de un lote de receta
     rendimiento: float | None = None  # solo caseras: unidades que salen de un lote
     revisar_emparejado: bool = False  # el emparejado no fue exacto (puntuación < 100 o sinónimo)
-    cupon: Cupon | None = None  # cupón manual candidato (aplicado si coste.cupon)
+    cupon: object | None = None  # origen opaco del ajuste externo candidato (aplicado si coste.cupon)
 
 
 @dataclass
@@ -39,7 +55,7 @@ class Cesta:
     valoracion_media: float | None
     faltan: list[int]
     vales: list[tuple[str, str, float]] = field(default_factory=list)  # (tienda, texto, €)
-    cupones_vale: list[Cupon] = field(default_factory=list)  # el Cupon de cada vale aplicado
+    cupones_vale: list[DescuentoCesta] = field(default_factory=list)  # el descuento externo de cada vale aplicado
 
 
 @dataclass
@@ -49,7 +65,7 @@ class Cestas:
     etiquetas: dict[str, list[str]]  # clave «tienda:modo» o «combinada:modo»
     ofertas_solo: list[Opcion] = field(default_factory=list)
     con_coche: frozenset[str] | set[str] = frozenset()  # tiendas con cesta propia, fuera de la combinada
-    vales: list[Cupon] = field(default_factory=list)  # vales de cesta vigentes (aplicados o no)
+    vales: list[DescuentoCesta] = field(default_factory=list)  # vales de cesta vigentes (aplicados o no)
 
     def elegibles(self) -> list[tuple[str, str]]:
         """Cestas que Alberto puede elegir: combinada y cada tienda completa, en orden estable.
@@ -219,11 +235,11 @@ def elegir_linea(opciones: list[Opcion] | None, modo: Modo) -> Opcion | None:
     return min(opciones, key=lambda o: _clave(modo, o)) if opciones else None
 
 
-def _aplicar_vales(lineas: list[Opcion], vales: list[Cupon]
-                   ) -> tuple[list[tuple[str, str, float]], list[Cupon]]:
+def _aplicar_vales(lineas: list[Opcion], vales: list[DescuentoCesta]
+                   ) -> tuple[list[tuple[str, str, float]], list[DescuentoCesta]]:
     """Vales de cesta que valen: el subtotal de la tienda (antes del vale) llega al mínimo."""
     aplicados: list[tuple[str, str, float]] = []
-    usados: list[Cupon] = []
+    usados: list[DescuentoCesta] = []
     for v in vales:
         sub = round(sum(o.coste.importe for o in lineas if o.tienda == v.tienda), 2)
         restante = round(sub - sum(i for t, _, i in aplicados if t == v.tienda), 2)
@@ -234,7 +250,7 @@ def _aplicar_vales(lineas: list[Opcion], vales: list[Cupon]
 
 
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],
-           modo: Modo, vales: list[Cupon] | tuple = ()) -> Cesta:
+           modo: Modo, vales: list[DescuentoCesta] | tuple = ()) -> Cesta:
     lineas, faltan = [], []
     for p in productos:
         linea = elegir_linea(por_producto.get(p.id), modo)
@@ -284,7 +300,7 @@ def construir_cestas(
     opciones: list[Opcion],
     tiendas_solo_ofertas: set[str] | frozenset[str] = frozenset(),
     tiendas_con_coche: set[str] | frozenset[str] = frozenset(),
-    vales: list[Cupon] | tuple = (),
+    vales: list[DescuentoCesta] | tuple = (),
 ) -> Cestas:
     productos = [p for p in productos if p.comprar and not p.en_casa]
     ids = {p.id for p in productos}
