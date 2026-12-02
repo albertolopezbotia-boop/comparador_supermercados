@@ -399,3 +399,34 @@ def test_cabecera_plural(tmp_path):
     inf.alertas[("condis", "Hummus Condis")] = [
         Alerta("condis", "Hummus Condis", "bajada", 3.78, 5.0, -24.4, False)]
     assert "2 bajadas esta semana" in html(tmp_path, inf)
+
+
+# --- tiendas «con coche» ---
+
+def _informe_con_mercadona():
+    from comparador.cestas import construir_cestas
+    from tests._informe_ejemplo import opcion
+    inf = informe_ejemplo()
+    inf.opciones.append(opcion(1, "mercadona", "Arroz Hacendado", 0.99, 9, "verde", ["Solo arroz."]))
+    inf.tiendas = [*inf.tiendas, "mercadona"]
+    inf.cestas = construir_cestas(inf.productos, inf.opciones, tiendas_con_coche={"mercadona"})
+    return inf
+
+
+def test_cesta_de_mercadona_con_coche_y_combinada_sin_ella(tmp_path):
+    h = html(tmp_path, _informe_con_mercadona())
+    assert "Solo Mercadona (con coche)" in h
+    assert 'data-cesta="mercadona:barata"' in h
+    datos = json.loads(re.search(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>',
+                                 h, re.S).group(1))
+    assert "mercadona" not in datos["tiendas_cesta"]["combinada"]
+    assert datos["tiendas_cesta"]["mercadona"] == ["mercadona"]
+
+
+def test_tarjeta_con_chip_con_coche(tmp_path):
+    h = html(tmp_path, _informe_con_mercadona())
+    assert re.search(r'chipt">Mercadona \(con coche\)</span>', h)
+
+
+def test_sin_con_coche_no_hay_chip(tmp_path):
+    assert "con coche" not in html(tmp_path)

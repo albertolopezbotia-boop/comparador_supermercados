@@ -103,6 +103,25 @@ def fetch_json(pagina, url: str) -> dict | None:
     return datos if isinstance(datos, dict) else None
 
 
+def post_json(solicitante, url: str, cuerpo: dict) -> dict:
+    """POST con cuerpo JSON por el cliente HTTP del navegador (`contexto.request`).
+
+    403/429 -> VerificacionPendiente; cualquier otro estado distinto de 200 o una
+    respuesta que no sea un objeto JSON -> TiendaFallida.
+    """
+    resp = solicitante.post(url, data=cuerpo, headers={"content-type": "application/json"})
+    clasificar_estado(resp)
+    if resp.status != 200:
+        raise TiendaFallida(f"la web respondió {resp.status}")
+    try:
+        datos = resp.json()
+    except ValueError:
+        raise TiendaFallida("la web no devolvió JSON") from None
+    if not isinstance(datos, dict):
+        raise TiendaFallida("la web devolvió JSON inesperado")
+    return datos
+
+
 class Pausador:
     """Pausa aleatoria entre peticiones a una misma tienda.
 

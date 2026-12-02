@@ -284,6 +284,54 @@ def test_fetch_json():
         assert fetch_json(_Pag(malo), "/x") is None
 
 
+class _Solicitante:
+    def __init__(self, respuesta):
+        self.respuesta = respuesta
+        self.llamadas = []
+
+    def post(self, url, **kw):
+        self.llamadas.append((url, kw))
+        if isinstance(self.respuesta, Exception):
+            raise self.respuesta
+        return self.respuesta
+
+
+class _RespJson:
+    def __init__(self, status=200, datos=None, error=False):
+        self.status, self.datos, self.error = status, datos, error
+
+    def json(self):
+        if self.error:
+            raise ValueError("no es JSON")
+        return self.datos
+
+
+def test_post_json_envia_el_cuerpo_y_devuelve_el_objeto():
+    from comparador.tiendas.base import post_json
+    s = _Solicitante(_RespJson(datos={"hits": []}))
+    assert post_json(s, "https://x.es/search", {"query": "a"}) == {"hits": []}
+    (url, kw), = s.llamadas
+    assert url == "https://x.es/search" and kw["data"] == {"query": "a"}
+    assert kw["headers"] == {"content-type": "application/json"}
+
+
+def test_post_json_clasifica_el_estado():
+    from comparador.tiendas.base import post_json
+    for estado in (403, 429):
+        with pytest.raises(VerificacionPendiente):
+            post_json(_Solicitante(_RespJson(estado)), "/x", {})
+    for estado in (404, 500, 400):
+        with pytest.raises(TiendaFallida):
+            post_json(_Solicitante(_RespJson(estado)), "/x", {})
+
+
+def test_post_json_respuesta_que_no_es_un_objeto_json():
+    from comparador.tiendas.base import post_json
+    for r in (_RespJson(error=True), _RespJson(datos=[1])):
+        with pytest.raises(TiendaFallida):
+            post_json(_Solicitante(r), "/x", {})
+
+
 # --- fichas por la misma pestaña y pausas ---
 
 class TiendaFichas(TiendaFalsa):

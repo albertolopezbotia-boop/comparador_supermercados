@@ -1,5 +1,7 @@
 cp = "08830"
 tiendas = ["dia", "lidl", "condis"]
+con_coche = ["mercadona"]    # tiendas a las que hay que ir en coche: cesta propia, fuera de la combinada
+incluir_con_coche = false    # true (o --con-coche) las añade a la ejecución
 pausa_min = 1.5
 pausa_max = 3.0
 cache_precios_horas = 12

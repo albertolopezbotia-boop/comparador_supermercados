@@ -48,14 +48,21 @@ class Cestas:
     combinada: dict[Modo, Cesta]
     etiquetas: dict[str, list[str]]  # clave «tienda:modo» o «combinada:modo»
     ofertas_solo: list[Opcion] = field(default_factory=list)
+    con_coche: frozenset[str] | set[str] = frozenset()  # tiendas con cesta propia, fuera de la combinada
 
     def elegibles(self) -> list[tuple[str, str]]:
-        """Cestas que Alberto puede elegir: combinada y cada tienda completa, en orden estable."""
-        orden = [t for t in ("dia", "condis") if t in self.por_tienda]
-        orden += sorted(t for t in self.por_tienda if t not in orden)
+        """Cestas que Alberto puede elegir: combinada y cada tienda completa, en orden estable.
+
+        La combinada solo reúne las tiendas cercanas; las «con coche» van al final, cada una sola.
+        """
+        cercanas = [t for t in self.por_tienda if t not in self.con_coche]
+        orden = [t for t in ("dia", "condis") if t in cercanas]
+        orden += sorted(t for t in cercanas if t not in orden)
         nombres = [t.capitalize() for t in orden]
         res = [("combinada", " + ".join(nombres) if nombres else "Combinada")]
-        return res + [(t, f"Solo {n}") for t, n in zip(orden, nombres)]
+        res += [(t, f"Solo {n}") for t, n in zip(orden, nombres)]
+        return res + [(t, f"Solo {t.capitalize()} (con coche)")
+                      for t in sorted(self.por_tienda) if t in self.con_coche]
 
 
 @dataclass(frozen=True)
@@ -257,6 +264,7 @@ def construir_cestas(
     productos: list[ProductoLista],
     opciones: list[Opcion],
     tiendas_solo_ofertas: set[str] | frozenset[str] = frozenset(),
+    tiendas_con_coche: set[str] | frozenset[str] = frozenset(),
 ) -> Cestas:
     productos = [p for p in productos if p.comprar]
     ids = {p.id for p in productos}
@@ -271,19 +279,27 @@ def construir_cestas(
             if o.tienda == t:
                 agrupadas[o.producto_id].append(o)
         por_tienda[t] = {m: _cesta(productos, agrupadas, m) for m in MODOS}
+    cercanas = [t for t in tiendas if t not in tiendas_con_coche]
     todas: dict[int, list[Opcion]] = defaultdict(list)
     for o in normales:
-        todas[o.producto_id].append(o)
+        if o.tienda not in tiendas_con_coche:  # la combinada son solo las tiendas cercanas
+            todas[o.producto_id].append(o)
     combinada = {m: _cesta(productos, todas, m) for m in MODOS}
     etiquetas: dict[str, list[str]] = {}
     for m in MODOS:
-        cestas = {t: por_tienda[t][m] for t in tiendas}
-        if tiendas:
+        cestas = {t: por_tienda[t][m] for t in cercanas}
+        if cercanas:
             cestas["combinada"] = combinada[m]
         etiquetas.update(_etiquetar(cestas, m))
+        for t in tiendas:  # las de coche no compiten con las cercanas: solo su valoración
+            if t in tiendas_con_coche:
+                media = por_tienda[t][m].valoracion_media
+                etiquetas[f"{t}:{m}"] = ([] if media is None else
+                                         [f"valoración {media:.1f}/10".replace(".", ",")])
     solo: dict[int, Opcion] = {}
     for o in opciones:
         if o.producto_id in ids and o.tienda in tiendas_solo_ofertas:
             if o.producto_id not in solo or o.coste.importe < solo[o.producto_id].coste.importe:
                 solo[o.producto_id] = o
-    return Cestas(por_tienda, combinada, etiquetas, list(solo.values()))
+    return Cestas(por_tienda, combinada, etiquetas, list(solo.values()),
+                  frozenset(t for t in tiendas if t in tiendas_con_coche))

@@ -267,3 +267,49 @@ def test_platano_de_canarias_a_70_pierde_contra_un_platano_limpio():
                 op_rev(1, "lidl", 3.0, False, "Plátano")]
     c = construir_cestas([prod(1, "Plátano")], opciones)
     assert c.por_tienda["lidl"]["barata"].lineas[0].articulo.nombre == "Plátano"
+
+
+# --- tiendas «con coche» (Mercadona) ---
+
+def test_con_coche_tiene_cesta_propia_pero_no_entra_en_la_combinada():
+    p = [prod(1), prod(2)]
+    ops = [op(1, "dia", 2.0, 5), op(1, "mercadona", 0.5, 5),
+           op(2, "dia", 3.0, 5), op(2, "mercadona", 1.0, 5)]
+    c = construir_cestas(p, ops, tiendas_con_coche={"mercadona"})
+    assert c.combinada["barata"].total == 5.0
+    assert {o.tienda for o in c.combinada["barata"].lineas} == {"dia"}
+    assert c.por_tienda["mercadona"]["barata"].total == 1.5
+    assert c.con_coche == {"mercadona"}
+
+
+def test_elegibles_con_coche():
+    p = [prod(1)]
+    ops = [op(1, "dia", 2.0, 5), op(1, "condis", 2.5, 5), op(1, "mercadona", 0.5, 5)]
+    c = construir_cestas(p, ops, tiendas_con_coche={"mercadona"})
+    assert c.elegibles() == [("combinada", "Dia + Condis"), ("dia", "Solo Dia"),
+                             ("condis", "Solo Condis"),
+                             ("mercadona", "Solo Mercadona (con coche)")]
+
+
+def test_sin_con_coche_todo_igual():
+    c = construir_cestas([prod(1)], [op(1, "dia", 2.0, 5), op(1, "mercadona", 0.5, 5)])
+    assert c.con_coche == frozenset()
+    assert c.combinada["barata"].total == 0.5
+    assert [k for k, _ in c.elegibles()] == ["combinada", "dia", "mercadona"]
+
+
+def test_etiquetas_con_coche_no_compiten_con_las_cercanas():
+    p = [prod(1)]
+    ops = [op(1, "dia", 2.0, 5), op(1, "condis", 2.5, 5), op(1, "mercadona", 0.5, 8)]
+    c = construir_cestas(p, ops, tiendas_con_coche={"mercadona"})
+    assert "la más barata" in c.etiquetas["dia:barata"]
+    assert "la más barata" not in c.etiquetas["mercadona:barata"]
+    assert "la más saludable" not in c.etiquetas["mercadona:saludable"]
+    assert "valoración 8,0/10" in c.etiquetas["mercadona:barata"]
+
+
+def test_con_coche_y_solo_ofertas_a_la_vez():
+    p = [prod(1)]
+    ops = [op(1, "dia", 2.0, 5), op(1, "lidl", 0.5, 5), op(1, "mercadona", 1.0, 5)]
+    c = construir_cestas(p, ops, tiendas_solo_ofertas={"lidl"}, tiendas_con_coche={"mercadona"})
+    assert set(c.por_tienda) == {"dia", "mercadona"} and len(c.ofertas_solo) == 1

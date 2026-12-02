@@ -201,6 +201,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                           pausador=pausador, espera_verificacion_s=espera)
     valorador = _Valorador({t.nombre: t for t in tiendas}, lector, almacen, reglas, buscar_off)
     solo_ofertas = {t.nombre for t in tiendas if getattr(t, "solo_ofertas", False)}
+    con_coche = {t.nombre for t in tiendas if getattr(t, "con_coche", False)}
 
     por_termino: dict[str, list[Articulo]] = {
         pedido: [a for t in tiendas for a in consulta.articulos.get((t.nombre, real), [])]
@@ -252,7 +253,8 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     est.busquedas_red += consulta.busquedas_red
     est.fichas_cache += lector.fichas_cache
     est.fichas_red += lector.fichas_red
-    cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas)
+    cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas,
+                              tiendas_con_coche=con_coche)
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
     return Informe(
         fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
@@ -280,7 +282,8 @@ def _tiendas_disponibles() -> dict[str, type]:
     from comparador.tiendas.condis import Condis
     from comparador.tiendas.dia import Dia
     from comparador.tiendas.lidl import Lidl
-    return {"dia": Dia, "lidl": Lidl, "condis": Condis}
+    from comparador.tiendas.mercadona import Mercadona
+    return {"dia": Dia, "lidl": Lidl, "condis": Condis, "mercadona": Mercadona}
 
 
 def crear_tiendas(nombres: list[str]) -> list[Tienda]:
@@ -296,12 +299,15 @@ def cargar_ajustes() -> dict:
 def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m comparador",
-        description="Compara la lista de la compra en Dia, Lidl y Condis y genera la página.")
+        description="Compara la lista de la compra en Dia, Lidl, Condis (y Mercadona con "
+                    "--con-coche) y genera la página.")
     parser.add_argument("--lista", type=Path, default=LISTA_DEFECTO,
                         help="lista de la compra en CSV (por defecto, lista.csv)")
     parser.add_argument("--refrescar", action="store_true",
                         help="no usar la caché de precios ni de fichas")
     parser.add_argument("--tiendas", help="tiendas separadas por comas (p. ej. dia,lidl,condis)")
+    parser.add_argument("--con-coche", action="store_true",
+                        help="incluir también las tiendas «con coche» de ajustes.toml (Mercadona)")
     parser.add_argument("--sin-abrir", action="store_true",
                         help="no abrir la página al terminar")
     return parser.parse_args(argv)
@@ -372,6 +378,8 @@ def main(argv: list[str] | None = None,
         return 1
     nombres = ([n.strip().lower() for n in args.tiendas.split(",") if n.strip()]
                if args.tiendas else list(ajustes.get("tiendas", [])))
+    if args.con_coche or ajustes.get("incluir_con_coche", False):
+        nombres += [n for n in ajustes.get("con_coche", []) if n not in nombres]
     desconocidas = [n for n in nombres if n not in _tiendas_disponibles()]
     if desconocidas or not nombres:
         print(f"Tiendas desconocidas: {', '.join(desconocidas) or '(ninguna indicada)'}. "

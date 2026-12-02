@@ -277,8 +277,8 @@ def test_main_falla_si_no_puede_leer_la_lista(main_falso, tmp_path, capsys):
 
 def test_main_rechaza_tiendas_desconocidas(main_falso, capsys):
     lista, _, _ = main_falso
-    assert proceso.main(["--lista", str(lista), "--tiendas", "dia,mercadona"]) == 2
-    assert "mercadona" in capsys.readouterr().out
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia,carrefour"]) == 2
+    assert "carrefour" in capsys.readouterr().out
 
 
 class TiendaYogur(TiendaFixture):
@@ -511,3 +511,70 @@ def test_resumen_solo_las_cinco_mayores_bajadas(tmp_path):
                               proceso.Estadisticas(), 1.0)
     detalle = [ln for ln in lineas if ln.startswith("  · ")]
     assert len(detalle) == 5 and "-15" in detalle[0] and nombres[5] in detalle[0]
+
+
+# --- «con coche» (Mercadona) ---
+
+class TiendaMercadona(TiendaFixture):
+    con_coche = True
+
+    def buscar(self, termino):
+        self.busquedas.append(termino)
+        if termino not in FIXTURE_DE:
+            return []
+        from comparador.tiendas import mercadona
+        datos = json.loads(leer(f"mercadona/api_busqueda_{FIXTURE_DE[termino]}.json"))
+        return mercadona.extraer_articulos_json(datos, datetime.now().isoformat())
+
+    def ficha(self, articulo):
+        raise RuntimeError("sin ficha")
+
+
+def test_ejecutar_mercadona_con_cesta_propia_y_fuera_de_la_combinada(tmp_path):
+    lista = tmp_path / "lista.csv"
+    lista.write_text(LISTA, encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    tiendas = [TiendaFixture("dia"), TiendaFixture("condis"), TiendaMercadona("mercadona")]
+    informe = proceso.ejecutar(lista, tiendas, almacen, AJUSTES, False,
+                               buscar_off=lambda *a: (None, None), progreso=lambda t: None)
+    cestas = informe.cestas
+    assert "mercadona" in cestas.por_tienda and cestas.con_coche == {"mercadona"}
+    assert ("mercadona", "Solo Mercadona (con coche)") in cestas.elegibles()
+    for modo in ("barata", "saludable"):
+        assert all(o.tienda != "mercadona" for o in cestas.combinada[modo].lineas)
+    assert any(o.tienda == "mercadona" for o in informe.opciones)
+    almacen.cerrar()
+
+
+def test_main_sin_con_coche_no_crea_mercadona(main_falso, monkeypatch):
+    lista, _, usadas = main_falso
+    ajustes = {**AJUSTES, "con_coche": ["mercadona"], "incluir_con_coche": False}
+    monkeypatch.setattr(proceso, "cargar_ajustes", lambda: dict(ajustes))
+    proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"])
+    assert usadas["tiendas"] == ["dia"]
+
+
+def test_main_flag_con_coche_anade_las_tiendas_configuradas(main_falso, monkeypatch):
+    lista, _, usadas = main_falso
+    monkeypatch.setattr(proceso, "cargar_ajustes",
+                        lambda: {**AJUSTES, "con_coche": ["mercadona"], "incluir_con_coche": False})
+    proceso.main(["--lista", str(lista), "--tiendas", "dia", "--con-coche", "--sin-abrir"])
+    assert usadas["tiendas"] == ["dia", "mercadona"]
+
+
+def test_main_incluir_con_coche_en_ajustes(main_falso, monkeypatch):
+    lista, _, usadas = main_falso
+    monkeypatch.setattr(proceso, "cargar_ajustes",
+                        lambda: {**AJUSTES, "con_coche": ["mercadona"], "incluir_con_coche": True})
+    proceso.main(["--lista", str(lista), "--sin-abrir"])
+    assert usadas["tiendas"] == ["dia", "lidl", "condis", "mercadona"]
+
+
+def test_main_con_coche_sin_duplicar_si_ya_esta(main_falso, monkeypatch):
+    lista, _, usadas = main_falso
+    monkeypatch.setattr(proceso, "cargar_ajustes",
+                        lambda: {**AJUSTES, "con_coche": ["mercadona"], "incluir_con_coche": False})
+    proceso.main(["--lista", str(lista), "--tiendas", "dia,mercadona", "--con-coche",
+                  "--sin-abrir"])
+    assert usadas["tiendas"] == ["dia", "mercadona"]
+

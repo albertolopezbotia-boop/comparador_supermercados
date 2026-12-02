@@ -71,8 +71,10 @@ def cantidad(c: Cantidad | None) -> str:
     return f"{num(c.valor)} {c.unidad}"
 
 
-def nombre_tienda(clave: str) -> str:
-    return clave.capitalize()
+def nombre_tienda(clave: str, con_coche: frozenset[str] | set[str] = frozenset()) -> str:
+    """Nombre para mostrar; las tiendas «con coche» llevan la marca en todas partes."""
+    nombre = clave.capitalize()
+    return f"{nombre} (con coche)" if clave in con_coche else nombre
 
 
 def unidad_base(a: Articulo) -> str:
@@ -155,7 +157,8 @@ def _cestas_vista(informe: Informe, nombres: dict[int, str],
     """(cestas elegibles, una vista por cesta × modo). Con una sola tienda no hay «combinada»."""
     por_tienda = informe.cestas.por_tienda
     elegibles = informe.cestas.elegibles()
-    if len(por_tienda) == 1:
+    cercanas = [t for t in por_tienda if t not in informe.cestas.con_coche]
+    if por_tienda and len(cercanas) <= 1:
         elegibles = [e for e in elegibles if e[0] != "combinada"]
     vistas = []
     for clave, titulo in elegibles:
@@ -378,7 +381,7 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
                           "unidad_lista": p.unidad_lista, "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
                          for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
-    todas = list(informe.cestas.por_tienda)
+    todas = [t for t in informe.cestas.por_tienda if t not in informe.cestas.con_coche]
     tiendas = {v["clave"]: todas if v["clave"] == "combinada" else [v["clave"]] for v in vistas}
     return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
             "tiendas_cesta": tiendas}
@@ -398,11 +401,11 @@ def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
     return cuenta
 
 
-def _entorno() -> Environment:
+def _entorno(con_coche: frozenset[str] | set[str] = frozenset()) -> Environment:
     entorno = Environment(loader=FileSystemLoader(DIRECTORIO), autoescape=True,
                           trim_blocks=True, lstrip_blocks=True)
     entorno.filters.update(euros=euros, num=num, fecha=fecha_es, cant=cantidad,
-                           tienda=nombre_tienda, unidad_base=unidad_base, url_segura=url_segura)
+                           tienda=lambda c: nombre_tienda(c, con_coche), unidad_base=unidad_base, url_segura=url_segura)
     return entorno
 
 
@@ -432,6 +435,6 @@ def generar_pagina(informe: Informe, ruta: Path,
     }
     ruta = Path(ruta)
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    ruta.write_text(_entorno().get_template("plantilla.html.j2").render(**contexto),
+    ruta.write_text(_entorno(informe.cestas.con_coche).get_template("plantilla.html.j2").render(**contexto),
                     encoding="utf-8")
     return ruta
