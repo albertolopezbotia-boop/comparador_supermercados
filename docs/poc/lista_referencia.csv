@@ -1,0 +1,93 @@
+producto,cantidad,unidad,seccion,tienda,encontrado,articulo,id_tienda,formato,precio_envase,precio_unitario,unidad_precio,envases,coste_linea,en_oferta,revisar,fecha_precio
+Brócoli,1000,g,Verdura y fruta,dia,si,Brócoli Dia Vegecampo 900 g,264185,Brócoli Dia Vegecampo 900 g,1.79,1.99,€/kg,2,3.58,no,no,2026-12-02
+Brócoli,1000,g,Verdura y fruta,condis,si,BRÓCOLI 1 UNIDAD,191075,BRÓCOLI 1 UNIDAD,1.49,2.98,€/ud,2,2.98,no,no,2026-12-02
+Brócoli,1000,g,Verdura y fruta,lidl,no,,,,,,,,,,,
+Brócoli,1000,g,Verdura y fruta,mercadona,si,Brócoli,69580,520 g,1.40,2.70,€/kg,2,2.80,no,no,2026-12-02
+Tomate,2500,g,Verdura y fruta,dia,si,Tomate troceado Dia Vegecampo 400 g,10687,Tomate troceado Dia Vegecampo 400 g,0.68,1.70,€/kg,7,4.76,no,no,2026-12-02
+Tomate,2500,g,Verdura y fruta,condis,si,TOMATE MADURO 6 UNIDADES 700G APROX.,191830,TOMATE MADURO 6 UNIDADES 700G APROX.,1.18,1.69,€/kg,4,4.72,no,no,2026-12-02
+Tomate,2500,g,Verdura y fruta,lidl,si,Tomate cherry,11151088,500g,1.95,3.90,€/kg,5,9.75,si,no,2026-12-02
+Tomate,2500,g,Verdura y fruta,mercadona,si,Tomate entero pelado Hacendado,16041,800 g,1.35,2.81,€/kg,4,5.40,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,dia,si,Tomates cherry pera bandeja 250 g,161628,Tomates cherry pera bandeja 250 g,1.49,5.96,€/kg,2,2.98,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,condis,si,TOMATE CHERRY 1 BANDEJA DE 250 G,191828,TOMATE CHERRY 1 BANDEJA DE 250 G,1.69,6.76,€/kg,2,3.38,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,lidl,si,Tomate cherry,11151088,500g,1.95,3.90,€/kg,2,3.90,si,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,mercadona,si,Tomates cherry,69990,500 g,2.20,4.40,€/kg,2,4.40,no,no,2026-12-02
+Zanahoria,600,g,Verdura y fruta,dia,si,Zanahoria 1 Kg,11421,Zanahoria 1 Kg,1.19,1.19,€/kg,1,1.19,no,no,2026-12-02
+Zanahoria,600,g,Verdura y fruta,condis,si,ZANAHORIA 500G APROX.,191960,ZANAHORIA 500G APROX.,0.75,1.50,€/kg,2,1.50,no,no,2026-12-02
+Zanahoria,600,g,Verdura y fruta,lidl,si,Zanahoria 1 kg,11151142,1kg,1.09,1.09,€/kg,1,1.09,si,no,2026-12-02
+Zanahoria,600,g,Verdura y fruta,mercadona,si,Zanahorias,69586,1 kg,1.20,1.20,€/kg,1,1.20,no,no,2026-12-02
+Cebolla,720,g,Verdura y fruta,dia,si,Cebolla tierna unidad,302678,Cebolla tierna unidad,0.79,0.79,,1,0.79,no,si,2026-12-02
+Cebolla,720,g,Verdura y fruta,condis,si,CEBOLLA FIGUERES GUARNICIÓN 500 G,191314,CEBOLLA FIGUERES GUARNICIÓN 500 G,0.99,1.98,€/kg,2,1.98,no,no,2026-12-02
+Cebolla,720,g,Verdura y fruta,lidl,si,Cebolla malla 1 kg,11151188,1kg,1.39,1.39,€/kg,1,1.39,si,no,2026-12-02
+Cebolla,720,g,Verdura y fruta,mercadona,si,Cebollas,69089,1 kg,1.50,1.50,€/kg,1,1.50,no,no,2026-12-02
+Lombarda,250,g,Verdura y fruta,dia,si,Lombarda 2.5 Kg aprox.,50666,Lombarda 2.5 Kg aprox.,4.98,1.99,€/kg,1,4.98,no,no,2026-12-02
+Lombarda,250,g,Verdura y fruta,condis,si,1/2 COL LOMBARDA 750 G APROX.,191120,1/2 COL LOMBARDA 750 G APROX.,1.04,1.39,€/kg,1,1.04,no,no,2026-12-02
+Lombarda,250,g,Verdura y fruta,lidl,no,,,,,,,,,,,
+Lombarda,250,g,Verdura y fruta,mercadona,si,Col lombarda,69251,840 g,1.68,2.00,€/kg,1,1.68,no,no,2026-12-02
+Ajo,100,g,Verdura y fruta,dia,si,Pimientos del piquillo en tiras con ajo Dia Vegecampo 225 g,46598,Pimientos del piquillo en tiras con ajo Dia Vegecampo 225 g,1.01,4.49,€/kg,1,1.01,no,no,2026-12-02
+Ajo,100,g,Verdura y fruta,condis,si,AJOS BLANCOS 250 G,191018,AJOS BLANCOS 250 G,1.75,7.00,€/kg,1,1.75,no,no,2026-12-02
+Ajo,100,g,Verdura y fruta,lidl,no,,,,,,,,,,,
+Ajo,100,g,Verdura y fruta,mercadona,si,Pimientos del piquillo en tiras con ajo Hacendado,16008,290 g,1.05,4.47,€/kg,1,1.05,no,no,2026-12-02
+Rabanitos,200,g,Verdura y fruta,dia,no,,,,,,,,,,,
+Rabanitos,200,g,Verdura y fruta,condis,no,,,,,,,,,,,
+Rabanitos,200,g,Verdura y fruta,lidl,no,,,,,,,,,,,
+Rabanitos,200,g,Verdura y fruta,mercadona,si,Rabanitos,69117,250 g,1.30,5.20,€/kg,1,1.30,no,no,2026-12-02
+Plátano,900,g,Verdura y fruta,dia,si,Plátano macho para freír granel 1 Kg aprox.,53584,Plátano macho para freír granel 1 Kg aprox.,2.89,2.89,€/kg,1,2.89,no,no,2026-12-02
+Plátano,900,g,Verdura y fruta,condis,si,PLÁTANO MACHO 400G APROX.,190678,PLÁTANO MACHO 400G APROX.,1.20,3.00,€/kg,3,3.60,no,no,2026-12-02
+Plátano,900,g,Verdura y fruta,lidl,si,Plátano ecológico,11150996,A granel,3.25,3.25,€/kg,1,2.93,si,no,2026-12-02
+Plátano,900,g,Verdura y fruta,mercadona,si,Plátano macho,3132,320 g,0.93,2.90,€/kg,3,2.79,no,no,2026-12-02
+Manzana golden,540,g,Verdura y fruta,dia,si,Manzana Golden 1 Kg,171233,Manzana Golden 1 Kg,1.49,1.49,€/kg,1,1.49,no,no,2026-12-02
+Manzana golden,540,g,Verdura y fruta,condis,si,MANZANA GOLDEN 4 UNIDADES 800G APROX.,190530,MANZANA GOLDEN 4 UNIDADES 800G APROX.,1.80,2.25,€/kg,1,1.80,no,no,2026-12-02
+Manzana golden,540,g,Verdura y fruta,lidl,si,Manzana Golden,11150803,A granel,1.79,1.79,€/kg,1,0.97,si,no,2026-12-02
+Manzana golden,540,g,Verdura y fruta,mercadona,si,Manzanas Golden,3269,"1,58 kg",2.84,1.80,€/kg,1,2.84,no,no,2026-12-02
+Jamón serrano,120,g,"Carne, pescado y huevos",dia,si,Jamón serrano reserva Sánchez Alcaraz 7 Kg aprox.,312948,Jamón serrano reserva Sánchez Alcaraz 7 Kg aprox.,69.00,9.86,€/kg,1,69.00,no,no,2026-12-02
+Jamón serrano,120,g,"Carne, pescado y huevos",condis,si,JAMÓN SERRANO CONDIS VIRUTAS 110 G,431095,JAMÓN SERRANO CONDIS VIRUTAS 110 G,2.99,27.18,€/kg,2,5.98,no,no,2026-12-02
+Jamón serrano,120,g,"Carne, pescado y huevos",lidl,no,,,,,,,,,,,
+Jamón serrano,120,g,"Carne, pescado y huevos",mercadona,si,Jamón serrano Incarlopsa,18765,"6,8 kg",58.00,8.53,€/kg,1,58.00,no,no,2026-12-02
+Huevos,12,ud,"Carne, pescado y huevos",dia,si,Huevos medianos M Dia 24 unidades,274009,Huevos medianos M Dia 24 unidades,5.25,2.63,€/ud,1,5.25,no,no,2026-12-02
+Huevos,12,ud,"Carne, pescado y huevos",condis,si,HUEVOS CONDIS GALLINA CRIADA EN SUELO M 12 UNIDADES,170607,HUEVOS CONDIS GALLINA CRIADA EN SUELO M 12 UNIDADES,3.69,3.69,€/ud,1,3.69,no,no,2026-12-02
+Huevos,12,ud,"Carne, pescado y huevos",lidl,no,,,,,,,,,,,
+Huevos,12,ud,"Carne, pescado y huevos",mercadona,si,Huevos grandes L,31540,6 ud,1.80,0.30,€/ud,2,3.60,no,no,2026-12-02
+Leche entera,2,ud,Lácteos,dia,si,Leche entera Dia Láctea pack 6 x 1 L,608P6,Leche entera Dia Láctea pack 6 x 1 L,5.76,0.96,€/l,1,5.76,no,no,2026-12-02
+Leche entera,2,ud,Lácteos,condis,si,LECHE CONDIS ENTERA 1 L,704049,LECHE CONDIS ENTERA 1 L,0.99,0.99,€/l,2,1.98,no,no,2026-12-02
+Leche entera,2,ud,Lácteos,lidl,no,,,,,,,,,,,
+Leche entera,2,ud,Lácteos,mercadona,si,Leche entera Hacendado,10379,6 x 1 l,5.76,0.96,€/l,1,5.76,no,no,2026-12-02
+Yogur natural,4,ud,Lácteos,dia,si,Yogur natural Dia Láctea 6 x 125 g,310847,Yogur natural Dia Láctea 6 x 125 g,1.00,1.33,€/kg,1,1.00,no,no,2026-12-02
+Yogur natural,4,ud,Lácteos,condis,si,YOGUR DANONE ORIGINAL NATURAL AZUCARADO 2 UNIDADES,780156,YOGUR DANONE ORIGINAL NATURAL AZUCARADO 2 UNIDADES,1.69,6.04,€/ud,2,3.38,si,no,2026-12-02
+Yogur natural,4,ud,Lácteos,lidl,no,,,,,,,,,,,
+Yogur natural,4,ud,Lácteos,mercadona,si,Yogur natural Hacendado,22313,6 x 125 g,1.00,1.33,€/kg,1,1.00,no,no,2026-12-02
+Parmesano,100,g,Lácteos,dia,si,Queso Parmesano D.O.P. en escamas Dia Selección Mundial 100 g,207456,Queso Parmesano D.O.P. en escamas Dia Selección Mundial 100 g,2.99,29.90,€/kg,1,2.99,no,no,2026-12-02
+Parmesano,100,g,Lácteos,condis,si,PARMIGIANO REGGIANO ESCAMAS 100 G,325345,PARMIGIANO REGGIANO ESCAMAS 100 G,3.39,33.90,€/kg,1,3.39,si,si,2026-12-02
+Parmesano,100,g,Lácteos,lidl,no,,,,,,,,,,,
+Parmesano,100,g,Lácteos,mercadona,si,Queso grana padano Zanetti,50008,230 g,3.66,15.90,€/kg,1,3.66,no,si,2026-12-02
+Pan integral,1,ud,Despensa,dia,si,Pan tostado integral Ortiz 320 g,231256,Pan tostado integral Ortiz 320 g,2.99,9.34,€/kg,1,2.99,no,si,2026-12-02
+Pan integral,1,ud,Despensa,condis,si,PAN MOLDE CONDIS INTEGRAL 460 G,213154,PAN MOLDE CONDIS INTEGRAL 460 G,0.90,1.96,€/kg,1,0.90,no,si,2026-12-02
+Pan integral,1,ud,Despensa,lidl,no,,,,,,,,,,,
+Pan integral,1,ud,Despensa,mercadona,si,Pan tostado 100% integral,86008,550 g,1.80,3.27,€/kg,1,1.80,no,si,2026-12-02
+Nueces,30,g,Despensa,dia,si,Nueces peladas Prunita 500 g,311484,Nueces peladas Prunita 500 g,5.49,10.98,€/kg,1,5.49,no,no,2026-12-02
+Nueces,30,g,Despensa,condis,si,NUECES BORGES SACO 25 KG,9005703,NUECES BORGES SACO 25 KG,8.95,8.95,€/kg,1,8.95,no,no,2026-12-02
+Nueces,30,g,Despensa,lidl,no,,,,,,,,,,,
+Nueces,30,g,Despensa,mercadona,si,Nuez natural Hacendado,34606,600 g,3.50,5.83,€/kg,1,3.50,si,no,2026-12-02
+Garbanzos cocidos,2,ud,Despensa,dia,si,Garbanzos cocidos Dia Vegecampo 400 g,1232,Garbanzos cocidos Dia Vegecampo 400 g,0.80,2.00,€/kg,2,1.60,no,no,2026-12-02
+Garbanzos cocidos,2,ud,Despensa,condis,si,GARBANZOS EXTRA CONDIS COCIDOS 400 G,511045,GARBANZOS EXTRA CONDIS COCIDOS 400 G,0.75,1.88,€/kg,2,1.50,no,no,2026-12-02
+Garbanzos cocidos,2,ud,Despensa,lidl,no,,,,,,,,,,,
+Garbanzos cocidos,2,ud,Despensa,mercadona,si,Garbanzo cocido Hacendado,26029,570 g,0.80,2.00,€/kg,2,1.60,no,no,2026-12-02
+Atún en aceite,3,ud,Despensa,dia,si,Atún en aceite girasol Isabel 3 x 52 g,116670,Atún en aceite girasol Isabel 3 x 52 g,3.29,21.09,€/kg,1,3.29,no,no,2026-12-02
+Atún en aceite,3,ud,Despensa,condis,si,ATÚN CLARO ALTEZA ACEITE OLIVA 72 G,536274,ATÚN CLARO ALTEZA ACEITE OLIVA 72 G,1.55,21.53,€/kg,3,4.65,no,no,2026-12-02
+Atún en aceite,3,ud,Despensa,lidl,no,,,,,,,,,,,
+Atún en aceite,3,ud,Despensa,mercadona,si,Atún en aceite de girasol Hacendado,18086,900 g,6.50,10.00,€/kg,3,19.50,no,si,2026-12-02
+Arroz,2,ud,Despensa,dia,si,Arroz extra Dia Arrozona 1 Kg,151,Arroz extra Dia Arrozona 1 Kg,1.15,1.15,€/kg,2,2.30,no,no,2026-12-02
+Arroz,2,ud,Despensa,condis,si,ARROZ NOMEN 500 G,103005,ARROZ NOMEN 500 G,1.15,2.30,€/kg,2,2.30,no,no,2026-12-02
+Arroz,2,ud,Despensa,lidl,si,Arroz negro,11031802,600 g,2.59,4.32,€/kg,2,5.18,si,no,2026-12-02
+Arroz,2,ud,Despensa,mercadona,si,Arroz redondo Hacendado,5044,1 kg,1.15,1.15,€/kg,2,2.30,no,no,2026-12-02
+Cerveza sin alcohol,6,ud,Despensa,dia,si,Cerveza sin alcohol Dia Ramblers 33 cl,1596,Cerveza sin alcohol Dia Ramblers 33 cl,0.31,0.94,€/l,6,1.86,no,no,2026-12-02
+Cerveza sin alcohol,6,ud,Despensa,condis,no,,,,,,,,,,,
+Cerveza sin alcohol,6,ud,Despensa,lidl,no,,,,,,,,,,,
+Cerveza sin alcohol,6,ud,Despensa,mercadona,si,"Cerveza 0,0% sin alcohol Falke",21746,12 x 330 ml,3.72,0.94,€/l,1,3.72,no,no,2026-12-02
+Patatas,1,ud,Verdura y fruta,dia,si,Patatas 4 Kg,296356,Patatas 4 Kg,4.49,1.12,€/kg,1,4.49,no,no,2026-12-02
+Patatas,1,ud,Verdura y fruta,condis,si,"PATATAS ""PAT MICRO"" MICROONDAS 500 G",191033,"PATATAS ""PAT MICRO"" MICROONDAS 500 G",1.25,2.50,€/kg,1,1.25,no,no,2026-12-02
+Patatas,1,ud,Verdura y fruta,lidl,si,Patata guarnición,11029607,1kg,1.49,1.49,€/kg,1,1.49,si,no,2026-12-02
+Patatas,1,ud,Verdura y fruta,mercadona,si,Patatas,69099,5 kg,5.30,1.06,€/kg,1,5.30,no,no,2026-12-02
+Zumo de naranja,750,ml,Despensa,dia,si,Zumo de naranja sin pulpa Dia Saborfera 1 L,131262,Zumo de naranja sin pulpa Dia Saborfera 1 L,1.85,1.85,€/l,1,1.85,no,no,2026-12-02
+Zumo de naranja,750,ml,Despensa,condis,no,,,,,,,,,,,
+Zumo de naranja,750,ml,Despensa,lidl,no,,,,,,,,,,,
+Zumo de naranja,750,ml,Despensa,mercadona,si,Zumo pura naranja Hacendado,39010,1 l,1.85,1.85,€/l,1,1.85,no,no,2026-12-02
