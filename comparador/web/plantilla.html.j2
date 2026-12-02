@@ -243,11 +243,15 @@
       <div class="cab"><h3>{{ g.tienda|tienda }}</h3><span class="p nowrap" data-tp-subtotal>{{ g.total|euros }}</span></div>
       <ul class="chk">
         {% for ln in g.lineas %}
-        {% set idl = 'pt' ~ loop.index ~ '-' ~ g.tienda ~ '-' ~ v.key|replace(':', '-') %}
+        {% set idl = 'pt' ~ ln.pid ~ '-' ~ v.key|replace(':', '-') %}
         <li data-tp-producto="{{ ln.pid }}"><input type="checkbox" id="{{ idl }}"><label for="{{ idl }}">{{ ln.detalle }} × {{ ln.envases }} <small>({{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %}{% if ln.cupon %}, cupón manual{% endif %})</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
         {% endfor %}
       </ul>
       {% for vl in g.vales %}<p class="vale" data-tp-vale>Vale −{{ vl.importe|euros }} <small>({{ vl.texto }})</small></p>{% endfor %}
+      {% set casa_t = v.en_casa|selectattr('tienda', 'equalto', g.tienda)|list %}
+      <div class="encasa" data-tp-encasa-tienda{% if not casa_t %} hidden{% endif %}><h3>Ya en casa</h3><p class="mut">No se compran ni suman en el subtotal.</p><ul>
+        {% for e in casa_t %}<li>{{ e.nombre }}</li>{% endfor %}
+      </ul></div>
     </div>
     {% endfor %}
     {% if con_lidl %}
@@ -262,8 +266,10 @@
     </div>
     {% endif %}
     </div>
-    <div class="encasa" data-tp-encasa{% if not v.en_casa %} hidden{% endif %}><h3>&#127968; Ya en casa</h3><p class="mut">No se compran ni suman en ningún subtotal.</p><ul>
-      {% for e in v.en_casa %}<li>{{ e.nombre }}</li>{% endfor %}
+    {% set tiendas_v = v.tiendas|map(attribute='tienda')|list %}
+    {% set casa_sin = v.en_casa|rejectattr('tienda', 'in', tiendas_v)|list %}
+    <div class="encasa" data-tp-encasa{% if not casa_sin %} hidden{% endif %}><h3>&#127968; Ya en casa</h3><p class="mut">No se compran ni suman en ningún subtotal.</p><ul>
+      {% for e in casa_sin %}<li>{{ e.nombre }}</li>{% endfor %}
     </ul></div>
   </div>
   {% endfor %}

@@ -330,17 +330,25 @@
     var pn=panelTienda(key);
     if(!pn)return;
     if(!r){r=lineas(key);gs=grupos(key,r.vivas)}
+    var foco=document.activeElement,idFoco=foco&&pn.contains(foco)&&foco.id?foco.id:null;
     var cont=pn.querySelector('[data-tp-paneles]'),ofertas=cont.querySelector('[data-tp-ofertas]');
     cont.querySelectorAll('[data-tp-panel]:not([data-tp-ofertas])').forEach(function(x){cont.removeChild(x)});
-    var idx=0;
+    var casaT={};  // tienda -> productos en casa cuya opción es de esa tienda
+    r.encasa.forEach(function(p){
+      var b=D.cestas[key].filter(function(x){return x.producto===p.id})[0],e=estado[key][p.id]||{},
+          o=opc[e.oid||(b&&b.opcion)];
+      if(o)(casaT[o.tienda]=casaT[o.tienda]||[]).push(p);
+    });
+    var conPanel={};
     gs.forEach(function(g){
+      conPanel[g.t]=true;
       var card=el('div',{'class':'card tp','data-tp-panel':g.t}),cab=el('div',{'class':'cab'});
       cab.appendChild(el('h3',{},cap(g.t)));
       cab.appendChild(el('span',{'class':'p nowrap','data-tp-subtotal':''},euros(g.tot)));
       card.appendChild(cab);
       var ul=el('ul',{'class':'chk'});
       g.ls.forEach(function(l){
-        var id='t'+(idx++)+'-'+key.replace(':','-'),li=el('li',{'data-tp-producto':l.p.id});
+        var id='pt'+l.p.id+'-'+key.replace(':','-'),li=el('li',{'data-tp-producto':l.p.id});
         var chk=el('input',{type:'checkbox',id:id});
         chk.checked=!!(marcados[key]&&marcados[key][l.p.id]);
         chk.addEventListener('change',function(){tachar(key,l.p.id,chk.checked);pintar(key)});
@@ -354,6 +362,11 @@
         pv.appendChild(el('small',{},'('+v.texto+')'));
         card.appendChild(pv);
       });
+      var ct=casaT[g.t]||[],bc=el('div',{'class':'encasa','data-tp-encasa-tienda':''});
+      bc.appendChild(el('h3',{},'Ya en casa'));
+      bc.appendChild(el('p',{'class':'mut'},'No se compran ni suman en el subtotal.'));
+      var uc=el('ul',{});ct.forEach(function(p){uc.appendChild(el('li',{},p.nombre))});
+      bc.appendChild(uc);bc.hidden=ct.length===0;card.appendChild(bc);
       cont.insertBefore(card,ofertas);
     });
     var tabs=pn.querySelector('[data-subtabs]'),nombres=gs.map(function(g){return g.t});
@@ -368,8 +381,12 @@
     if(nombres.length)mostrarTienda(key,nombres.indexOf(tiendaSel[key])>=0?tiendaSel[key]:nombres[0]);
     var ec=pn.querySelector('[data-tp-encasa]'),ue=ec.querySelector('ul');
     while(ue.firstChild)ue.removeChild(ue.firstChild);
-    r.encasa.forEach(function(p){ue.appendChild(el('li',{},p.nombre))});
-    ec.hidden=r.encasa.length===0;
+    var sin=r.encasa.filter(function(p){
+      return !Object.keys(casaT).some(function(t){return conPanel[t]&&casaT[t].indexOf(p)>=0});
+    });
+    sin.forEach(function(p){ue.appendChild(el('li',{},p.nombre))});
+    ec.hidden=sin.length===0;
+    if(idFoco){var f=document.getElementById(idFoco);if(f)f.focus()}
   }
 
   function pintar(key){

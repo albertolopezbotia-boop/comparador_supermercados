@@ -170,7 +170,7 @@ def test_vale_y_en_casa_por_tienda(tmp_path, navegador_pagina):
     _en_lista(page, 1).locator('[data-accion="casa"]').click()
     page.click('.tabbar a[data-v="portienda"]')
     assert _tp(page).locator('li[data-tp-producto="1"]').count() == 0
-    casa = _tp(page).locator("[data-tp-encasa]")
+    casa = _tp(page).locator('[data-tp-panel="dia"] [data-tp-encasa-tienda]')
     assert casa.is_visible() and "Yogur natural" in casa.inner_text()
     assert page.errores == []
 
@@ -193,4 +193,30 @@ def test_elegir_otra_cesta_cambia_la_pestana(tmp_path, navegador_pagina):
     page.click('.tabbar a[data-v="portienda"]')
     assert _tp(page, "condis:barata").is_visible()
     assert not _tp(page, "combinada:barata").is_visible()
+    assert page.errores == []
+
+
+def test_en_casa_dentro_del_panel_de_su_tienda_en_servidor(tmp_path):
+    from tests.test_edicion_js import _informe_con_bebida_en_casa
+    h = generar_pagina(_informe_con_bebida_en_casa(), tmp_path / "p.html",
+                       cesta_lista=("dia", "barata")).read_text(encoding="utf-8")
+    b = _bloque_cesta(h, "dia:barata")
+    m = re.search(r'data-tp-panel="dia".*?data-tp-encasa-tienda([^>]*)>(.*?)</div>', b, re.S)
+    assert m and "hidden" not in m.group(1) and "Bebida de avena" in m.group(2)
+    sin = re.search(r'<div class="encasa" data-tp-encasa( hidden)?>', b).group(1)
+    assert sin  # el bloque de toda la cesta queda vacío: la tienda tiene panel
+
+
+def test_en_casa_por_tienda_y_foco_al_tachar(tmp_path, navegador_pagina):
+    ruta = generar_pagina(_informe(), tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    page = _abrir(navegador_pagina, ruta, "lista")
+    _en_lista(page, 1).locator('[data-accion="casa"]').click()
+    page.click('.tabbar a[data-v="portienda"]')
+    en_panel = _tp(page).locator('[data-tp-panel="dia"] [data-tp-encasa-tienda]')
+    assert en_panel.is_visible() and "Yogur natural" in en_panel.inner_text()
+    assert not _tp(page).locator("[data-tp-encasa]").is_visible()
+    casilla = _tp(page).locator('li[data-tp-producto="2"] input[type=checkbox]')
+    casilla.focus()
+    casilla.press("Space")
+    assert page.evaluate("document.activeElement.id") == "pt2-dia-barata"
     assert page.errores == []

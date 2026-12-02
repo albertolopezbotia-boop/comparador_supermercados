@@ -196,8 +196,8 @@ def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Ce
     media = cesta.valoracion_media
     return {
         "comparacion": _comparacion_vista(informe, f"{clave}:{modo}", cesta),
-        "en_casa": [{"pid": p.id, "nombre": p.producto}
-                    for p, _ in _en_casa_en_cesta(informe, clave, modo)],
+        "en_casa": [{"pid": p.id, "nombre": p.producto, "tienda": o.tienda}
+                    for p, o in _en_casa_en_cesta(informe, clave, modo)],
         "key": f"{clave}:{modo}", "clave": clave, "modo": modo, "titulo": titulo,
         "modo_es": MODOS_ES[modo], "cesta": cesta, "total": cesta.total, "tiendas": tiendas,
         "etiquetas": [e for e in informe.cestas.etiquetas.get(f"{clave}:{modo}", [])
