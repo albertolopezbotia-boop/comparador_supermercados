@@ -631,46 +631,123 @@ def test_main_opcion_en_casa_separa_por_comas(main_falso):
 
 # --- Totales de cesta por semana ----------------------------------------------------------
 
-def _ejecutar_en(tmp_path, ahora, en_casa=None):
+AHORA = datetime(2026, 12, 1, 9, 0)
+
+
+def _ejecutar_en(tmp_path, ahora, en_casa=None, tiendas=None, habitual=True):
     lista = tmp_path / "lista.csv"
     lista.write_text(LISTA, encoding="utf-8")
     almacen = Almacen(tmp_path / "t.sqlite")
-    informe = proceso.ejecutar(lista, [TiendaFixture("dia"), TiendaFixture("condis")], almacen,
-                               AJUSTES, False, buscar_off=OffFalso(), progreso=None,
-                               ahora=ahora, en_casa=en_casa)
+    tiendas = tiendas or [TiendaFixture("dia"), TiendaFixture("condis")]
+    informe = proceso.ejecutar(lista, tiendas, almacen, AJUSTES, False, buscar_off=OffFalso(),
+                               progreso=None, ahora=ahora, en_casa=en_casa,
+                               conjunto_habitual=habitual)
     return informe, almacen
 
 
-def test_se_guarda_el_total_de_cada_cesta_elegible_y_se_reemplaza_el_del_mismo_dia(tmp_path):
-    ahora = datetime(2026, 12, 1, 9, 0)
-    informe, almacen = _ejecutar_en(tmp_path, ahora)
+def _filas(almacen, clave, modo, antes="2026-12-02"):
+    return almacen.totales_anteriores(clave, modo, antes)
+
+
+def test_ejecutar_no_guarda_nada_hasta_que_las_salidas_estan_escritas(tmp_path):
+    informe, almacen = _ejecutar_en(tmp_path, AHORA)
+    assert _filas(almacen, "combinada", "saludable") == []
+    proceso.guardar_totales(informe, almacen)
     almacen.cerrar()
-    informe2, almacen = _ejecutar_en(tmp_path, ahora.replace(hour=18))
+
+
+def test_se_guarda_el_total_de_cada_cesta_elegible_y_se_reemplaza_el_del_mismo_dia(tmp_path):
+    informe, almacen = _ejecutar_en(tmp_path, AHORA)
+    proceso.guardar_totales(informe, almacen)
+    almacen.cerrar()
+    informe2, almacen = _ejecutar_en(tmp_path, AHORA.replace(hour=18))
+    proceso.guardar_totales(informe2, almacen)
     for clave, _ in informe2.cestas.elegibles():
         origen = (informe2.cestas.combinada if clave == "combinada"
                   else informe2.cestas.por_tienda[clave])
         for modo in ("saludable", "barata"):
-            filas = almacen.totales_anteriores(clave, modo, "2026-12-02")
-            assert filas == [("2026-12-01", origen[modo].total, len(origen[modo].lineas))]
+            ids = ",".join(str(i) for i in sorted(o.producto_id for o in origen[modo].lineas))
+            assert _filas(almacen, clave, modo) == [
+                ("2026-12-01", origen[modo].total, ids, True)]
     almacen.cerrar()
 
 
 def test_el_informe_trae_el_historial_anterior_sin_el_dia_de_hoy(tmp_path):
     almacen = Almacen(tmp_path / "t.sqlite")
-    almacen.guardar_total_cesta("2026-11-24", "combinada", "saludable", 40.0, 3)
-    almacen.guardar_total_cesta("2026-12-01", "combinada", "saludable", 1.0, 1)  # de hoy
+    almacen.guardar_total_cesta("2026-11-24", "combinada", "saludable", 40.0, "1,2,3")
+    almacen.guardar_total_cesta("2026-12-01", "combinada", "saludable", 1.0, "1")  # de hoy
     almacen.cerrar()
-    informe, almacen = _ejecutar_en(tmp_path, datetime(2026, 12, 1, 9, 0))
+    informe, almacen = _ejecutar_en(tmp_path, AHORA)
     almacen.cerrar()
-    assert informe.historial_cestas["combinada:saludable"] == [("2026-11-24", 40.0, 3)]
+    assert informe.historial_cestas["combinada:saludable"] == [("2026-11-24", 40.0, "1,2,3", True)]
     assert informe.historial_cestas["dia:barata"] == []
-    c = informe.comparacion("combinada:saludable")
-    assert c is not None and c.dias == 7
+    assert informe.cestas_fiables["combinada:saludable"] is True
+    assert informe.comparacion("combinada:saludable").dias == 7
+
+
+def test_una_tienda_caida_hace_la_ejecucion_no_fiable_y_se_guarda_sin_pisar(tmp_path):
+    informe, almacen = _ejecutar_en(tmp_path, AHORA)
+    proceso.guardar_totales(informe, almacen)  # ejecución buena del día
+    buena = _filas(almacen, "combinada", "saludable")
+    almacen.cerrar()
+    caida = [TiendaFixture("dia"), TiendaFixture("condis"), TiendaRota("rota")]
+    informe2, almacen = _ejecutar_en(tmp_path, AHORA.replace(hour=18), tiendas=caida)
+    assert informe2.fallidas and not any(informe2.cestas_fiables.values())
+    proceso.guardar_totales(informe2, almacen)
+    assert _filas(almacen, "combinada", "saludable") == buena  # no pisa la fiable
+    # otro día: se guarda marcada como no fiable y no sirve de referencia
+    informe3, almacen = _ejecutar_en(tmp_path, datetime(2026, 12, 8, 9, 0), tiendas=caida)
+    proceso.guardar_totales(informe3, almacen)
+    fila = _filas(almacen, "combinada", "saludable", "2026-12-09")[0]
+    assert fila[0] == "2026-12-08" and fila[3] is False
+    assert informe3.comparacion("combinada:saludable").disponible is False
+    almacen.cerrar()
+
+
+def test_otro_conjunto_de_tiendas_no_es_fiable(tmp_path):
+    informe, almacen = _ejecutar_en(tmp_path, AHORA, habitual=False)
+    almacen.cerrar()
+    assert informe.cestas_fiables and not any(informe.cestas_fiables.values())
 
 
 def test_total_guardado_no_incluye_lo_que_ya_hay_en_casa(tmp_path):
-    informe, almacen = _ejecutar_en(tmp_path, datetime(2026, 12, 1, 9, 0), en_casa=["Hummus"])
-    (fecha, total, n), = almacen.totales_anteriores("combinada", "barata", "2026-12-02")
+    informe, almacen = _ejecutar_en(tmp_path, AHORA, en_casa=["Hummus"])
+    proceso.guardar_totales(informe, almacen)
+    (fecha, total, ids, fiable), = _filas(almacen, "combinada", "barata")
     almacen.cerrar()
-    assert n == len(informe.cestas.combinada["barata"].lineas)
-    assert all(o.producto_id != 3 for o in informe.cestas.combinada["barata"].lineas)
+    assert fiable is True and "3" not in ids.split(",")
+    assert total == informe.cestas.combinada["barata"].total
+
+
+def test_main_guarda_los_totales_tras_escribir_las_salidas(main_falso, tmp_path):
+    lista, _, usadas = main_falso
+    usadas["rotas"] = set()
+    assert proceso.main(["--lista", str(lista), "--sin-abrir"]) == 0
+    almacen = Almacen(tmp_path / "datos" / "comparador.sqlite")
+    filas = almacen.totales_anteriores("combinada", "saludable", (date.today() + timedelta(days=1)).isoformat())
+    almacen.cerrar()
+    assert len(filas) == 1 and filas[0][3] is True
+
+
+def test_main_con_tiendas_a_mano_guarda_como_no_fiable(main_falso, tmp_path):
+    lista, _, usadas = main_falso
+    usadas["rotas"] = set()
+    assert proceso.main(["--lista", str(lista), "--tiendas", "dia,condis", "--sin-abrir"]) == 0
+    almacen = Almacen(tmp_path / "datos" / "comparador.sqlite")
+    filas = almacen.totales_anteriores("combinada", "saludable", (date.today() + timedelta(days=1)).isoformat())
+    almacen.cerrar()
+    assert len(filas) == 1 and filas[0][3] is False
+
+
+def test_main_no_guarda_totales_si_fallan_las_salidas(main_falso, tmp_path, monkeypatch):
+    lista, _, usadas = main_falso
+    usadas["rotas"] = set()
+
+    def falla(*a, **k):
+        raise OSError("disco lleno")
+    monkeypatch.setattr(proceso, "escribir_salidas", falla)
+    with pytest.raises(OSError):
+        proceso.main(["--lista", str(lista), "--sin-abrir"])
+    almacen = Almacen(tmp_path / "datos" / "comparador.sqlite")
+    assert almacen.totales_anteriores("combinada", "saludable", (date.today() + timedelta(days=1)).isoformat()) == []
+    almacen.cerrar()

@@ -24,6 +24,7 @@ from comparador.cestas import (
 )
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
+from comparador.historico import ids_texto
 from comparador.lista import cargar_pesos, leer_lista, marcar_en_casa
 from comparador.modelo import Articulo, ProductoLista
 from comparador.rutas import dir_datos
@@ -162,14 +163,17 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
              progreso: Callable[[str], None] | None = print,
              estadisticas: Estadisticas | None = None,
              ahora: datetime | None = None,
-             en_casa: list[str] | None = None) -> Informe:
+             en_casa: list[str] | None = None,
+             conjunto_habitual: bool = True) -> Informe:
     """Todo el proceso sin navegador: devuelve el informe para la página y el CSV.
 
     `buscar_off(ean, nombre, almacen) -> (ingredientes, fuente)` permite sustituir
     Open Food Facts en los tests; `progreso` recibe líneas de texto para mostrar;
     `estadisticas`, si se da, se rellena con los recuentos de la ejecución;
     `ahora` inyecta el reloj (por defecto, la hora actual); `en_casa` marca productos
-    como «ya los tengo» solo en esta ejecución (se buscan, pero no entran en las cestas).
+    como «ya los tengo» solo en esta ejecución (se buscan, pero no entran en las cestas);
+    `conjunto_habitual=False` (tiendas distintas de las de ajustes.toml) marca la ejecución
+    como no comparable con las semanas anteriores. Los totales se guardan con `guardar_totales`.
     """
     ahora = ahora or datetime.now()
     est = estadisticas if estadisticas is not None else Estadisticas()
@@ -265,28 +269,57 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas,
                               tiendas_con_coche=con_coche)
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
-    historial = _guardar_totales(cestas, almacen, ahora.date().isoformat())
+    historial, fiables = _leer_historial(cestas, almacen, ahora.date().isoformat(), antiguos,
+                                         consulta.fallidas, conjunto_habitual)
     return Informe(
         fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
         fallidas=dict(consulta.fallidas), productos=productos, opciones=opciones,
         cestas=cestas, no_encontrados=[p.id for p in productos if p.id not in con_opcion],
         basicos=basicos, avisos=list(consulta.avisos) + avisos_en_casa, articulos_antiguos=antiguos,
-        alertas=alertas, historial_cestas=historial,
+        alertas=alertas, historial_cestas=historial, cestas_fiables=fiables,
     )
 
 
-def _guardar_totales(cestas, almacen: Almacen, fecha: str) -> dict:
-    """Lee los totales anteriores de cada cesta elegible y guarda los de hoy (el del día se reemplaza)."""
+def _clave_modo(clave: str, modo: str) -> str:
+    return f"{clave}:{modo}"
+
+
+def _cesta_de(cestas, clave: str, modo: str):
+    origen = cestas.combinada if clave == "combinada" else cestas.por_tienda.get(clave, {})
+    return origen.get(modo)
+
+
+def _leer_historial(cestas, almacen: Almacen, fecha: str, antiguos: set, fallidas: dict,
+                    conjunto_habitual: bool) -> tuple[dict, dict]:
+    """(totales anteriores, si el total de hoy es comparable) por cesta elegible con líneas.
+
+    Es comparable solo si no ha fallado ninguna tienda, la cesta no usa precios antiguos y
+    las tiendas son las habituales (sin `--tiendas`).
+    """
     historial: dict[str, list] = {}
+    fiables: dict[str, bool] = {}
     for clave, _ in cestas.elegibles():
-        origen = cestas.combinada if clave == "combinada" else cestas.por_tienda.get(clave, {})
         for modo in MODOS:
-            cesta = origen.get(modo)
+            cesta = _cesta_de(cestas, clave, modo)
             if cesta is None or not cesta.lineas:  # sin nada comprable el total no dice nada
                 continue
-            historial[f"{clave}:{modo}"] = almacen.totales_anteriores(clave, modo, fecha)
-            almacen.guardar_total_cesta(fecha, clave, modo, cesta.total, len(cesta.lineas))
-    return historial
+            k = _clave_modo(clave, modo)
+            historial[k] = almacen.totales_anteriores(clave, modo, fecha)
+            fiables[k] = (not fallidas and conjunto_habitual and not any(
+                (o.tienda, o.articulo.id_tienda) in antiguos for o in cesta.lineas))
+    return historial, fiables
+
+
+def guardar_totales(informe: Informe, almacen: Almacen) -> None:
+    """Guarda el total de hoy de cada cesta (el del mismo día se reemplaza, salvo que una
+    ejecución no fiable pise a una fiable). Se llama cuando las salidas ya están escritas."""
+    for k, fiable in informe.cestas_fiables.items():
+        clave, modo = k.split(":")
+        cesta = _cesta_de(informe.cestas, clave, modo)
+        if cesta is not None:
+            almacen.guardar_total_cesta(
+                informe.fecha, clave, modo, cesta.total,
+                ids_texto(o.producto_id for o in cesta.lineas), fiable=fiable)
 
 
 def escribir_salidas(informe: Informe, directorio: Path,
@@ -431,9 +464,11 @@ def main(argv: list[str] | None = None,
                 return 1
             informe = ejecutar(args.lista, tiendas, almacen, ajustes, args.refrescar,
                                contexto=contexto, estadisticas=est,
+                               conjunto_habitual=not args.tiendas,
                                en_casa=[n for n in (args.en_casa or "").split(",") if n.strip()])
             # Se escribe antes de cerrar el navegador: un fallo al cerrar no la pierde.
             salidas = escribir_salidas(informe, DIR_SALIDAS)
+            guardar_totales(informe, almacen)  # solo con las salidas ya escritas
     except Exception as exc:
         if salidas is None:
             raise

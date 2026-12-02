@@ -156,7 +156,8 @@ def test_mensaje_incluye_la_comparacion_con_la_semana_pasada():
     informe = informe_ejemplo()
     cesta = informe.cestas.combinada["saludable"]
     informe.historial_cestas = {
-        "combinada:saludable": [("2026-11-24", round(cesta.total - 3.2, 2), len(cesta.lineas))]}
+        "combinada:saludable": [("2026-11-24", round(cesta.total - 3.2, 2),
+                                 ",".join(str(o.producto_id) for o in sorted(cesta.lineas, key=lambda o: o.producto_id)), True)]}
     texto = semanal.mensaje_aviso(informe)[1]
     assert "(+3,20 € que la semana pasada)" in texto
     assert texto.index("+3,20") < texto.index("bajada")
@@ -165,5 +166,14 @@ def test_mensaje_incluye_la_comparacion_con_la_semana_pasada():
 def test_mensaje_sin_historial_no_cambia():
     informe = informe_ejemplo()
     assert "que la semana" not in semanal.mensaje_aviso(informe)[1]
-    informe.historial_cestas = {"combinada:saludable": [("2026-11-30", 1.0, 1)]}  # hace 1 día
+    informe.historial_cestas = {"combinada:saludable": [("2026-11-30", 1.0, "1", True)]}  # hace 1 día
     assert "que la semana" not in semanal.mensaje_aviso(informe)[1]
+
+
+def test_mensaje_con_ejecucion_no_fiable_no_da_cifra():
+    informe = informe_ejemplo()
+    informe.historial_cestas = {"combinada:saludable": [("2026-11-24", 40.0, "1,2", True)]}
+    informe.cestas_fiables = {"combinada:saludable": False}
+    texto = semanal.mensaje_aviso(informe)[1]
+    assert "(comparación no disponible: hoy faltan tiendas)" in texto
+    assert "que la semana" not in texto
