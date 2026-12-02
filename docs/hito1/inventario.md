@@ -142,3 +142,16 @@ Observaciones sobre el acoplamiento:
 6. **DOM-06** tests de regresión: mover o duplicar los 507 tests de dominio apuntando a `nucleo`, con la config cargada por un fixture común; mantener el test guardián de imports.
 
 **Se queda fuera del núcleo:** `almacen`, `rutas`, `proceso`, `semanal`, `salida`, `tiendas/*`, `salud/open_food_facts`, `web/*` y la lectura de `lista.csv`/`ajustes.toml`.
+
+## 5. Estado de la extracción y ruido pendiente (actualizado tras DOM-03 y DOM-04)
+
+Extraído a `nucleo/`: `modelo`, `formatos` (DOM-01), `emparejar` (DOM-02, con `ReglasEmparejamiento` inyectable), `ofertas`, `historico`, `alertas` (DOM-04, se hizo antes que DOM-03 porque `costes` depende de `ofertas`), `cupones` y `costes` (DOM-03). Los módulos de `comparador/` son reexportaciones o adaptadores con la misma API.
+
+Patrón de config: el núcleo recibe datos y el adaptador lee el disco. `cupones_desde_texto(texto, nombre)` y `reglas_vida_desde_filas(filas)` están en el núcleo; `cargar_cupones`, `crear_si_falta`, `EJEMPLO` y `cargar_vida_util` quedan en `comparador/`. El guardián permite `csv` en el núcleo porque solo interpreta texto ya leído (sin `open` ni `pathlib`).
+
+Ruido que queda:
+- `CONTENEDORES` (palabras de envase de la lista) vive en `nucleo.costes`, pero lo importa `comparador/lista.py` (que sigue sin extraer): es un dato de unidades, mejor en un módulo propio de unidades.
+- Las reexportaciones usan `import *` y algún privado explícito: `cestas.py` importa `_norm` de costes y `proceso.py` importa `_norm` de cupones. Hay tres `_norm` casi iguales (emparejar `normalizar`, costes `_norm`, cupones `_norm`) con comportamientos algo distintos (cupones colapsa símbolos; costes solo quita acentos). No se unifican para no cambiar comportamiento.
+- `nucleo.costes` aún usa `Cupon` de `nucleo.cupones`: el núcleo de costes depende de cupones.
+- `EstadoCupon` (presentación de resultado) vive en `nucleo.cupones`; lo consume `web/generar.py`.
+- Siguen en `comparador/` y pendientes (DOM-05): `cestas` (lee `recetas.yaml` y `transformaciones.csv`, depende de `salud.valorar` y de `emparejar.candidatos` con reglas por defecto) y `lista`.

@@ -7,7 +7,8 @@ import pytest
 
 RAIZ_NUCLEO = Path(__file__).resolve().parent.parent / "nucleo"
 PROHIBIDOS = {"comparador", "sqlite3", "playwright", "pathlib", "jinja2", "markupsafe",
-              "os", "subprocess", "urllib", "yaml", "tomllib", "csv", "webbrowser"}
+              "os", "subprocess", "urllib", "yaml", "tomllib", "webbrowser"}
+# `csv` se permite: solo interpreta texto ya leído (`csv.reader` sobre cadenas), sin tocar disco.
 
 
 def _importados(ruta: Path) -> set[str]:
@@ -103,3 +104,28 @@ def test_modulos_puros_reexportados(modulo, nombres):
     nuevo = importlib.import_module(f"nucleo.{modulo}")
     for nombre in nombres:
         assert getattr(viejo, nombre) is getattr(nuevo, nombre)
+
+
+def test_cupones_y_vida_util_se_construyen_desde_datos_sin_disco():
+    from nucleo.costes import reglas_vida_desde_filas, vida_util_para
+    from nucleo.cupones import cupones_desde_texto
+
+    texto = ("tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas\n"
+             "dia,Tomate,,porcentaje,20,,,,no,\n"
+             "dia,Tomate,,porcentaje,500,,,,no,\n")
+    cupones, avisos = cupones_desde_texto(texto, "x.csv")
+    assert [c.tipo for c in cupones] == ["porcentaje"]
+    assert len(avisos) == 1 and "x.csv, línea 3" in avisos[0]
+    tabla = reglas_vida_desde_filas([{"palabra": "Tomate", "semanas": "2", "prioridad": "5"}])
+    assert vida_util_para(None, None, "Tomate pera", tabla) == 2.0
+    assert vida_util_para(None, None, "Pan", tabla) == 1.0
+
+
+def test_costes_y_cupones_reexportados():
+    import comparador.costes as vc, comparador.cupones as vq
+    import nucleo.costes as nc, nucleo.cupones as nq
+    for n in ("Coste", "coste_semana", "cantidad_envase", "redondear", "vida_util_para",
+              "ReglaVida", "CONTENEDORES", "_norm"):
+        assert getattr(vc, n) is getattr(nc, n)
+    for n in ("Cupon", "EstadoCupon", "CABECERA", "casa_con", "motivo_no_vigente"):
+        assert getattr(vq, n) is getattr(nq, n)
