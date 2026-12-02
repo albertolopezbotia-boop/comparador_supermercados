@@ -53,3 +53,30 @@ a mano en esa ventana; el programa espera y sigue solo.
 
 Los cambios que hagas en la página de resultados (cesta, cantidades, elecciones) se guardan
 en el propio navegador.
+
+## Tarea semanal
+
+Cada domingo a las 18:00 Windows puede ejecutar el comparador con `lista.csv` sin que
+tengas que lanzarlo: genera la página y el CSV en `salidas/`, la abre al terminar, deja un
+log en `%LOCALAPPDATA%\comparador_super\logs\semanal_AAAA-MM-DD.log` (se conservan los
+últimos 12) y muestra un aviso de Windows con el total de la cesta combinada más sana y el
+número de bajadas de precio. Si el aviso falla, solo queda anotado en el log.
+
+Registrar la tarea (por usuario, sin contraseña ni administrador; solo se ejecuta con la
+sesión iniciada, porque el navegador es visible):
+
+```
+powershell -File scripts\registrar_tarea.ps1                         # domingo 18:00
+powershell -File scripts\registrar_tarea.ps1 -Dia Saturday -Hora 10:30
+powershell -File scripts\registrar_tarea.ps1 -WhatIf                 # solo muestra qué haría
+powershell -File scripts\quitar_tarea.ps1                            # la elimina
+```
+
+Prueba manual sin esperar al domingo: `powershell -File scripts\tarea_semanal.ps1`
+(o `.venv\Scripts\python -m comparador.semanal --abrir`).
+
+Si una tienda pide verificación anti-robot y no hay nadie delante, el programa espera
+2 minutos (`espera_verificacion_s`); si nadie la resuelve, esa tienda se marca como fallida
+y la página se genera igualmente con el aviso, como en una ejecución normal. Si el PC está
+bloqueado o apagado a esa hora, la tarea se lanza en cuanto sea posible con la sesión
+iniciada.

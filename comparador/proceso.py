@@ -355,12 +355,16 @@ def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
     return lineas
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None,
+         al_terminar: Callable[[Informe, Path], None] | None = None) -> int:
     """0 si se generó la página con al menos una tienda con cesta (no solo ofertas).
 
     1 si no se pueden leer los ajustes o la lista, si no arranca el navegador o si
     no funcionó ninguna tienda con cesta (la página se escribe igualmente);
     2 si se piden tiendas desconocidas.
+
+    `al_terminar(informe, ruta_html)`, si se da, se llama al escribir la página
+    (lo usa la tarea semanal para el aviso).
     """
     inicio = time.monotonic()
     args = _argumentos(argv)
@@ -406,6 +410,8 @@ def main(argv: list[str] | None = None) -> int:
         almacen.cerrar()
 
     html, csv = salidas
+    if al_terminar is not None:
+        al_terminar(informe, html)
     if not args.sin_abrir:
         webbrowser.open(html.resolve().as_uri())
     for linea in _resumen(informe, tiendas, html, csv, est, time.monotonic() - inicio):

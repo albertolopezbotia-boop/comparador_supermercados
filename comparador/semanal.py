@@ -1,0 +1,140 @@
+"""Tarea semanal: ejecuta el comparador, deja un log y avisa con un toast de Windows.
+
+`python -m comparador.semanal [--abrir] [opciones de python -m comparador]`.
+El aviso y el proceso son inyectables para probarlo sin navegador ni PowerShell.
+"""
+
+import contextlib
+import os
+import subprocess
+import sys
+import webbrowser
+from datetime import date
+from pathlib import Path
+from typing import Callable
+
+from comparador import proceso
+from comparador.rutas import dir_datos
+from comparador.web.generar import Informe
+
+LOGS_A_CONSERVAR = 12
+TITULO = "Comparador semanal"
+
+# Los textos llegan por variables de entorno: nunca se escriben dentro del script.
+_SCRIPT_TOAST = r"""
+$ErrorActionPreference = 'Stop'
+[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
+[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
+$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$nodos = $xml.GetElementsByTagName('text')
+$nodos.Item(0).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TITULO)) | Out-Null
+$nodos.Item(1).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TEXTO)) | Out-Null
+$aviso = [Windows.UI.Notifications.ToastNotification]::new($xml)
+$id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($aviso)
+"""
+
+
+def _eur(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",") + " €"
+
+
+def mensaje_aviso(informe: Informe) -> tuple[str, str]:
+    """(título, texto): total de la cesta combinada más sana y número de bajadas."""
+    cesta = (informe.cestas.combinada.get("saludable")
+             or next(iter(informe.cestas.combinada.values()), None))
+    bajadas = sum(1 for lista in informe.alertas.values() for a in lista if a.tipo == "bajada")
+    total = f"Cesta combinada (más sana): {_eur(cesta.total)}" if cesta else "Sin cesta combinada"
+    if bajadas == 0:
+        precios = "Sin bajadas de precio"
+    else:
+        precios = f"{bajadas} bajada{'s' if bajadas != 1 else ''} de precio"
+    return TITULO, f"{total}. {precios}."
+
+
+def notificar_windows(titulo: str, texto: str) -> None:
+    """Toast de Windows con PowerShell y las API WinRT integradas. Lanza si falla."""
+    entorno = {**os.environ, "COMPARADOR_TOAST_TITULO": titulo,
+               "COMPARADOR_TOAST_TEXTO": texto}
+    resultado = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _SCRIPT_TOAST],
+        env=entorno, capture_output=True, text=True, timeout=60, check=False)
+    if resultado.returncode != 0:
+        raise OSError(f"PowerShell devolvió {resultado.returncode}: {resultado.stderr.strip()}")
+
+
+def rotar_logs(directorio: Path, conservar: int = LOGS_A_CONSERVAR) -> None:
+    """Borra los `semanal_*.log` más antiguos, dejando los `conservar` últimos."""
+    logs = sorted(Path(directorio).glob("semanal_*.log"))
+    for viejo in logs[:max(0, len(logs) - conservar)]:
+        viejo.unlink(missing_ok=True)
+
+
+class _Duplicado:
+    """Escribe a la vez en la consola y en el log."""
+
+    def __init__(self, *destinos):
+        self.destinos = destinos
+
+    def write(self, texto):
+        for d in self.destinos:
+            try:
+                d.write(texto)
+            except (OSError, ValueError, UnicodeError):
+                pass
+        return len(texto)
+
+    def flush(self):
+        for d in self.destinos:
+            try:
+                d.flush()
+            except (OSError, ValueError):
+                pass
+
+
+def ejecutar_semanal(argv: list[str] | None = None, *,
+                     notificador: Callable[[str, str], None] = notificar_windows,
+                     principal: Callable = proceso.main,
+                     dir_logs: Path | None = None, hoy: str | None = None,
+                     abrir_pagina: Callable[[str], object] = webbrowser.open) -> int:
+    """Devuelve el código de salida de `principal`. `--abrir` abre la página al final."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    abrir = "--abrir" in argv
+    argv = [a for a in argv if a != "--abrir"]
+    dir_logs = Path(dir_logs) if dir_logs else dir_datos() / "logs"
+    dir_logs.mkdir(parents=True, exist_ok=True)
+    ruta_log = dir_logs / f"semanal_{hoy or date.today().isoformat()}.log"
+    capturado: list[tuple[Informe, Path]] = []
+    codigo = 1
+    with open(ruta_log, "a", encoding="utf-8") as log:
+        duplicado = _Duplicado(sys.stdout, log)
+        with contextlib.redirect_stdout(duplicado):
+            try:
+                codigo = principal(["--sin-abrir", *argv],
+                                   al_terminar=lambda i, h: capturado.append((i, h)))
+            except Exception as exc:
+                print(f"Error en la tarea semanal: {exc!r}")
+                codigo = 1
+            print(f"Código de salida: {codigo}")
+            if capturado:
+                informe, html = capturado[0]
+                titulo, texto = mensaje_aviso(informe)
+                try:
+                    notificador(titulo, texto)
+                except Exception as exc:
+                    print(f"No se pudo mostrar el aviso de Windows: {exc}")
+                if abrir:
+                    try:
+                        abrir_pagina(Path(html).resolve().as_uri())
+                    except Exception as exc:
+                        print(f"No se pudo abrir la página: {exc}")
+    rotar_logs(dir_logs)
+    return codigo
+
+
+def main(argv: list[str] | None = None) -> int:
+    return ejecutar_semanal(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

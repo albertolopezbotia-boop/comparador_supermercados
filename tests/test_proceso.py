@@ -250,6 +250,15 @@ def test_main_genera_y_abre_la_pagina(main_falso, tmp_path, capsys):
     assert "Tiempo total" in salida and "condis" in salida and "sin conexión" in salida
 
 
+def test_main_llama_a_al_terminar_con_informe_y_pagina(main_falso):
+    lista, _, _ = main_falso
+    recibido = []
+    codigo = proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"],
+                          al_terminar=lambda informe, html: recibido.append((informe, html)))
+    assert codigo == 0
+    assert recibido[0][0].fecha == date.today().isoformat() and recibido[0][1].exists()
+
+
 def test_main_sin_abrir(main_falso):
     lista, abiertas, _ = main_falso
     assert proceso.main(["--lista", str(lista), "--tiendas", "dia", "--sin-abrir"]) == 0
