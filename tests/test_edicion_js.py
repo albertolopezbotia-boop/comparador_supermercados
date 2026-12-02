@@ -10,6 +10,7 @@ import pytest
 
 from comparador.cestas import Opcion, construir_cestas
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
+from comparador.cupones import Cupon
 from comparador.lista import cargar_pesos
 from comparador.modelo import Cantidad, ProductoLista
 from comparador.salud.valorar import Valoracion
@@ -33,39 +34,48 @@ PRODUCTOS = [
 
 
 def _op(pid, tienda, nombre, precio, contenido, formato="", tipo="normal", oferta=None,
-        prep=None):
+        prep=None, cupon=None):
     p = next(x for x in PRODUCTOS if x.id == pid)
     a = articulo(tienda, nombre, precio, formato=formato, contenido=contenido, oferta=oferta)
     vida = vida_util_para(p.seccion, a.categoria, a.nombre, REGLAS)
-    coste = coste_semana(p.cantidad, a, vida, PESOS, p.unidad_lista)
-    return Opcion(pid, tienda, a, tipo, coste, Valoracion(10, "verde", []), prep)
+    coste = coste_semana(p.cantidad, a, vida, PESOS, p.unidad_lista, cupon=cupon)
+    return Opcion(pid, tienda, a, tipo, coste, Valoracion(10, "verde", []), prep, cupon=cupon)
 
 
-def _informe() -> Informe:
+def _cup(producto, tipo, valor, minimo=None, unidades=1, pago=1.0):
+    return Cupon(2, "dia", producto, "", tipo, float(valor), unidades, pago, minimo)
+
+
+def _informe(cupones=False, vale=None) -> Informe:
+    c_yogur = _cup("Yogur natural", "nxm", 3, unidades=3, pago=2.0) if cupones else None
+    c_bebida = _cup("Bebida de avena", "euros_unidad", 0.5, minimo=3) if cupones else None
+    c_parm = _cup("Parmesano rallado", "porcentaje", 25) if cupones else None
     opciones = [
-        _op(1, "dia", "Yogur natural pack 4 x 125 g", 1.20, Cantidad(500, "g")),
+        _op(1, "dia", "Yogur natural pack 4 x 125 g", 1.20, Cantidad(500, "g"), cupon=c_yogur),
         _op(1, "condis", "Yogur Condis pack 4 x 125 g", 1.50, Cantidad(500, "g")),
-        _op(2, "dia", "Parmesano rallado", 1.50, Cantidad(100, "g")),
+        _op(2, "dia", "Parmesano rallado", 1.50, Cantidad(100, "g"), cupon=c_parm),
         _op(2, "condis", "Parmesano rallado Condis", 1.90, Cantidad(100, "g")),
         _op(2, "dia", "Parmesano en cuña", 4.00, Cantidad(250, "g"), tipo="tm7",
             prep="Rallar la cuña en el TM7."),
         _op(2, "condis", "Parmesano cuña Condis", 4.50, Cantidad(250, "g"), tipo="tm7",
             prep="Rallar la cuña Condis en el TM7."),
-        _op(3, "dia", "Bebida de avena 1 L", 2.00, Cantidad(1000, "ml"), oferta="2ª unidad 50%"),
+        _op(3, "dia", "Bebida de avena 1 L", 2.00, Cantidad(1000, "ml"), oferta="2ª unidad 50%",
+            cupon=c_bebida),
         _op(3, "condis", "Bebida de avena Condis 1 L", 2.40, Cantidad(1000, "ml")),
     ]
     return Informe(
         fecha="2026-12-01", tiendas=["dia", "condis"], fallidas={}, productos=PRODUCTOS,
-        opciones=opciones, cestas=construir_cestas(PRODUCTOS, opciones, set()),
+        opciones=opciones, cestas=construir_cestas(PRODUCTOS, opciones, set(),
+                                                   vales=[vale] if vale else []),
         no_encontrados=[], basicos=[], avisos=[], articulos_antiguos=set())
 
 
-def esperado(pid, tienda, nombre, cantidad):
+def esperado(pid, tienda, nombre, cantidad, cupones=False):
     p = next(x for x in PRODUCTOS if x.id == pid)
-    o = next(o for o in _informe().opciones
+    o = next(o for o in _informe(cupones).opciones
              if o.producto_id == pid and o.tienda == tienda and o.articulo.nombre == nombre)
     vida = vida_util_para(p.seccion, o.articulo.categoria, o.articulo.nombre, REGLAS)
-    return coste_semana(cantidad, o.articulo, vida, PESOS, p.unidad_lista)
+    return coste_semana(cantidad, o.articulo, vida, PESOS, p.unidad_lista, cupon=o.cupon)
 
 
 @pytest.fixture
@@ -407,3 +417,115 @@ def test_la_frase_semanal_se_marca_con_la_lista_original_al_editar(tmp_path):
     finally:
         navegador.close()
         pw.stop()
+
+
+# --- Cupones manuales: la edición recalcula igual que coste_semana ------------------------
+
+@pytest.fixture
+def pagina_cupones(tmp_path):
+    informe = _informe(cupones=True)
+    ruta = generar_pagina(informe, tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    with sync_api.sync_playwright() as pw:
+        try:
+            navegador = pw.chromium.launch()
+        except Exception as e:
+            pytest.skip(f"Chromium no disponible: {e}")
+        page = navegador.new_page()
+        page.set_default_timeout(3000)
+        errores = []
+        page.on("pageerror", lambda e: errores.append(str(e)))
+        page.goto(ruta.as_uri())
+        page.click('.tabbar a[data-v="lista"]')
+        yield page
+        assert errores == []
+        navegador.close()
+
+
+def test_los_importes_iniciales_incluyen_el_cupon(pagina_cupones):
+    for pid, nombre, cant in ((1, "Yogur natural pack 4 x 125 g", 8), (2, "Parmesano rallado", 200)):
+        unidad = next(p for p in PRODUCTOS if p.id == pid).cantidad.unidad
+        c = esperado(pid, "dia", nombre, Cantidad(cant, unidad), cupones=True)
+        assert c.cupon is not None
+        assert importe(pagina_cupones, pid) == euros(c.importe)
+        assert "cupón manual" in linea(pagina_cupones, pid).inner_text()
+
+
+def test_cupon_con_minimo_se_recalcula_al_cambiar_la_cantidad(pagina_cupones):
+    vistos = set()
+    for pulsaciones, qty in ((-1, 1), (1, 2), (1, 3), (1, 4)):
+        accion = "mas" if pulsaciones > 0 else "menos"
+        linea(pagina_cupones, 3).locator(f'[data-accion="{accion}"]').click()
+        c = esperado(3, "dia", "Bebida de avena 1 L", Cantidad(qty, "ud"), cupones=True)
+        vistos.add(c.cupon is not None)
+        assert importe(pagina_cupones, 3) == euros(c.importe), qty
+        assert linea(pagina_cupones, 3).get_attribute("data-envases") == str(c.envases)
+    assert vistos == {True, False}  # con 1 y 2 envases no llega al mínimo de 3
+
+
+def test_cupon_nxm_compra_de_mas_igual_que_coste_semana(pagina_cupones):
+    for _ in range(3):  # 8 -> 5 unidades
+        linea(pagina_cupones, 1).locator('[data-accion="menos"]').click()
+    for qty in (5, 4, 12, 13):
+        while True:
+            actual = float(linea(pagina_cupones, 1).locator("[data-cantidad]").inner_text().split()[0])
+            if actual == qty:
+                break
+            linea(pagina_cupones, 1).locator(
+                f'[data-accion="{"mas" if actual < qty else "menos"}"]').click()
+        c = esperado(1, "dia", "Yogur natural pack 4 x 125 g", Cantidad(qty, "ud"), cupones=True)
+        assert importe(pagina_cupones, 1) == euros(c.importe), qty
+        assert linea(pagina_cupones, 1).get_attribute("data-envases") == str(c.envases), qty
+
+
+def test_cupon_porcentaje_en_gramos(pagina_cupones):
+    for _ in range(2):
+        linea(pagina_cupones, 2).locator('[data-accion="mas"]').click()  # 200 -> 300 g
+    c = esperado(2, "dia", "Parmesano rallado", Cantidad(300, "g"), cupones=True)
+    assert importe(pagina_cupones, 2) == euros(c.importe) and c.descuento_cupon > 0
+
+
+def test_cambiar_a_otra_opcion_sin_cupon_quita_el_descuento(pagina_cupones):
+    pagina_cupones.click('.tabbar a[data-v="cestas"]')
+    pagina_cupones.click('.seg.cestas [data-clave="combinada"]')
+    pagina_cupones.click('.tabbar a[data-v="lista"]')
+    comb = pagina_cupones.locator('#lista [data-cesta="combinada:barata"]')
+    condis = pagina_cupones.evaluate("""() => JSON.parse(document.getElementById('datos').textContent)
+        .productos.find(p => p.id === 3).opciones.find(o => o.tienda === 'condis').id""")
+    comb.locator('li[data-producto="3"] select[data-accion="cambiar"]').select_option(condis)
+    c = esperado(3, "condis", "Bebida de avena Condis 1 L", Cantidad(2, "ud"), cupones=True)
+    assert comb.locator('li[data-producto="3"] .r').inner_text() == euros(c.importe)
+    assert "cupón manual" not in comb.locator('li[data-producto="3"]').inner_text()
+
+
+def _con_vale(tmp_path):
+    sin = _informe(cupones=True).cestas.por_tienda["dia"]["barata"].total
+    vale = _cup("", "importe_fijo", 3, minimo=sin)
+    informe = _informe(cupones=True, vale=vale)
+    ruta = generar_pagina(informe, tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    return informe, sin, ruta
+
+
+def test_vale_de_cesta_se_recalcula_con_el_subtotal(tmp_path):
+    informe, sin, ruta = _con_vale(tmp_path)
+    with sync_api.sync_playwright() as pw:
+        try:
+            navegador = pw.chromium.launch()
+        except Exception as e:
+            pytest.skip(f"Chromium no disponible: {e}")
+        page = navegador.new_page()
+        page.set_default_timeout(3000)
+        errores = []
+        page.on("pageerror", lambda e: errores.append(str(e)))
+        page.goto(ruta.as_uri())
+        page.click('.tabbar a[data-v="lista"]')
+        assert informe.cestas.por_tienda["dia"]["barata"].total == round(sin - 3, 2)
+        assert total(page) == euros(round(sin - 3, 2))
+        assert panel(page).locator(".card[data-tienda='dia'] .vale").count() == 1
+        imp = euros_n(importe(page, 1))
+        linea(page, 1).locator('[data-accion="quitar"]').click()  # el subtotal ya no llega
+        assert panel(page).locator(".card[data-tienda='dia'] .vale").count() == 0
+        assert total(page) == euros(round(sin - imp, 2))
+        panel(page).locator("[data-deshacer]").click()
+        assert total(page) == euros(round(sin - 3, 2))
+        assert errores == []
+        navegador.close()

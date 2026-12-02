@@ -24,7 +24,7 @@
   function techo(x){return Math.ceil(Number(x.toFixed(9)))}
 
   function coste(o,p,qty){
-    if(qty===p.cantidad.valor)return {envases:o.envases,importe:o.importe};
+    if(qty===p.cantidad.valor)return {envases:o.envases,importe:o.importe,cupon:!!o.cupon_aplicado};
     if(o.tipo==='casera'){
       if(o.lote){var l=Math.max(1,techo(qty/o.lote.rendimiento));return {envases:l,importe:redondear(l*o.lote.coste)}}
       var f=qty/p.cantidad.valor;
@@ -32,22 +32,67 @@
     }
     if(o.al_peso){
       if(p.cantidad.unidad!=='g')return {envases:1,importe:redondear(o.precio)};
-      return {envases:1,importe:redondear(qty/1000*o.precio)};
+      var ip=redondear(qty/1000*o.precio),cp=o.cupon;
+      if(cp&&cp.tipo==='porcentaje')return {envases:1,importe:redondear(ip*(1-cp.valor/100)),cupon:true};
+      return {envases:1,importe:ip};
     }
     var c=o.por_envase;
     if(c==null||!(c>0)||qty<=0)return {envases:1,importe:redondear(o.precio)};
-    var n=Math.max(1,techo(qty/c)),precio=o.precio,of=o.oferta,env=n,imp=n*precio;
+    var n=Math.max(1,techo(qty/c)),precio=o.precio,of=o.oferta,env=n,imp=n*precio,activa=false;
     if(of){
       if(of.tipo==='descuento_unidad'){
         imp=of.descuento>precio?0:n*(precio-of.descuento);
+        activa=of.descuento<=precio;
       }else if(of.tipo==='multiunidad'){
         var m=Math.max(n,of.unidades),semanas=m*c/qty;
         if(!(n<of.unidades&&semanas>o.vida_util_semanas)){
           env=m;imp=Math.floor(m/of.unidades)*of.pago*precio+(m%of.unidades)*precio;
+          activa=true;
         }
       }
     }
-    return {envases:env,importe:redondear(imp)};
+    var cu=o.cupon,conCupon=false;
+    if(cu&&cu.tipo!=='importe_fijo'){
+      // cupón manual sobre el precio que deja la oferta del estante (espejo de _aplicar_cupon)
+      var grupo=cu.tipo==='nxm'||cu.tipo==='segunda_pct',
+          min=Math.max(grupo?cu.unidades:1,Math.ceil(cu.minimo||0)),mm=env,base=imp,ok=true;
+      if(env<min){
+        if(!grupo)ok=false;
+        else if(min*c/qty>o.vida_util_semanas)ok=false;
+        else{mm=min;base=importeDe(o,of,activa,mm)}
+      }
+      if(ok){
+        var pu=base/mm,nuevo;
+        if(cu.tipo==='porcentaje')nuevo=base*(1-cu.valor/100);
+        else if(cu.tipo==='euros_unidad')nuevo=mm*Math.max(0,pu-cu.valor);
+        else if(cu.tipo==='nxm')nuevo=base-Math.floor(mm/cu.unidades)*(cu.unidades-cu.pago)*pu;
+        else nuevo=base-Math.floor(mm/2)*(cu.valor/100)*pu;
+        nuevo=Math.max(0,nuevo);
+        if(redondear(base-nuevo)>0){env=mm;imp=nuevo;conCupon=true}
+      }
+    }
+    return {envases:env,importe:redondear(imp),cupon:conCupon};
+  }
+  function importeDe(o,of,activa,k){
+    var precio=o.precio;
+    if(of&&activa){
+      if(of.tipo==='multiunidad')return Math.floor(k/of.unidades)*of.pago*precio+(k%of.unidades)*precio;
+      if(of.tipo==='descuento_unidad')return k*Math.max(0,precio-of.descuento);
+    }
+    return k*precio;
+  }
+
+  // Vales de cesta (importe_fijo): se restan del subtotal de su tienda si llega al mínimo.
+  function vales(t,sub){
+    var res=[],resto=sub;
+    ((D.vales||{})[t]||[]).forEach(function(v){
+      var r=redondear(resto);
+      if(sub>0&&sub>=(v.minimo||0)&&r>0){
+        var imp=redondear(Math.min(v.valor,r));
+        res.push({importe:imp,texto:v.texto});resto=redondear(resto-imp);
+      }
+    });
+    return res;
   }
 
   // --- Formato ------------------------------------------------------------------------------
@@ -152,6 +197,7 @@
     var nota='('+p.nombre;
     if(o.antiguo)nota+=', precio antiguo '+o.antiguo;
     if(o.tipo!=='normal')nota+=', hay que prepararlo';
+    if(l.coste.cupon)nota+=', cupón manual';
     etq.appendChild(el('small',{},nota+')'));
     li.appendChild(chk);li.appendChild(etq);
     li.appendChild(el('span',{'class':'r nowrap'},euros(l.coste.importe)));
@@ -235,7 +281,8 @@
     orden.forEach(function(t){
       var ls=r.vivas.filter(function(l){return l.o.tienda===t});
       if(!ls.length)return;
-      var tot=redondear(ls.reduce(function(s,l){return s+l.coste.importe},0));
+      var sub=redondear(ls.reduce(function(s,l){return s+l.coste.importe},0));
+      var vs=vales(t,sub),tot=redondear(vs.reduce(function(s,v){return s-v.importe},sub));
       totales.push(tot);general+=tot;
       var card=el('div',{'class':'card','data-tienda':t});
       var cab=el('div',{'class':'cab'});
@@ -248,6 +295,11 @@
         if(l.o.tipo!=='normal'&&l.o.preparacion)casa.push(l.p.nombre+': '+l.o.preparacion);
       });
       card.appendChild(ul);
+      vs.forEach(function(v){
+        var pv=el('p',{'class':'vale','data-vale':''},'Vale −'+euros(v.importe)+' ');
+        pv.appendChild(el('small',{},'('+v.texto+')'));
+        card.appendChild(pv);
+      });
       cont.appendChild(card);
     });
     general=redondear(general);
