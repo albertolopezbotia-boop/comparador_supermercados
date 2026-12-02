@@ -2,6 +2,8 @@
 
 Rama `nucleo-dominio` (desde `fase-1`). Fecha: 2-dic-2026. Solo documentación; el backlog del hito es DOM-01 (unidades y formatos), DOM-02 (matching y reglas), DOM-03 (envases y costes), DOM-04 (ofertas y promociones), DOM-05 (cestas) y DOM-06 (tests de regresión).
 
+> **Nota (respuesta de arquitectura):** las secciones 1 a 5 son históricas y nombran el paquete `nucleo`. Ese paquete ya no existe: el dominio es `smart_shopping.domain` (sección 6) y los cupones manuales están en `smart_shopping.personal` (sección 7). Léase «nucleo» como `smart_shopping.domain`.
+
 ## 1. Tests
 
 Datos de `pytest --collect-only -q`: **1020 tests seleccionados + 3 `en_vivo` deseleccionados = 1023**.
