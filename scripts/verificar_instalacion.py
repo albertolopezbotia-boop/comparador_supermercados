@@ -7,6 +7,9 @@
 5. Ejecuta tests representativos del dominio desde una copia temporal (sin el repo en sys.path ni config/).
 
 Uso: python scripts/verificar_instalacion.py [--python RUTA_O_VERSION] [--informe FICHERO] [--conservar]
+     [--ignorar-requires-python] [--congelar FICHERO]
+`--ignorar-requires-python` pasa `--ignore-requires-python` a pip SOLO al instalar el wheel: sirve para
+probar intérpretes anteriores al mínimo declarado (no cambia pyproject). `--congelar` guarda el pip freeze.
 `--python` admite una ruta a python.exe o una versión del lanzador (p. ej. 3.14).
 Las rutas del equipo se sustituyen por <REPO> y <TEMP> en lo que se imprime y se guarda.
 """
@@ -90,6 +93,9 @@ def main() -> int:
     ap.add_argument("--informe", type=Path, help="guarda el registro (sin rutas del equipo)")
     ap.add_argument("--demostrar-prototipo", action="store_true",
                     help="ejecuta además test_emparejar y test_lista (prototipo) sin el repo, solo informativo")
+    ap.add_argument("--ignorar-requires-python", action="store_true",
+                    help="solo verificación: instala el wheel con pip --ignore-requires-python")
+    ap.add_argument("--congelar", type=Path, help="guarda el pip freeze del venv de instalación (sin rutas)")
     ap.add_argument("--conservar", action="store_true", help="no borra el directorio temporal")
     args = ap.parse_args()
 
@@ -123,9 +129,16 @@ def main() -> int:
         if ejecutar(inf, [*base, "-m", "venv", limpio]):
             return 1
         pyl = limpio / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        if ejecutar(inf, [pyl, "-m", "pip", "install", "-q", wheel, "pytest"], resumir=8):
+        extra = ["--ignore-requires-python"] if args.ignorar_requires_python else []
+        if ejecutar(inf, [pyl, "-m", "pip", "install", "-q", *extra, wheel, "pytest"], resumir=8):
             return 1
         ejecutar(inf, [pyl, "-m", "pip", "list", "--format=freeze"], resumir=30)
+        if args.congelar:
+            r = subprocess.run([str(pyl), "-m", "pip", "freeze", "--exclude", "comparador"],
+                               capture_output=True, text=True)
+            lineas = [l for l in r.stdout.splitlines() if l and not l.startswith("-e") and " @ " not in l]
+            args.congelar.parent.mkdir(parents=True, exist_ok=True)
+            args.congelar.write_text(chr(10).join(lineas) + chr(10), encoding="utf-8")
         # 4. imports (modo aislado: sin cwd ni PYTHONPATH en sys.path)
         if ejecutar(inf, [pyl, "-I", "-c", COMPROBAR_IMPORTS], cwd=temp):
             return 1

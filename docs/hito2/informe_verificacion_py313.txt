@@ -1,0 +1,74 @@
+## Verificación de instalación limpia (<TEMP>)
+$ <HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\python.exe -m venv <TEMP>\venv
+$ <TEMP>\venv\Scripts\python.exe -c import sys; print(sys.version)
+  3.13.15 (main, Aug 25 2026, 14:00:51) [MSC v.1944 64 bit (AMD64)]
+$ <TEMP>\venv\Scripts\python.exe -m pip install -q build pytest
+  [notice] A new release of pip is available: 26.2.1 -> 26.3
+  [notice] To update, run: <TEMP>\venv\Scripts\python.exe -m pip install --upgrade pip
+$ <TEMP>\venv\Scripts\python.exe -m build --outdir <TEMP>\dist <TEMP>\fuente
+  ...
+  * Installed build dependency versions:
+    - setuptools==84.2.1
+  * Building wheel...
+  warning: build_py: byte-compiling is disabled, skipping.
+  
+  warning: install_lib: byte-compiling is disabled, skipping.
+artefactos: comparador-0.1.0-py3-none-any.whl, comparador-0.1.0.tar.gz
+$ <HOME>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\python.exe -m venv <TEMP>\venv_instalado
+$ <TEMP>\venv_instalado\Scripts\python.exe -m pip install -q --ignore-requires-python <TEMP>\dist\comparador-0.1.0-py3-none-any.whl pytest
+  [notice] A new release of pip is available: 26.2.1 -> 26.3
+  [notice] To update, run: <TEMP>\venv_instalado\Scripts\python.exe -m pip install --upgrade pip
+$ <TEMP>\venv_instalado\Scripts\python.exe -m pip list --format=freeze
+  colorama==0.4.6
+  comparador==0.1.0
+  greenlet==3.5.6
+  iniconfig==2.3.1
+  Jinja2==3.1.6
+  MarkupSafe==3.0.4
+  packaging==26.4
+  pip==26.2.1
+  playwright==1.65.3
+  pluggy==1.7.0
+  Pygments==2.21.0
+  pytest==9.2.0
+  PyYAML==6.0.4
+  RapidFuzz==3.14.7
+$ <TEMP>\venv_instalado\Scripts\python.exe -I -c 
+import importlib, pkgutil, sys
+import smart_shopping, smart_shopping.domain, smart_shopping.personal
+import comparador
+print("python", sys.version.split()[0])
+print("smart_shopping en", smart_shopping.__file__)
+assert "site-packages" in smart_shopping.__file__, "no se importa desde el paquete instalado"
+n = 0
+for pkg in (smart_shopping.domain, smart_shopping.personal):
+    importlib.import_module(pkg.__name__)
+    for m in pkgutil.iter_modules(pkg.__path__):
+        importlib.import_module(f"{pkg.__name__}.{m.name}")
+        n += 1
+        print("  ok", f"{pkg.__name__}.{m.name}")
+print("modulos importados:", n)
+
+  python 3.13.15
+  smart_shopping en <TEMP>\venv_instalado\Lib\site-packages\smart_shopping\__init__.py
+    ok smart_shopping.domain.alertas
+    ok smart_shopping.domain.cestas
+    ok smart_shopping.domain.costes
+    ok smart_shopping.domain.emparejar
+    ok smart_shopping.domain.formatos
+    ok smart_shopping.domain.historico
+    ok smart_shopping.domain.lista
+    ok smart_shopping.domain.modelo
+    ok smart_shopping.domain.ofertas
+    ok smart_shopping.domain.texto
+    ok smart_shopping.domain.unidades
+    ok smart_shopping.domain.valorar
+    ok smart_shopping.personal.cupones
+  modulos importados: 13
+$ <TEMP>\venv_instalado\Scripts\python.exe -m pytest -q -p no:cacheprovider -m not prototipo -o markers=prototipo: pruebas del prototipo tests
+  ........................................................................ [ 28%]
+  ........................................................................ [ 57%]
+  ........................................................................ [ 86%]
+  .................................                                        [100%]
+  249 passed, 13 deselected in 0.99s
+RESULTADO: CORRECTO
