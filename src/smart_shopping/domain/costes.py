@@ -2,13 +2,13 @@
 
 import math
 import re
-import unicodedata
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Protocol
 
 from smart_shopping.domain.modelo import Articulo, Cantidad
 from smart_shopping.domain.ofertas import Oferta, parsear_oferta
+from smart_shopping.domain.texto import normalizar_texto
 
 _PIEZAS = [
     re.compile(r"(\d+)\s*x\s*\d"),
@@ -62,11 +62,6 @@ class AjusteCoste(Protocol):
 
     def sobre_envases(self, envases: int, importe: float, c: float, necesario: Cantidad,
                       vida: float, importe_de) -> ResultadoAjuste | None: ...
-
-
-def normalizar_texto(texto: str) -> str:
-    t = unicodedata.normalize("NFKD", texto.lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
 
 
 def redondear(x: float) -> float:

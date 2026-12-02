@@ -1,12 +1,12 @@
 """Valoración saludable por ingredientes (docs/diseno.md, apartado 6.3)."""
 
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
 from smart_shopping.domain.emparejar import ReglasEmparejamiento, categoria_excluida
 from smart_shopping.domain.modelo import Articulo, ProductoLista
+from smart_shopping.domain.texto import normalizar_texto
 
 Nivel = Literal["verde", "ambar", "rojo", "sin_datos"]
 
@@ -45,9 +45,7 @@ class Reglas:
     negacion_continua: list[re.Pattern] = field(default_factory=list)
 
 
-def _norm(texto: str) -> str:
-    t = unicodedata.normalize("NFKD", texto.lower())
-    return "".join(c for c in t if not unicodedata.combining(c))
+_norm = normalizar_texto
 
 
 def _patron(frase: str) -> re.Pattern:
