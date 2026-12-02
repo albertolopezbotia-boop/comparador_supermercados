@@ -165,14 +165,18 @@ def _ignoradas() -> frozenset[str]:
 def _variantes(producto: str) -> list[tuple[list[str], bool, list[str]]]:
     """(palabras clave, usa sinónimo, todas las palabras) del producto y de sus versiones con sinónimos."""
     texto = " ".join(_palabras(producto))
-    variantes = [texto]
+    # «Merluza o dorada»: cada lado es una alternativa completa (como en la búsqueda)
+    partes = [t for t in re.split(r"\s+o\s+", texto) if t]
+    variantes: list[tuple[str, bool]] = [(t, False) for t in (partes if len(partes) > 1 else [texto])]
     sinonimos = _config()[0]
-    for clave, alternativas in sinonimos.items():
-        if clave and re.search(rf"\b{re.escape(clave)}\b", texto):
-            variantes += [re.sub(rf"\b{re.escape(clave)}\b", alt, texto) for alt in alternativas]
+    for parte, _ in list(variantes):
+        for clave, alternativas in sinonimos.items():
+            if clave and re.search(rf"\b{re.escape(clave)}\b", parte):
+                variantes += [(re.sub(rf"\b{re.escape(clave)}\b", alt, parte), True)
+                              for alt in alternativas]
     return [
-        ([p for p in v.split() if p not in _VACIAS and p not in _ignoradas()], i > 0, v.split())
-        for i, v in enumerate(variantes)
+        ([p for p in v.split() if p not in _VACIAS and p not in _ignoradas()], sinonimo, v.split())
+        for v, sinonimo in variantes
     ]
 
 
@@ -233,9 +237,14 @@ def _mezcla(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
         if j >= len(palabras):
             continue
         antes, despues = _mejor(palabras[i - 1], ptoks, fuzzy), _mejor(palabras[j], ptoks, fuzzy)
-        if bool(antes) != bool(despues):
+        if bool(antes) != bool(despues) and not _variantes_del_nucleo(ptoks, palabras, i, fuzzy):
             return True
     return False
+
+
+def _variantes_del_nucleo(ptoks: list[str], palabras: list[str], i: int, fuzzy: float) -> bool:
+    """«Pimientos rojos y verdes»: el núcleo va antes y «y» une dos variantes del mismo producto."""
+    return i >= 2 and bool(_mejor(palabras[i - 2], ptoks[:1], fuzzy))
 
 
 _PORCENTAJE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
@@ -253,6 +262,22 @@ def _porcentaje_ajeno(producto: str, articulo: str) -> bool:
     pedidos = {m.replace(",", ".") for m in _PORCENTAJE.findall(producto)}
     dados = {m.replace(",", ".") for m in _PORCENTAJE.findall(articulo)}
     return any(float(d) not in (0.0, 100.0) for d in dados - pedidos)
+
+
+def _variantes_juntas(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
+    """El artículo une varias variantes del producto con «y» («Pimientos rojos y verdes»)."""
+    return any(
+        w in _LISTADO and i > 1 and _variantes_del_nucleo(ptoks, palabras, i, fuzzy)
+        for i, w in enumerate(palabras)
+    )
+
+
+def _fruta_congelada(producto: ProductoLista, articulo: Articulo) -> bool:
+    """Fruta o verdura congelada pedida como fresca: vale, pero para revisar."""
+    if " ".join(_palabras(producto.seccion)) != "verdura y fruta":
+        return False
+    congelado = lambda t: any(w.startswith("congelad") for w in _palabras(t or ""))
+    return congelado(f"{articulo.categoria or ''} {articulo.nombre}") and not congelado(producto.producto)
 
 
 def _penalizacion(
@@ -308,6 +333,8 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
             score = min(score, p["tope_conector_tras_nucleo"])
         if _conector_tras_nucleo(ptoks, art_palabras, fuzzy):
             score = min(score, p["tope_conector_tras_nucleo"])
+        if _variantes_juntas(ptoks, art_palabras, fuzzy) or _fruta_congelada(producto, articulo):
+            score = min(score, p["tope_conector_tras_nucleo"])
         if score > mejor:
             mejor, aprox_mejor = score, sinonimo or 1 in niveles
     return mejor, aprox_mejor
@@ -316,6 +343,18 @@ def _evaluar(producto: ProductoLista, articulo: Articulo) -> tuple[float, bool]:
 def puntuar(producto: ProductoLista, articulo: Articulo) -> float:
     """Puntuación 0-100 de lo bien que el artículo corresponde al producto."""
     return _evaluar(producto, articulo)[0]
+
+
+_RE_PIEZAS = re.compile(r"(?<![\w.,+])(\d+)\s*(?:unidades|unidad|uds?|unid)\b", re.IGNORECASE)
+
+
+def _piezas(articulo: Articulo) -> float:
+    """Número de piezas del envase (0 si no consta): su contenido en ud o «12 unidades» del nombre."""
+    c = articulo.contenido
+    if c is not None and c.unidad == "ud" and c.valor > 0:
+        return c.valor
+    m = _RE_PIEZAS.search(articulo.nombre)
+    return float(m.group(1)) if m and int(m.group(1)) > 0 else 0.0
 
 
 def candidatos(
@@ -340,8 +379,13 @@ def candidatos(
     unidades = {a.contenido.unidad if a.contenido else None for a, _, _ in validos}
     por_unidad = (len(unidades) == 1 and None not in unidades
                   and all(a.contenido.valor > 0 for a, _, _ in validos))
+    # necesidad en piezas y todos los envases con su recuento: precio por pieza
+    por_pieza = (not por_unidad and producto.cantidad.unidad == "ud" and bool(validos)
+                 and all(_piezas(a) for a, _, _ in validos))
 
     def precio(a: Articulo) -> float:
+        if por_pieza:
+            return a.precio / _piezas(a)
         return precio_base(a)[0] if por_unidad else a.precio
 
     def clave(x: tuple[Articulo, float, bool]) -> tuple:

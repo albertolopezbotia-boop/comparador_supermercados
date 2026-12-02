@@ -10,8 +10,8 @@ from comparador.tiendas import condis, lidl
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def _producto(nombre: str) -> ProductoLista:
-    return ProductoLista(1, nombre, Cantidad(1, "ud"), "Despensa", None, True, "")
+def _producto(nombre: str, seccion: str = "Despensa", cantidad: Cantidad | None = None) -> ProductoLista:
+    return ProductoLista(1, nombre, cantidad or Cantidad(1, "ud"), seccion, None, True, "")
 
 
 def _articulo(nombre: str, marca: str | None = None, categoria: str | None = None) -> Articulo:
@@ -323,7 +323,7 @@ def test_la_puerta_de_categorias_solo_rechaza_por_categoria():
 @pytest.mark.parametrize("producto,seccion,nombre,categoria", [
     ("Naranja", "Verdura y fruta", "Naranja malla 4 Kg", "Naranjas, mandarinas y limones"),
     ("Naranja", "Verdura y fruta", "Naranja mesa", "Frutas y hortalizas > Fruta"),
-    ("Avena", "Despensa", "SALVADO DIAT RÁDISSON AVENA 250 G", "Cereales y barritas dietéticas > Dietéticos > Alimentación"),
+    ("Avena", "Despensa", "COPOS DIAT RÁDISSON AVENA 500 G", "Cereales y barritas dietéticas > Dietéticos > Alimentación"),
     ("Avena", "Despensa", "Avena tostada con semillas Gran Dia 400 g", "Cereales integrales y muesli"),
     ("Arándanos", "Verdura y fruta", "ARÁNDANOS BANDEJA 125 G", "Fresas i frutos rojos > Frutas > Frescos"),
     ("Bebida de coco", "Lácteos", "Bebida de coco Dia", "Bebidas vegetales y horchatas"),
@@ -418,3 +418,156 @@ def test_cocido_solo_penaliza_si_el_producto_no_lo_pide():
 ])
 def test_residuos_de_la_cache_real_no_entran(producto, seccion, nombre, categoria):
     assert candidatos(_prod(producto, seccion), [_art(nombre, categoria)]) == []
+
+
+# --- Fase 1.1: ajustes con nombres reales de la caché -----------------------------------
+
+def _con_contenido(nombre, precio, valor=None, unidad=None, categoria=None) -> Articulo:
+    return Articulo(
+        "Test", nombre, nombre, None, "", Cantidad(valor, unidad) if valor else None, False,
+        precio, None, False, None, None, True, "", categoria, None, "2026-01-01T00:00:00",
+    )
+
+
+def test_merluza_o_dorada_acepta_cualquiera_de_las_dos():
+    p = _producto("Merluza o dorada", "Carne, pescado y huevos")
+    merluza = _articulo("Filetes de merluza del cabo sin piel MSC Dia Mari Marinera 600 g", categoria="Pescado y marisco")
+    dorada = _articulo("Filetes de dorada Selección de Dia 300 g aprox.", categoria="Fresco")
+    galletas = _articulo("Galletas maría dorada Dia Galleteca 800 g", categoria="Galletas clásicas y digestive")
+    cerveza = _articulo("Cerveza dorada El Águila 33 cl", categoria="Cervezas")
+    res = [a for a, _, _ in candidatos(p, [merluza, dorada, galletas, cerveza])]
+    assert merluza in res and dorada in res
+    assert galletas not in res and cerveza not in res
+
+
+def test_alternativas_con_o_no_afectan_a_productos_sin_o():
+    p = _producto("Aceite de oliva")
+    assert puntuar(p, _articulo("Aceite de oliva virgen extra 1 L")) >= 60
+
+
+def test_mozzarella_para_gratinar_acepta_la_rallada_con_revision():
+    p = _producto("Mozzarella para gratinar", "Lácteos")
+    rallada = _articulo("Queso mozzarella rallado Dia Láctea 200 g", categoria="Rallado")
+    pizza = _articulo("Pizza mozzarella Dr. Oetker Ristorante 355 g", categoria="Pizzas y masas")
+    palitos = _articulo("Palitos de mozzarella Gremlins Dia Al Punto 300 g", categoria="Croquetas y rebozados")
+    res = candidatos(p, [pizza, palitos, rallada])
+    assert [a for a, _, _ in res] == [rallada]
+    assert res[0][2] is True
+
+
+def test_cuscus_integral_acepta_cous_cous_con_revision():
+    p = _producto("Cuscús integral")
+    dia = _articulo("Cous Cous Dia Al Diante 500 g", categoria="Quinoa, couscous y soja")
+    gallo = _articulo("Cous cous Gallo 500 g", categoria="Quinoa, couscous y soja")
+    tabule = _articulo("Tabulé oriental Pierre Martinet 200 g", categoria="Quinoa, couscous y soja")
+    res = candidatos(p, [dia, gallo, tabule])
+    assert {a for a, _, _ in res} == {dia, gallo}
+    assert all(revisar for _, _, revisar in res)
+
+
+def test_cuscus_con_o_sin_acento_y_variantes_de_escritura():
+    p = _producto("Cuscus")
+    assert puntuar(p, _articulo("COUS COUS BRILLANTE 250 G")) >= 60
+    assert puntuar(_producto("Cuscús"), _articulo("Couscous Tipo Gallo 500 g")) >= 60
+
+
+def test_harina_de_avena_de_chocolate_acepta_harina_de_avena_sin_chocolate_para_revisar():
+    p = _producto("Harina de avena de chocolate")
+    res = candidatos(p, [_articulo("Harina de avena integral Brand 500 g")])
+    assert len(res) == 1 and res[0][2] is True
+
+
+def test_harina_de_avena_de_chocolate_no_acepta_las_galletas_reales_de_la_cache():
+    # Dia y Condis solo devolvieron galletas para esta búsqueda: no hay harina que aceptar
+    p = _producto("Harina de avena de chocolate")
+    galletas = [
+        _articulo("Galletas de avena con pepitas chocolate Cuétara 160 g", categoria="Galletas de chocolate y rellenas"),
+        _articulo("GALLETAS GULLÓN FINA AVENA CHOCO 150 G", categoria="Galletas integrales > Mundo placer > Galletas"),
+    ]
+    assert candidatos(p, galletas) == []
+
+
+def test_avena_en_condis_prefiere_copos_y_descarta_dieteticos():
+    p = _producto("Avena")
+    copos = _articulo("COPOS DIAT RÁDISSON AVENA 500 G", categoria="Cereales y barritas dietéticas > Dietéticos > Alimentación")
+    ajenos = [
+        _articulo("SALVADO DIAT RÁDISSON AVENA 250 G", categoria="Cereales y barritas dietéticas > Dietéticos > Alimentación"),
+        _articulo("MORENITAS DIET RÁDISSON AVENA 250 G", categoria="Dietéticos > Alimentación > Galletas y bolleria dietética"),
+        _articulo("TOSTADAS DIAT RÁDISSON AVENA 100 G", categoria="Dietéticos > Alimentación > Pan y tostadas dietéticas"),
+    ]
+    res = [a for a, _, _ in candidatos(p, ajenos + [copos])]
+    assert res == [copos]
+
+
+def test_fruta_congelada_se_acepta_en_verdura_y_fruta_marcada_para_revisar():
+    p = _producto("Frambuesas", "Verdura y fruta")
+    fresca = _articulo("Frambuesas bandeja 125 g", categoria="Frutas")
+    congelada = _articulo("Frambuesas Dia Vegecampo 300 g", categoria="Congelados > Fruta congelada")
+    res = candidatos(p, [congelada, fresca])
+    assert [a for a, _, _ in res] == [fresca, congelada]
+    assert res[0][2] is False and res[1][2] is True
+
+
+def test_helado_y_sorbete_siguen_fuera_de_verdura_y_fruta():
+    p = _producto("Frambuesas", "Verdura y fruta")
+    assert candidatos(p, [_articulo("Frambuesas sorbete 500 ml", categoria="Helados > Sorbetes")]) == []
+    assert candidatos(p, [_articulo("Frambuesas 4 helados", categoria="Helados")]) == []
+
+
+def test_guisantes_congelados_siguen_valiendo_en_despensa_sin_revisar():
+    p = _producto("Guisantes congelados")
+    res = candidatos(p, [_articulo("GUISANTES FINDUS FINOS CONGELADOS 800 G", categoria="Congelados")])
+    assert len(res) == 1 and res[0][2] is False
+
+
+def test_kefir_no_vale_para_yogur():
+    p = _producto("Yogur natural", "Lácteos")
+    assert candidatos(p, [_articulo("Kéfir natural Lauki 500 g", categoria="Yogures")]) == []
+
+
+def test_pimientos_rojos_y_verdes_valen_para_pimiento_verde_con_revision():
+    p = _producto("Pimiento verde", "Verdura y fruta")
+    res = candidatos(p, [_articulo("Pimientos rojos y verdes 500 g", categoria="Tomates, pimientos y pepinos")])
+    assert len(res) == 1 and res[0][2] is True
+
+
+def test_tomates_y_pimientos_sigue_siendo_una_mezcla_para_pimiento_verde():
+    p = _producto("Pimiento verde", "Verdura y fruta")
+    assert candidatos(p, [_articulo("Tomates y pimientos", categoria="Verduras")]) == []
+    assert puntuar(_producto("Coco"), _articulo("Arroz y coco")) < 60
+
+
+def test_huevos_orden_por_precio_por_huevo_con_unidades_mezcladas():
+    p = _producto("Huevos", "Carne, pescado y huevos", Cantidad(22, "ud"))
+    cat = "Huevos > Frescos > Huevos clase 2"
+    seis = _con_contenido("HUEVOS CONDIS CAMPEROS 6 UNIDADES", 2.59, 6, "ud", cat)
+    ocho_g = _con_contenido("HUEVOS ROIG L +68G VITAMINAS 10 UNIDADES", 4.09, 68, "g", cat)
+    doce = _con_contenido("HUEVOS CONDIS GALLINA CRIADA EN SUELO M 12 UNIDADES", 3.69, 12, "ud", cat)
+    res = [a for a, _, _ in candidatos(p, [seis, ocho_g, doce])]
+    # por huevo: 12 uds = 0,3075; 10 uds = 0,409; 6 uds = 0,432 (el de gramos trae «10 UNIDADES»)
+    assert res == [doce, ocho_g, seis]
+
+
+def test_huevos_de_codorniz_no_valen_para_huevos():
+    p = _producto("Huevos", "Carne, pescado y huevos")
+    assert candidatos(p, [_articulo("HUEVOS LIDEROU CODORNIZ 18 UNIDADES", categoria="Huevos > Frescos > Huevos de codorniz y otras aves")]) == []
+
+
+def test_merluza_o_dorada_descarta_lo_que_solo_comparte_dorada_o_es_un_procesado():
+    # nombres y categorías reales de Dia y Condis en la caché del 01/12/2026
+    p = _producto("Merluza o dorada", "Carne, pescado y huevos")
+    ajenos = [
+        _articulo("Cerveza dorada El Águila 33 cl", categoria="Cervezas"),
+        _articulo("Perlas de perfume orquídea dorada Lenor 195 g", categoria="Suavizantes y cuidado de la ropa"),
+        _articulo("Tinte rubio dorado nº7.3 Nutrisse 1 unidad", categoria="Tintes"),
+        _articulo("Aceite solar protector dorado sublime spf 20 Delial 150 ml", categoria="Protector solar"),
+        _articulo("TARRITO SMILEAT VERDURA - MERLUZA 230 G", categoria="Mundo bebe > Potitos infantiles de pescado > Potitos y platos infantiles"),
+        _articulo("MINI BURGER MERLUZA 180 G", categoria="Frescos > Pescado y marisco > Hamburguesas y brochetas"),
+        _articulo("CRUNCHYX PESCANOVA MERLUZA 400 G", categoria="Merluza congelada > Congelados > Pescado congelado"),
+    ]
+    assert candidatos(p, ajenos) == []
+    buenos = [
+        _articulo("FILETES CONDIS MERLUZA 480 G", categoria="Merluza congelada > Congelados > Pescado congelado"),
+        _articulo("DORADA FERRER FILETE 240 G", categoria="Otro pescado sin preparar > Congelados > Pescado congelado"),
+    ]
+    assert len(candidatos(p, buenos)) == 2
