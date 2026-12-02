@@ -3,7 +3,7 @@
 import csv
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
@@ -64,6 +64,16 @@ class Cupon:
         if self.notas:
             extra.append(self.notas)
         return f"{t}: {cuerpo}" + (f" ({', '.join(extra)})" if extra else "")
+
+
+@dataclass
+class EstadoCupon:
+    """Qué pasó con un cupón en esta ejecución (para el bloque «Cupones manuales»)."""
+    cupon: Cupon
+    aplicado: bool = False
+    motivo: str | None = None  # por qué no se aplicó
+    articulos: list[str] = field(default_factory=list)  # «artículo (−0,60 €)» donde se aplicó
+    info: bool = False  # solo informativo (Lidl no tiene cesta)
 
 
 def _n(x: float) -> str:

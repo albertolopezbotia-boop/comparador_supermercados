@@ -229,6 +229,7 @@ def main_falso(tmp_path, monkeypatch):
     monkeypatch.setattr(proceso, "crear_tiendas", crear)
     monkeypatch.setattr(proceso, "dir_datos", lambda: tmp_path / "datos")
     monkeypatch.setattr(proceso, "DIR_SALIDAS", tmp_path / "salidas")
+    monkeypatch.setattr(proceso, "CUPONES_DEFECTO", tmp_path / "cupones.csv")
     monkeypatch.setattr(proceso, "buscar_ingredientes_off_detalle",
                         lambda ean, nombre, almacen, *a, **kw: (None, None))
     monkeypatch.setattr(proceso.webbrowser, "open", abiertas.append)

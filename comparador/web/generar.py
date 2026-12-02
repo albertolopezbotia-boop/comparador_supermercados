@@ -10,6 +10,7 @@ from markupsafe import Markup
 
 from comparador.alertas import Alerta, claves_habituales, resumen_habituales
 from comparador.cestas import Cesta, Cestas, Opcion, elegir_linea
+from comparador.cupones import EstadoCupon
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
 from comparador.historico import Comparacion, comparar, frase, ids_texto, serie, sparkline
@@ -42,6 +43,7 @@ class Informe:
     historial_cestas: dict[str, list[tuple[str, float, str, bool]]] = field(default_factory=dict)
     # «clave:modo» -> si el total de hoy es comparable (sin tiendas caídas, sin precios antiguos, tiendas habituales)
     cestas_fiables: dict[str, bool] = field(default_factory=dict)
+    cupones: list[EstadoCupon] = field(default_factory=list)  # cupones manuales y su estado
 
     def comparacion(self, clave_modo: str) -> Comparacion | None:
         """Total de la cesta frente al de la semana pasada (o anterior); None sin historial."""

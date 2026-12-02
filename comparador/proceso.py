@@ -23,6 +23,9 @@ from comparador.cestas import (
     MODOS, Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
     transformacion_para,
 )
+from comparador.cupones import (
+    Cupon, EstadoCupon, _norm, cargar_cupones, casa_con, crear_si_falta, motivo_no_vigente,
+)
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
 from comparador.historico import ids_texto
@@ -42,11 +45,99 @@ RAIZ = Path(__file__).resolve().parent.parent
 DIR_CONFIG = RAIZ / "config"
 DIR_SALIDAS = RAIZ / "salidas"
 LISTA_DEFECTO = RAIZ / "lista.csv"
+CUPONES_DEFECTO = RAIZ / "cupones.csv"
 FICHAS_POR_PRODUCTO = 3  # candidatos por producto y tienda con ficha de la web
 MOTIVO_OFF = "ingredientes según Open Food Facts"
 
 
 # --- Proceso sin navegador ------------------------------------------------------------
+
+def _eur_es(x: float) -> str:
+    return f"{x:.2f}".replace(".", ",") + " €"
+
+
+class _Cupones:
+    """Cupones manuales de una ejecución: elige el mejor por artículo y lleva su estado."""
+
+    def __init__(self, cupones: list[Cupon], ahora: datetime, consultadas: list[str],
+                 fallidas: dict, nombres_lista: list[str]):
+        self.estados = {c.linea: EstadoCupon(c) for c in cupones}
+        self.vigentes: list[Cupon] = []
+        self.casan: set[int] = set()
+        self.motivos: dict[int, list[str]] = {c.linea: [] for c in cupones}
+        self.consultadas, self.fallidas = consultadas, fallidas
+        self.lista = {_norm(n) for n in nombres_lista}
+        for c in cupones:
+            motivo = motivo_no_vigente(c, ahora.date())
+            if motivo:
+                self.estados[c.linea].motivo = motivo
+            else:
+                self.vigentes.append(c)
+
+    def coste(self, tienda: str, p: ProductoLista, a: Articulo, calcular):
+        """(coste, cupón candidato): `calcular(cupon | None)` da el Coste con ese cupón."""
+        cands = [c for c in self.vigentes if c.tipo != "importe_fijo"
+                 and casa_con(c, tienda, p.producto, a.nombre, a.marca)]
+        if not cands:
+            return calcular(None), None
+        res = [(c, calcular(c)) for c in cands]
+        self.casan.update(c.linea for c in cands)
+        aplicados = [(c, r) for c, r in res if r.cupon]
+        if not aplicados:
+            for c, r in res:
+                self.motivos[c.linea].append(r.cupon_motivo)
+            return res[0][1], res[0][0]
+        mejor, coste = min(aplicados, key=lambda x: x[1].importe)
+        self.estados[mejor.linea].articulos.append(
+            f"{a.nombre} (−{_eur_es(coste.descuento_cupon)})")
+        for c, _ in aplicados:
+            if c is not mejor:
+                self.motivos[c.linea].append(f"otro cupón ahorra más en «{a.nombre}»")
+        return coste, mejor
+
+    def vales(self) -> list[Cupon]:
+        return [c for c in self.vigentes if c.tipo == "importe_fijo"]
+
+    def cerrar(self, cestas, solo_ofertas: set[str]) -> list[EstadoCupon]:
+        """Estados finales, en el orden del fichero (decide también los vales de cesta)."""
+        for e in self.estados.values():
+            c = e.cupon
+            tienda = c.tienda.capitalize()
+            if e.motivo:  # ya fuera de vigencia
+                continue
+            if c.tipo == "importe_fijo":
+                self._vale(e, cestas, solo_ofertas)
+            elif e.articulos:
+                e.aplicado = True
+            elif c.linea in self.casan:
+                e.motivo = next((m for m in self.motivos[c.linea] if m), "no se pudo aplicar")
+            elif c.tienda not in self.consultadas:
+                e.motivo = f"{tienda} no se ha consultado en esta ejecución"
+            elif c.tienda in self.fallidas:
+                e.motivo = f"{tienda} ha fallado en esta ejecución"
+            elif _norm(c.producto) not in self.lista:
+                e.motivo = f"el producto «{c.producto}» no está en lista.csv"
+            else:
+                texto = f" y el texto «{c.articulo}»" if c.articulo else ""
+                e.motivo = f"ningún artículo de {tienda} casa con el producto{texto}"
+        return list(self.estados.values())
+
+    def _vale(self, e: EstadoCupon, cestas, solo_ofertas: set[str]) -> None:
+        c, tienda = e.cupon, e.cupon.tienda.capitalize()
+        if c.tienda in solo_ofertas:
+            e.info = True
+            e.motivo = f"{tienda} no tiene cesta: se muestra solo como información"
+        elif c.tienda not in cestas.por_tienda:
+            e.motivo = (f"{tienda} ha fallado en esta ejecución" if c.tienda in self.fallidas
+                        else f"{tienda} no se ha consultado en esta ejecución")
+        elif any(v[0] == c.tienda and v[1] == c.descripcion
+                 for m in MODOS for v in cestas.por_tienda[c.tienda][m].vales):
+            e.aplicado = True
+        else:
+            sub = sum(o.coste.importe for o in cestas.por_tienda[c.tienda]["barata"].lineas)
+            e.motivo = (f"no se llega al mínimo de {_eur_es(c.minimo or 0)} "
+                        f"(la cesta de {tienda} lleva {_eur_es(sub)})")
+
 
 def _terminos(productos: list[ProductoLista], recetas: dict, transformaciones: list) -> list[str]:
     """Términos pedidos: producto, alternativa TM7 e ingredientes de recetas (con repetidos)."""
@@ -166,7 +257,8 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
              estadisticas: Estadisticas | None = None,
              ahora: datetime | None = None,
              en_casa: list[str] | None = None,
-             conjunto_habitual: bool = True) -> Informe:
+             conjunto_habitual: bool = True,
+             cupones: Path | None = None) -> Informe:
     """Todo el proceso sin navegador: devuelve el informe para la página y el CSV.
 
     `buscar_off(ean, nombre, almacen) -> (ingredientes, fuente)` permite sustituir
@@ -175,7 +267,8 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     `ahora` inyecta el reloj (por defecto, la hora actual); `en_casa` marca productos
     como «ya los tengo» solo en esta ejecución (se buscan, pero no entran en las cestas);
     `conjunto_habitual=False` (tiendas distintas de las de ajustes.toml) marca la ejecución
-    como no comparable con las semanas anteriores. Los totales se guardan con `guardar_totales`.
+    como no comparable con las semanas anteriores; `cupones` es el cupones.csv (None: sin
+    cupones manuales). Los totales se guardan con `guardar_totales`.
     """
     ahora = ahora or datetime.now()
     est = estadisticas if estadisticas is not None else Estadisticas()
@@ -197,6 +290,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                           for n in desconocidos]
     for aviso in avisos_en_casa:
         avisar(aviso)
+    lista_cupones, avisos_cupones = cargar_cupones(cupones) if cupones else ([], [])
     productos = [p for p in todos if p.comprar]
     basicos = [p for p in todos if not p.comprar]
 
@@ -223,6 +317,8 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
         for pedido, real in buscado.items()}
     antiguos = {(tienda, a.id_tienda) for (tienda, termino) in consulta.antiguos
                 for a in consulta.articulos.get((tienda, termino), [])}
+    manuales = _Cupones(lista_cupones, ahora, [t.nombre for t in tiendas], consulta.fallidas,
+                        [p.producto for p in todos])
     alertas: dict[tuple[str, str], list[Alerta]] = {}
     opciones: list[Opcion] = []
     for i, p in enumerate(productos, start=1):
@@ -242,24 +338,26 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                                        id_tienda=a.id_tienda, en_oferta_hoy=a.en_oferta)
                 if encontradas:
                     alertas[clave] = encontradas
-            costes = []
+            costes, usados = [], []
             for n, (a, _, revisar) in enumerate(elegidos):
-                coste = coste_semana(
-                    p.cantidad, a, vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
-                    pesos, unidad_lista=p.unidad_lista)
+                vida_a = vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida)
+                coste, usado = manuales.coste(
+                    t.nombre, p, a, lambda cup, a=a, vida_a=vida_a: coste_semana(
+                        p.cantidad, a, vida_a, pesos, unidad_lista=p.unidad_lista, cupon=cup))
                 if revisar and not coste.revisar:  # todo candidato que necesitó revisión
                     coste = replace(coste, revisar=True)
                 costes.append(coste)
+                usados.append(usado)
             if t.nombre in solo_ofertas:
                 # solo el más barato puede salir en «Ofertas de Lidl»
                 con_red = ({min(range(len(costes)), key=lambda k: costes[k].importe)}
                            if costes else set())
             else:
                 con_red = set(range(min(fichas_por_producto, len(costes))))
-            for n, ((a, _, dudoso), coste) in enumerate(zip(elegidos, costes)):
+            for n, ((a, _, dudoso), coste, usado) in enumerate(zip(elegidos, costes, usados)):
                 opciones.append(Opcion(p.id, t.nombre, a, "normal", coste,
                                        valorador.valorar(a, p, red=n in con_red),
-                                       revisar_emparejado=dudoso))
+                                       revisar_emparejado=dudoso, cupon=usado))
         opciones += opciones_alternativas(
             p, por_termino, recetas, transformaciones, pesos, vida,
             valorar_articulo=lambda a, p=p: valorador.valorar(a, p))
@@ -269,7 +367,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     est.fichas_cache += lector.fichas_cache
     est.fichas_red += lector.fichas_red
     cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas,
-                              tiendas_con_coche=con_coche)
+                              tiendas_con_coche=con_coche, vales=manuales.vales())
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
     historial, fiables = _leer_historial(cestas, almacen, ahora.date().isoformat(), antiguos,
                                          consulta.fallidas, conjunto_habitual)
@@ -277,8 +375,9 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
         fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
         fallidas=dict(consulta.fallidas), productos=productos, opciones=opciones,
         cestas=cestas, no_encontrados=[p.id for p in productos if p.id not in con_opcion],
-        basicos=basicos, avisos=list(consulta.avisos) + avisos_en_casa, articulos_antiguos=antiguos,
+        basicos=basicos, avisos=list(consulta.avisos) + avisos_en_casa + avisos_cupones, articulos_antiguos=antiguos,
         alertas=alertas, historial_cestas=historial, cestas_fiables=fiables,
+        cupones=manuales.cerrar(cestas, solo_ofertas),
     )
 
 
@@ -363,6 +462,9 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
                     "--con-coche) y genera la página.")
     parser.add_argument("--lista", type=Path, default=LISTA_DEFECTO,
                         help="lista de la compra en CSV (por defecto, lista.csv)")
+    parser.add_argument("--cupones", type=Path, default=None,
+                        help="cupones y descuentos apuntados a mano, en CSV (por defecto, "
+                             "cupones.csv; se crea con ejemplos la primera vez)")
     parser.add_argument("--refrescar", action="store_true",
                         help="no usar la caché de precios ni de fichas")
     parser.add_argument("--tiendas", help="tiendas separadas por comas (p. ej. dia,lidl,condis)")
@@ -465,6 +567,9 @@ def main(argv: list[str] | None = None,
         print(f"No se pudo leer la lista {args.lista}: {exc}")
         return 1
 
+    cupones = args.cupones or CUPONES_DEFECTO
+    if args.cupones is None:
+        crear_si_falta(cupones)
     datos = dir_datos()
     almacen = Almacen(datos / "comparador.sqlite")
     est = Estadisticas()
@@ -479,7 +584,7 @@ def main(argv: list[str] | None = None,
                 return 1
             informe = ejecutar(args.lista, tiendas, almacen, ajustes, args.refrescar,
                                contexto=contexto, estadisticas=est,
-                               conjunto_habitual=not args.tiendas,
+                               conjunto_habitual=not args.tiendas, cupones=cupones,
                                en_casa=[n for n in (args.en_casa or "").split(",") if n.strip()])
             # Se escribe antes de cerrar el navegador: un fallo al cerrar no la pierde.
             salidas = escribir_salidas(informe, DIR_SALIDAS)

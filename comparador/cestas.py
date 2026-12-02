@@ -33,6 +33,7 @@ class Opcion:
     importe_por_lote: float | None = None  # solo caseras: coste exacto de un lote de receta
     rendimiento: float | None = None  # solo caseras: unidades que salen de un lote
     revisar_emparejado: bool = False  # el emparejado no fue exacto (puntuación < 100 o sinónimo)
+    cupon: Cupon | None = None  # cupón manual candidato (aplicado si coste.cupon)
 
 
 @dataclass
