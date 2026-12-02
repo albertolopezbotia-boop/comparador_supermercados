@@ -13,19 +13,7 @@ from enum import Enum
 from smart_shopping.domain.formatos import interpretar_formato
 from smart_shopping.domain.modelo import Cantidad
 
-# Códigos ISO 4217 admitidos (monedas habituales); ampliable al añadir proveedores.
-MONEDAS_ISO_4217 = frozenset({
-    "EUR", "USD", "GBP", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "HUF", "RON", "BGN",
-    "ISK", "CAD", "AUD", "NZD", "JPY", "CNY", "MXN", "BRL", "ARS", "CLP", "COP",
-})
-_RE_EAN = re.compile(r"\d{8}|\d{12,14}")
-
-
-class TipoPrecio(Enum):
-    LINEAL = "lineal"                    # precio de etiqueta del envase
-    OFERTA = "oferta"                    # precio rebajado público
-    SOCIO = "socio"                      # precio de programa de fidelización (no se aplica)
-    POR_UNIDAD_MEDIDA = "por_unidad_medida"  # €/kg, €/l o €/ud
+from smart_shopping.domain.productos import MONEDAS_ISO_4217, RE_EAN as _RE_EAN, TipoPrecio  # noqa: F401
 
 
 def _texto_no_vacio(nombre: str, valor) -> None:
