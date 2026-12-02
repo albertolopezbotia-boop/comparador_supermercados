@@ -213,18 +213,20 @@ Hechos verificados:
 - Términos de uso de los dos proveedores: **inciertos** (no hay permiso ni prohibición de caché; origen de los datos no declarado). Decisión de producto de Alberto (2 dic 2026), solo para uso personal: acepta esa incertidumbre. **No está confirmada por escrito con los proveedores, no es un «Go» y no requiere validación del arquitecto.** Regla vigente: no se persisten ni redistribuyen respuestas reales hasta aclarar los permisos de almacenamiento.
 - Por validar: la URL base, las rutas y la forma de respuesta de ReefAPI, que no son públicas.
 
-Criterios D9 y estado. El texto de D9 no figura en el repositorio; los criterios se reconstruyen de la recomendación del informe de preparación (decisión 9) y de los puntos «por confirmar» de la PoC. Si el texto de D9 difiere, prevalece el de Arquitectura.
+Criterios D9 y estado (texto de la «Resolución de Arquitectura y autorización del Hito 2», D9). Se aplica a Mercadona con los dos candidatos si ambos son viables, usando la lista de 23 productos si la cobertura lo permite. Se registran las consultas, las respuestas normalizadas, los créditos o peticiones consumidos y las limitaciones. No se aprueba un proveedor si sus términos no permiten el uso previsto.
 
-| # | Criterio | Estado |
+| # | Criterio D9 | Estado |
 |---|---|---|
-| 1 | Clave de ReefAPI obtenida y probada | Pendiente (falta el «hecho» de Alberto) |
-| 2 | URL base, rutas y forma de respuesta de ReefAPI validadas con respuesta real | Pendiente |
-| 3 | Cobertura de Mercadona con zona, precio, moneda y fecha (CP 08830) | Pendiente |
-| 4 | EAN, fecha del precio y cobertura por CP confirmados (Superfudis y ReefAPI) | Pendiente |
-| 5 | Límites operativos respetados (74 de 80 créditos; 3 de 15 peticiones) | Pendiente (ninguna petición hecha) |
-| 6 | Comparación de la API con el lector del prototipo (POC-03 y POC-04) | Pendiente |
-| 7 | Términos de uso y almacenamiento aclarados con los proveedores | Pendiente (incierto; solo decisión de producto de Alberto) |
-| 8 | Contrato `GroceryProvider` validado con un proveedor real | Pendiente |
+| 1 | Autenticación y consulta real | Pendiente (clave de ReefAPI sin entregar; Superfudis sin probar) |
+| 2 | Productos de Mercadona en 08830 | Pendiente |
+| 3 | Identificación de producto y retailer | Pendiente |
+| 4 | Precio numérico válido, moneda y fecha/hora | Pendiente |
+| 5 | Correspondencia con los DTO | Pendiente (solo probado con el proveedor falso) |
+| 6 | Comportamiento ante errores, timeout y límites | Pendiente con datos reales (cubierto con transporte falso: 44 passed) |
+| 7 | Cobertura real de EAN (cuántos sí y cuántos no) | Pendiente |
+| 8 | Términos que permitan el uso previsto, incluidos almacenamiento y caché | Pendiente: inciertos. La decisión de producto de Alberto cubre solo el uso personal y no sustituye este criterio |
+
+Además siguen por validar la URL base, las rutas y la forma de respuesta de ReefAPI, que no son públicas.
 
 ## 11. Lo no autorizado que no se ha hecho
 
