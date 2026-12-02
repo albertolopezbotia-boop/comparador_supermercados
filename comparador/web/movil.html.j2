@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Lista para el móvil - {{ informe.fecha|fecha }}</title>
+<style>
+{% include "movil.css" %}
+</style>
+</head>
+<body>
+<header class="cab">
+  <h1>Lista de la compra</h1>
+  <span>{{ dia_semana[:3]|capitalize }} {{ informe.fecha|fecha }}</span>
+</header>
+<main>
+<p class="nota">Para cambiar productos, usa la página principal. Esta lista sale de las cestas calculadas el {{ informe.fecha|fecha }}: no incluye los cambios que hayas hecho en la página.</p>
+
+<label class="sel-et" for="selector">Cesta</label>
+<select id="selector" data-selector>
+  {% for c in cestas %}<option value="{{ c.key }}"{% if c.key == elegida %} selected{% endif %}>{{ c.titulo }} &middot; {{ c.total|euros }}</option>{% endfor %}
+</select>
+<button type="button" class="gran" data-desmarcar>Desmarcar todo</button>
+
+{% for c in cestas %}
+<section data-cesta="{{ c.key }}"{% if c.key != elegida %} hidden{% endif %}>
+  {% if c.faltan %}<p class="aviso">No se ha encontrado: {{ c.faltan|join(', ') }}.</p>{% endif %}
+  {% for t in c.tiendas %}
+  <div class="tienda" data-tienda="{{ t.tienda }}">
+    <h2>{{ t.tienda|tienda }}</h2>
+    <p class="tot">En el carro <b data-en-carro>{{ 0|euros }}</b> &middot; Pendiente <b data-pendiente>{{ t.total|euros }}</b></p>
+    {% for s in t.secciones %}
+    <h3>{{ s.nombre }}</h3>
+    <ul>
+      {% for ln in s.lineas %}
+      <li data-pid="{{ ln.pid }}" data-importe="{{ ln.importe }}" data-orden="{{ loop.index }}"><label><input type="checkbox"><span class="txt"><b>{{ ln.producto }}</b><small>{{ ln.detalle }}{% if ln.antiguo %} &middot; precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %} &middot; hay que prepararlo{% endif %}</small></span><span class="pr"><span>&times; {{ ln.envases }}</span><b>{{ ln.importe|euros }}</b></span></label></li>
+      {% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  {% if c.en_casa %}
+  <details class="casa"><summary>Ya tienes en casa ({{ c.en_casa|length }})</summary>
+    <ul class="plano">{% for n in c.en_casa %}<li>{{ n }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+</main>
+<script type="application/json" id="datos">{{ datos_json|safe }}</script>
+<script>
+{% include "movil.js" %}
+</script>
+</body>
+</html>

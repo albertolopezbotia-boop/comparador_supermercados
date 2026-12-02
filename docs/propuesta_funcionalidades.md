@@ -54,7 +54,7 @@ Valor para Alberto: alto, medio o bajo. Esfuerzo: S (días sueltos), M (una sema
 
 **2. Cesta frente a semanas anteriores (Sí ahora). HECHO.** Con el histórico de F2-1 se guarda el total de la cesta elegida cada semana. En la cabecera de Cestas aparece «+3,20 € que la semana pasada» y, en el aviso de la tarea del domingo, la misma frase. Solo hace falta una tabla pequeña en SQLite y una línea en la plantilla.
 
-**3. Lista para llevar en el móvil (Sí ahora).** Una versión de la pestaña Lista con casillas grandes, agrupada por tienda y sección, que recuerda lo tachado en el navegador. Cómo llega al móvil lo elegiría Alberto (carpeta sincronizada o publicación privada). Sin servidor propio.
+**3. Lista para llevar en el móvil (Sí ahora). HECHO.** Una versión de la pestaña Lista con casillas grandes, agrupada por tienda y sección, que recuerda lo tachado en el navegador. Cómo llega al móvil lo elegiría Alberto (carpeta sincronizada o publicación privada). Sin servidor propio.
 
 **4. Alertas ligadas a la lista (Sí ahora).** Reusar F2-1 pero filtrando por los productos habituales de la lista, y mostrar «Bajó de precio» solo ahí, con precio de lineal. Se añadiría un resumen en la tarea semanal con tres líneas: qué bajó, dónde y cuánto.
 

@@ -164,6 +164,7 @@
 <section class="vista" id="lista" aria-labelledby="h-lista">
   <p class="hero" id="h-lista">Tu lista de la compra</p>
   <p class="subl">Precios del {{ informe.fecha|fecha }} &middot; según la cesta elegida en «Cestas».</p>
+  <p class="subl"><a class="enlace-movil" href="lista_movil_{{ informe.fecha[:10] }}.html">Abrir lista para el móvil</a></p>
 
   {% for v in vistas %}
   <div data-cesta="{{ v.key }}"{% if v.key != elegida %} hidden{% endif %}>

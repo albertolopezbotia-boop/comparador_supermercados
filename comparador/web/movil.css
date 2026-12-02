@@ -1,0 +1,32 @@
+:root{--bg:#ffffff;--txt:#0b1220;--mut:#3d4660;--line:#9aa3b8;--card:#f1f3f8;--acc:#0b6b2c;--onacc:#ffffff;--warn:#7a4600;--warnbg:#fff3d6}
+@media (prefers-color-scheme:dark){:root{--bg:#000000;--txt:#f5f7fc;--mut:#c4cce0;--line:#5b6784;--card:#141b2d;--acc:#6fe09a;--onacc:#06210f;--warn:#f5c26b;--warnbg:#3b2c10}}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--txt);font:20px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.cab{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;border-bottom:2px solid var(--line)}
+.cab h1{font-size:1.3rem;margin:0}
+main{max-width:520px;margin:0 auto;padding:0 12px 48px}
+.nota{font-size:.85rem;color:var(--mut);margin:12px 0}
+.aviso{background:var(--warnbg);color:var(--warn);padding:10px;border-radius:8px;font-size:.9rem}
+.sel-et{display:block;font-weight:700;margin-top:8px}
+select,.gran{width:100%;min-height:56px;font:inherit;font-size:1.1rem;color:var(--txt);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0}
+.gran{font-weight:700;cursor:pointer}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+.tienda{margin-top:20px}
+.tienda h2{font-size:1.5rem;margin:0;padding:8px 12px;background:var(--acc);color:var(--onacc);border-radius:12px 12px 0 0}
+.tot{margin:0;padding:8px 12px;background:var(--card);font-size:1rem;border:2px solid var(--line);border-top:0}
+h3{font-size:1rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:16px 0 4px}
+ul{list-style:none;margin:0;padding:0}
+li{border-bottom:2px solid var(--line)}
+li label{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 4px;cursor:pointer}
+li input{flex:none;width:36px;height:36px;accent-color:var(--acc)}
+.txt{flex:1;display:flex;flex-direction:column;min-width:0}
+.txt small{font-size:.8rem;color:var(--mut);overflow-wrap:anywhere}
+.pr{flex:none;display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.pr span{font-size:.8rem;color:var(--mut)}
+li.hecha{opacity:.5}
+li.hecha .txt b{text-decoration:line-through}
+.casa{margin-top:24px;border:2px solid var(--line);border-radius:12px}
+.casa summary{min-height:56px;padding:14px 12px;font-weight:700;cursor:pointer}
+.plano li{padding:12px;min-height:48px;border-bottom:1px solid var(--line)}
+[hidden]{display:none!important}

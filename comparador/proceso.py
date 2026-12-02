@@ -35,6 +35,7 @@ from comparador.tiendas.base import (
     LectorFichas, Pausador, Tienda, abrir_navegador, consultar,
 )
 from comparador.web.generar import Informe, generar_pagina
+from comparador.web.movil import generar_lista_movil
 
 RAIZ = Path(__file__).resolve().parent.parent
 DIR_CONFIG = RAIZ / "config"
@@ -324,11 +325,12 @@ def guardar_totales(informe: Informe, almacen: Almacen) -> None:
 
 def escribir_salidas(informe: Informe, directorio: Path,
                      dir_config: Path = DIR_CONFIG) -> tuple[Path, Path]:
-    """Escribe comparador_AAAA-MM-DD.html y resultado_AAAA-MM-DD.csv en `directorio`."""
+    """Escribe comparador_, lista_movil_ (.html) y resultado_ (.csv) con la fecha AAAA-MM-DD en `directorio`."""
     directorio = Path(directorio)
     directorio.mkdir(parents=True, exist_ok=True)
     html = generar_pagina(informe, directorio / f"comparador_{informe.fecha}.html",
                            dir_config=dir_config)
+    generar_lista_movil(informe, directorio / f"lista_movil_{informe.fecha}.html")
     csv = escribir_csv(informe, directorio / f"resultado_{informe.fecha}.csv")
     return html, csv
 
