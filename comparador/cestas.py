@@ -11,6 +11,7 @@ from typing import Literal
 import yaml
 
 from comparador.costes import Coste, _norm, cantidad_envase, coste_semana, redondear
+from comparador.cupones import Cupon
 from comparador.emparejar import candidatos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.salud.valorar import Valoracion
@@ -40,6 +41,7 @@ class Cesta:
     total: float
     valoracion_media: float | None
     faltan: list[int]
+    vales: list[tuple[str, str, float]] = field(default_factory=list)  # (tienda, texto, €)
 
 
 @dataclass
@@ -221,8 +223,19 @@ def elegir_linea(opciones: list[Opcion] | None, modo: Modo) -> Opcion | None:
     return min(opciones, key=lambda o: _clave(modo, o)) if opciones else None
 
 
+def _aplicar_vales(lineas: list[Opcion], vales: list[Cupon]) -> list[tuple[str, str, float]]:
+    """Vales de cesta que valen: el subtotal de la tienda (antes del vale) llega al mínimo."""
+    aplicados: list[tuple[str, str, float]] = []
+    for v in vales:
+        sub = round(sum(o.coste.importe for o in lineas if o.tienda == v.tienda), 2)
+        restante = round(sub - sum(i for t, _, i in aplicados if t == v.tienda), 2)
+        if sub > 0 and sub >= (v.minimo or 0) and restante > 0:
+            aplicados.append((v.tienda, v.descripcion, round(min(v.valor, restante), 2)))
+    return aplicados
+
+
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],
-           modo: Modo) -> Cesta:
+           modo: Modo, vales: list[Cupon] = ()) -> Cesta:
     lineas, faltan = [], []
     for p in productos:
         linea = elegir_linea(por_producto.get(p.id), modo)
@@ -231,9 +244,10 @@ def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]]
         else:
             faltan.append(p.id)
     notas = [o.valoracion.puntuacion for o in lineas if o.valoracion.puntuacion is not None]
+    aplicados = _aplicar_vales(lineas, list(vales))
     return Cesta(
-        lineas, round(sum(o.coste.importe for o in lineas), 2),
-        round(sum(notas) / len(notas), 2) if notas else None, faltan,
+        lineas, round(sum(o.coste.importe for o in lineas) - sum(i for _, _, i in aplicados), 2),
+        round(sum(notas) / len(notas), 2) if notas else None, faltan, aplicados,
     )
 
 
@@ -271,6 +285,7 @@ def construir_cestas(
     opciones: list[Opcion],
     tiendas_solo_ofertas: set[str] | frozenset[str] = frozenset(),
     tiendas_con_coche: set[str] | frozenset[str] = frozenset(),
+    vales: list[Cupon] | tuple = (),
 ) -> Cestas:
     productos = [p for p in productos if p.comprar and not p.en_casa]
     ids = {p.id for p in productos}
@@ -284,13 +299,13 @@ def construir_cestas(
         for o in normales:
             if o.tienda == t:
                 agrupadas[o.producto_id].append(o)
-        por_tienda[t] = {m: _cesta(productos, agrupadas, m) for m in MODOS}
+        por_tienda[t] = {m: _cesta(productos, agrupadas, m, vales) for m in MODOS}
     cercanas = [t for t in tiendas if t not in tiendas_con_coche]
     todas: dict[int, list[Opcion]] = defaultdict(list)
     for o in normales:
         if o.tienda not in tiendas_con_coche:  # la combinada son solo las tiendas cercanas
             todas[o.producto_id].append(o)
-    combinada = {m: _cesta(productos, todas, m) for m in MODOS}
+    combinada = {m: _cesta(productos, todas, m, vales) for m in MODOS}
     etiquetas: dict[str, list[str]] = {}
     for m in MODOS:
         cestas = {t: por_tienda[t][m] for t in cercanas}
