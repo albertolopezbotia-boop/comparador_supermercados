@@ -174,11 +174,13 @@ def test_parsear_multiunidad(texto, tipo, unidades, pago):
     ("Carne, pescado y huevos", "Pechuga de pollo refrigerada", 1),
     ("Leche, huevos y mantequilla", "Mantequilla", 3),
 ])
+@pytest.mark.prototipo  # lee config/vida_util.csv real
 def test_vida_util_por_raiz_y_prioridad(seccion, nombre, semanas):
     tabla = cargar_vida_util(RAIZ / "config" / "vida_util.csv")
     assert vida_util_para(seccion, None, nombre, tabla) == semanas
 
 
+@pytest.mark.prototipo  # lee config/vida_util.csv real
 def test_vida_util_por_palabras():
     tabla = cargar_vida_util(RAIZ / "config" / "vida_util.csv")
     assert vida_util_para("Verdura y fruta", None, "Arándanos", tabla) == 1

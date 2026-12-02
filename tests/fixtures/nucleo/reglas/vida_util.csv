@@ -1,0 +1,31 @@
+palabra,semanas,prioridad
+# Palabras (raíces: «congelad» casa con congelado/congelada). Gana la regla de mayor prioridad y, a igual prioridad, la palabra más larga.
+# prioridad 100/90/80: calificadores que mandan sobre el nombre base; 50: bases de larga duración (leche, bebidas); 10: categorías base.
+# En categoría y sección solo se usan las reglas base (prioridad <= 10).
+congelad,12,100
+uht,12,100
+refrigerad,1,90
+fresc,1,90
+arroz con leche,2,80
+natillas,2,80
+postre,2,80
+bebida vegetal,12,50
+bebida de,12,50
+leche,12,50
+carne,0,10
+pescado,0,10
+huevo,3,10
+pan,0,10
+yogur,2,10
+lacteo,2,10
+fruta,1,10
+verdura,1,10
+conserva,26,10
+legumbre,26,10
+lenteja,26,10
+garbanzo,26,10
+alubia,26,10
+arroz,26,10
+pasta,26,10
+harina,26,10
+despensa,26,10

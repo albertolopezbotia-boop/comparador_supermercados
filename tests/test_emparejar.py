@@ -9,6 +9,9 @@ from comparador.tiendas import condis, lidl
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
+# Pruebas del PROTOTIPO: usan config/ y rutas del repo. Las del dominio están en test_dominio_*.py
+pytestmark = pytest.mark.prototipo
+
 
 def _producto(nombre: str, seccion: str = "Despensa", cantidad: Cantidad | None = None) -> ProductoLista:
     return ProductoLista(1, nombre, cantidad or Cantidad(1, "ud"), seccion, None, True, "")

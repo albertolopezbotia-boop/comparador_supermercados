@@ -4,7 +4,7 @@
 2. Crea un venv nuevo e independiente, con el intérprete indicado.
 3. Instala el wheel (con sus dependencias).
 4. Importa smart_shopping.domain.*, smart_shopping.personal y comparador.
-5. Ejecuta tests representativos del dominio desde una copia temporal (sin el repo en sys.path).
+5. Ejecuta tests representativos del dominio desde una copia temporal (sin el repo en sys.path ni config/).
 
 Uso: python scripts/verificar_instalacion.py [--python RUTA_O_VERSION] [--informe FICHERO] [--conservar]
 `--python` admite una ruta a python.exe o una versión del lanzador (p. ej. 3.14).
@@ -20,9 +20,11 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+# Solo pruebas del DOMINIO (decisión 3.3): sin config/ ni rutas del repo ni marker `prototipo`.
 TESTS = ["test_formatos.py", "test_nucleo_regresion.py", "test_cantidad_unidades.py",
-         "test_normalizadores.py", "test_costes.py"]
-DATOS = ["config", "tests/fixtures/nucleo"]
+         "test_normalizadores.py", "test_costes.py", "test_dominio_emparejar.py",
+         "test_dominio_lista.py"]
+DATOS = ["tests/fixtures/nucleo"]  # fixtures de datos; config/ NO se copia
 IGNORAR = shutil.ignore_patterns(".git", ".venv", "__pycache__", "salidas", "*.egg-info", "build",
                                  "dist", ".pytest_cache", ".superpowers", "*.sqlite")
 
@@ -86,6 +88,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--python", help="ruta a python.exe o versión del lanzador (3.14)")
     ap.add_argument("--informe", type=Path, help="guarda el registro (sin rutas del equipo)")
+    ap.add_argument("--demostrar-prototipo", action="store_true",
+                    help="ejecuta además test_emparejar y test_lista (prototipo) sin el repo, solo informativo")
     ap.add_argument("--conservar", action="store_true", help="no borra el directorio temporal")
     args = ap.parse_args()
 
@@ -133,9 +137,17 @@ def main() -> int:
             shutil.copy2(REPO / "tests" / t, pruebas / "tests" / t)
         for d in DATOS:
             shutil.copytree(REPO / d, pruebas / d, ignore=IGNORAR)
-        rc = ejecutar(inf, [pyl, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], cwd=pruebas,
+        rc = ejecutar(inf, [pyl, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-m", "not prototipo",
+                            "-o", "markers=prototipo: pruebas del prototipo", "tests"], cwd=pruebas,
                       resumir=8)
         ok = rc == 0
+        if args.demostrar_prototipo:  # informativo: no afecta al resultado
+            inf.escribir("-- Informativo: pruebas del prototipo sin el repo (se espera que fallen)")
+            for t in ("test_emparejar.py", "test_lista.py"):
+                shutil.copy2(REPO / "tests" / t, pruebas / "tests" / t)
+            ejecutar(inf, [pyl, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o",
+                           "markers=prototipo: pruebas del prototipo", "tests/test_emparejar.py",
+                           "tests/test_lista.py"], cwd=pruebas, resumir=2)
         inf.escribir("RESULTADO: " + ("CORRECTO" if ok else "FALLO en los tests"))
         return 0 if ok else 1
     finally:

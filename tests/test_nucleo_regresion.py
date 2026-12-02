@@ -17,7 +17,6 @@ from smart_shopping.domain.lista import pesos_desde_filas
 from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista
 from smart_shopping.domain.valorar import Valoracion
 
-RAIZ = Path(__file__).resolve().parent.parent
 FIX = Path(__file__).parent / "fixtures" / "nucleo"
 SIN_DATOS = Valoracion(None, "sin_datos", [])
 
@@ -33,7 +32,7 @@ def _cestas():
     productos = [ProductoLista(d["id"], d["producto"], Cantidad(*d["cantidad"]), d["seccion"],
                                None, True, "")
                  for d in json.loads((FIX / "lista.json").read_text(encoding="utf-8"))]
-    config = RAIZ / "config"
+    config = FIX / "reglas"  # copia congelada de config/: el dominio no depende de config/ del repo
     reglas = construir_reglas(yaml.safe_load((config / "sinonimos.yaml").read_text(encoding="utf-8")))
     pesos = pesos_desde_filas(_csv(config / "pesos_medios.csv"))
     vida = reglas_vida_desde_filas(_csv(config / "vida_util.csv"))

@@ -8,6 +8,9 @@ from comparador.modelo import Cantidad, ProductoLista
 PESOS = {"cebolla": 180.0, "lombarda": 1000.0, "loncha de jamón": 15.0}
 RAIZ = Path(__file__).resolve().parent.parent
 
+# Pruebas del PROTOTIPO: usan config/ y rutas del repo. Las del dominio están en test_dominio_*.py
+pytestmark = pytest.mark.prototipo
+
 
 def test_kg_a_gramos():
     assert interpretar_cantidad("1,5", "kg", "tomate", PESOS) == Cantidad(1500, "g")
