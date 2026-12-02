@@ -1,0 +1,12 @@
+producto,cantidad,unidad,seccion,tienda,encontrado,articulo,id_tienda,formato,precio_envase,precio_unitario,unidad_precio,envases,coste_linea,en_oferta,revisar,fecha_precio
+Brócoli,1000,g,Verdura y fruta,dia,si,Brócoli Dia Vegecampo 900 g,264185,Brócoli Dia Vegecampo 900 g,1.79,1.99,€/kg,2,3.58,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,dia,si,Tomates cherry pera bandeja 250 g,161628,Tomates cherry pera bandeja 250 g,1.49,5.96,€/kg,2,2.98,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,condis,si,TOMATE CHERRY 1 BANDEJA DE 250 G,191828,TOMATE CHERRY 1 BANDEJA DE 250 G,1.69,6.76,€/kg,2,3.38,no,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,lidl,si,Tomate cherry,11151088,500g,1.95,3.90,€/kg,2,3.90,si,no,2026-12-02
+Tomate cherry,2,ud,Verdura y fruta,mercadona,si,Tomates cherry,69990,500 g,2.20,4.40,€/kg,2,4.40,no,no,2026-12-02
+Rabanitos,200,g,Verdura y fruta,dia,no,,,,,,,,,,,
+Rabanitos,200,g,Verdura y fruta,mercadona,si,Rabanitos,69117,250 g,1.30,5.20,€/kg,1,1.30,no,no,2026-12-02
+Plátano,900,g,Verdura y fruta,lidl,si,Plátano ecológico,11150996,A granel,3.25,3.25,€/kg,1,2.93,si,no,2026-12-02
+Leche entera,2,ud,Lácteos,dia,si,Leche entera Dia Láctea pack 6 x 1 L,608P6,Leche entera Dia Láctea pack 6 x 1 L,5.76,0.96,€/l,1,5.76,no,no,2026-12-02
+Leche entera,2,ud,Lácteos,lidl,no,,,,,,,,,,,
+Leche entera,2,ud,Lácteos,mercadona,si,Leche entera Hacendado,10379,6 x 1 l,5.76,0.96,€/l,1,5.76,no,no,2026-12-02
