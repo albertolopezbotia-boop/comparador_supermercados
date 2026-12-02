@@ -5,7 +5,8 @@ from tests._informe_ejemplo import informe_ejemplo
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
             "coste_semana", "precio_unidad_base", "sobra", "en_oferta", "valoración",
-            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct"]
+            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct", "cupon",
+            "descuento_cupon"]
 
 
 def leer(ruta):
@@ -17,6 +18,20 @@ def test_columnas_bom_y_separador(tmp_path):
     ruta = escribir_csv(informe_ejemplo(), tmp_path / "r.csv")
     assert ruta.read_bytes().startswith(b"\xef\xbb\xbf")
     assert leer(ruta)[0] == COLUMNAS
+
+
+def test_columnas_del_cupon_manual(tmp_path):
+    from dataclasses import replace
+    inf = informe_ejemplo()
+    o = next(o for o in inf.opciones if o.tienda == "condis" and o.producto_id == 1)
+    o.coste = replace(o.coste, cupon="Condis: 20 % en Arroz (con tarjeta de socio)",
+                      descuento_cupon=0.32)
+    filas = leer(escribir_csv(inf, tmp_path / "r.csv"))[1:]
+    d = dict(zip(COLUMNAS, next(f for f in filas if f[3] == "Arroz Condis")))
+    assert d["cupon"] == "Condis: 20 % en Arroz (con tarjeta de socio)"
+    assert d["descuento_cupon"] == "0,32"
+    sin = dict(zip(COLUMNAS, next(f for f in filas if f[3] == "Hummus clásico")))
+    assert sin["cupon"] == "" and sin["descuento_cupon"] == ""
 
 
 def test_una_fila_por_opcion_con_decimales_con_coma(tmp_path):
@@ -58,7 +73,7 @@ def test_columnas_de_alerta_con_coma_y_vacias_si_no_hay(tmp_path):
         Alerta("dia", "Hummus clásico", "subida", 2.9, 2.0, 45.0, False),
         Alerta("dia", "Hummus clásico", "bajada", 2.9, 3.3, -12.12, True)]}
     filas = leer(escribir_csv(inf, tmp_path / "r.csv"))
-    assert filas[0][-2:] == ["precio_anterior", "variacion_pct"]
+    assert filas[0][-4:-2] == ["precio_anterior", "variacion_pct"]
     por_art = {f[3]: dict(zip(filas[0], f)) for f in filas[1:]}
     assert por_art["Hummus clásico"]["precio_anterior"] == "3,30"
     assert por_art["Hummus clásico"]["variacion_pct"] == "-12,12"

@@ -8,7 +8,8 @@ from comparador.web.generar import Informe, url_segura
 
 COLUMNAS = ["producto", "tienda", "opción", "artículo", "marca", "formato", "envases",
             "coste_semana", "precio_unidad_base", "sobra", "en_oferta", "valoración",
-            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct"]
+            "motivos", "revisar", "fecha", "url", "precio_anterior", "variacion_pct", "cupon",
+            "descuento_cupon"]
 
 
 def _dec(x: float | None) -> str:
@@ -55,5 +56,6 @@ def escribir_csv(informe: Informe, ruta: Path) -> Path:
                 "sí" if a.en_oferta else "no", _num(o.valoracion.puntuacion)
                 if o.valoracion.puntuacion is not None else "",
                 _texto(" | ".join(o.valoracion.motivos)), "sí" if c.revisar else "no", a.fecha, url_segura(a.url) or "",
-                *_alerta_csv(informe, o)])
+                *_alerta_csv(informe, o), _texto(c.cupon or ""),
+                _dec(c.descuento_cupon) if c.cupon else ""])
     return ruta
