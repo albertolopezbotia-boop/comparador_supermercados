@@ -22,4 +22,7 @@ include = ["comparador*", "smart_shopping*"]
 
 [tool.pytest.ini_options]
 addopts = "-m 'not en_vivo'"
-markers = ["en_vivo: pruebas contra las webs reales de las tiendas (excluidas por defecto)"]
+markers = [
+    "en_vivo: pruebas contra las webs reales de las tiendas (excluidas por defecto)",
+    "prototipo: pruebas del prototipo (config/, lista.ejemplo.csv, rutas del repo); no se ejecutan en la instalacion limpia",
+]

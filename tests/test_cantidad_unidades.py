@@ -40,7 +40,8 @@ def test_convertir_entre_unidades_compatibles(valor, origen, destino, esperado):
     assert convertir(valor, origen, destino) == pytest.approx(esperado)
 
 
-# --- 2. Separación masa / volumen ---
+# --- 2. Separación masa / volumen: comportamiento ESTRICTO del dominio (convertir lanza MagnitudIncompatible) ---
+# La compatibilidad del prototipo (cantidad_envase -> None + revisar) está en test_prototipo_cantidad_envase.py.
 def test_magnitudes():
     assert [magnitud(u) for u in ("g", "kg", "ml", "l", "cl", "ud")] == [
         "masa", "masa", "volumen", "volumen", "volumen", "recuento"]
@@ -79,14 +80,6 @@ def test_peso_de_pieza_invalido(peso):
 def test_unidad_desconocida():
     with pytest.raises(ValueError, match="Unidad desconocida"):
         convertir(1, "cucharada", "g")
-
-
-def test_envase_en_otra_magnitud_no_cubre_la_necesidad_en_el_prototipo():
-    # Comportamiento actual (sin error): no se sabe cuánto trae, se pide revisar.
-    assert cantidad_envase("g", art(contenido=Cantidad(500, "ml"))) is None
-    assert cantidad_envase("ml", art(contenido=Cantidad(500, "g"))) is None
-    c = coste_semana(Cantidad(300, "g"), art(contenido=Cantidad(500, "ml")), 2)
-    assert (c.envases, c.importe, c.sobra, c.revisar) == (1, 2.0, None, True)
 
 
 # --- 3. Cantidades fraccionarias ---
