@@ -231,7 +231,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                 coste = coste_semana(
                     p.cantidad, a, vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
                     pesos, unidad_lista=p.unidad_lista)
-                if n == 0 and revisar and not coste.revisar:  # solo el mejor candidato
+                if revisar and not coste.revisar:  # todo candidato que necesitó revisión
                     coste = replace(coste, revisar=True)
                 costes.append(coste)
             if t.nombre in solo_ofertas:

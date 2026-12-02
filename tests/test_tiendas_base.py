@@ -591,15 +591,22 @@ class TiendaConCatalogo(TiendaFalsa):
 def test_reintento_quita_palabras_de_relleno_finales(almacen):
     t = TiendaConCatalogo("t", {"Mozzarella": ["Mozzarella rallada"]})
     c = consultar([t], ["Mozzarella para gratinar"], almacen, False, pausador=pausador_nulo())
-    assert t.busquedas == ["Mozzarella para gratinar", "Mozzarella"]
+    assert t.busquedas == ["Mozzarella para gratinar", "mozzarella rallado", "Mozzarella"]
     assert [a.nombre for a in c.articulos[("t", "Mozzarella para gratinar")]] == ["Mozzarella rallada"]
 
 
-def test_reintento_sin_acentos(almacen):
-    t = TiendaConCatalogo("t", {"Cuscus integral": ["Cuscus integral Aliada"]})
+def test_reintento_con_sinonimo_va_antes_que_el_resto_de_la_cadena(almacen):
+    t = TiendaConCatalogo("t", {"cous cous integral": ["Cous cous integral Gallo"]})
     c = consultar([t], ["Cuscús integral"], almacen, False, pausador=pausador_nulo())
-    assert t.busquedas == ["Cuscús integral", "Cuscús", "Cuscus integral"]
-    assert len(c.articulos[("t", "Cuscús integral")]) == 1
+    assert t.busquedas == ["Cuscús integral", "cous cous integral"]
+    assert [a.nombre for a in c.articulos[("t", "Cuscús integral")]] == ["Cous cous integral Gallo"]
+
+
+def test_reintento_sin_acentos(almacen):
+    t = TiendaConCatalogo("t", {"Canonigos": ["Canonigos bolsa"]})
+    c = consultar([t], ["Canónigos"], almacen, False, pausador=pausador_nulo())
+    assert t.busquedas == ["Canónigos", "Canonigos"]
+    assert len(c.articulos[("t", "Canónigos")]) == 1
 
 
 def test_reintento_quita_el_final_de_harina_de_avena_de_chocolate(almacen):

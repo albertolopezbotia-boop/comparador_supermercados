@@ -33,6 +33,10 @@ emparejamiento:
   palabras_ignoradas: [muy, maduro, madura, maduros, maduras, seco, seca, secos, secas]  # notas de cocina que se descartan del producto
   maximo_candidatos: 8    # candidatos por producto y tienda (dentro de un mismo nivel, los más baratos por unidad primero)
 
+# Adjetivos de color o variedad que un artículo puede unir con «y» («Pimientos rojos y verdes»
+# vale para «Pimiento verde», con revisar); «Leche entera y nata» no es una variante.
+adjetivos_variedad: [rojo, roja, verde, amarillo, amarilla, naranja, blanco, blanca, negro, negra, morado, morada]
+
 # Palabras de presentación: «brotes de espinaca» o «lomos de salmón» son el propio producto,
 # no «algo con espinaca» (no cuentan como conector de ingrediente).
 presentaciones: [brotes, hojas, filetes, lomos, dados, rodajas, tiras]

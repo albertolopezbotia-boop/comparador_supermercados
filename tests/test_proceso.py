@@ -430,12 +430,12 @@ def test_lidl_solo_ficha_del_mas_barato_y_sin_ficha_si_tiene_ean(tmp_path):
     assert est.llamadas_off == 1
 
 
-def test_revisar_solo_en_el_mejor_candidato(entorno):
+def test_revisar_en_todos_los_candidatos_que_lo_necesitan(entorno):
     informe, *_ = entorno
     hummus_dia = [o for o in informe.opciones
                   if o.producto_id == 3 and o.tienda == "dia" and o.tipo == "normal"]
     assert len(hummus_dia) == 2  # ambos con puntuación 70 (< umbral_revisar)
-    assert [o.coste.revisar for o in hummus_dia] == [True, False]
+    assert [o.coste.revisar for o in hummus_dia] == [True, True]
 
 
 def test_terminos_de_busqueda_sin_espacio_antes_del_porcentaje():

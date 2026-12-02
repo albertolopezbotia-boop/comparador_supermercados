@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterator, Protocol
 
 from comparador.almacen import Almacen
+from comparador.emparejar import sinonimos_de_busqueda
 from comparador.modelo import Articulo, Ficha
 
 MOTIVO_VERIFICACION = "verificación anti-robot sin resolver"
@@ -363,7 +364,9 @@ def consultar(tiendas: list[Tienda], terminos: list[str], almacen: Almacen,
                 # Un buscador sin resultados con términos largos, con cifras o con acentos:
                 # se reintenta con versiones más simples (como mucho MAX_REINTENTOS peticiones
                 # extra) y el resultado se guarda bajo el término original.
-                cadena = [c for q in partes for c in cadena_reintentos(q)]
+                # primero las versiones con sinónimos («cous cous integral»), luego las simples
+                cadena = [c for q in partes for c in sinonimos_de_busqueda(q)]
+                cadena += [c for q in partes for c in cadena_reintentos(q)]
                 cadena = list(dict.fromkeys(c for c in cadena if c not in partes))
                 agotada = len(cadena) <= MAX_REINTENTOS
                 for q in cadena[:MAX_REINTENTOS]:

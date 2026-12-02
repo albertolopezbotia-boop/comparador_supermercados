@@ -571,3 +571,33 @@ def test_merluza_o_dorada_descarta_lo_que_solo_comparte_dorada_o_es_un_procesado
         _articulo("DORADA FERRER FILETE 240 G", categoria="Otro pescado sin preparar > Congelados > Pescado congelado"),
     ]
     assert len(candidatos(p, buenos)) == 2
+
+
+# --- Fase 1.1, ronda 1 de correcciones --------------------------------------------------
+
+def test_a_o_b_con_un_adjetivo_suelto_hereda_el_nucleo_del_otro_lado():
+    p = _producto("Pimiento rojo o verde", "Verdura y fruta")
+    aceitunas = _articulo("Aceitunas verdes 300 g", categoria="Aceitunas")
+    manzana = _articulo("Manzana verde", categoria="Frutas")
+    rojo = _articulo("Pimiento rojo unidad 350 g aprox.", categoria="Tomates, pimientos y pepinos")
+    verde = _articulo("Pimiento verde freír granel 500 g aprox.", categoria="Tomates, pimientos y pepinos")
+    res = [a for a, _, _ in candidatos(p, [aceitunas, manzana, rojo, verde])]
+    assert aceitunas not in res and manzana not in res
+    assert rojo in res and verde in res
+
+
+def test_a_o_b_de_palabras_sueltas_sigue_valiendo_pero_para_revisar():
+    p = _producto("Merluza o dorada", "Carne, pescado y huevos")
+    res = candidatos(p, [_articulo("Filetes de dorada Selección de Dia 300 g aprox.", categoria="Fresco")])
+    assert len(res) == 1 and res[0][2] is True
+
+
+@pytest.mark.parametrize("producto,articulo", [
+    ("Leche entera", "Leche entera y nata"),
+    ("Pan integral", "Pan integral y semillas"),
+    ("Queso curado", "Queso curado y membrillo"),
+    ("Yogur natural", "Yogur natural y fresa"),
+    ("Pasta integral", "Pasta integral y espinacas"),
+])
+def test_dos_ingredientes_unidos_con_y_no_son_variantes_de_color(producto, articulo):
+    assert candidatos(_producto(producto), [_articulo(articulo)]) == []

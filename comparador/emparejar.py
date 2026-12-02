@@ -167,7 +167,20 @@ def _variantes(producto: str) -> list[tuple[list[str], bool, list[str]]]:
     texto = " ".join(_palabras(producto))
     # «Merluza o dorada»: cada lado es una alternativa completa (como en la búsqueda)
     partes = [t for t in re.split(r"\s+o\s+", texto) if t]
-    variantes: list[tuple[str, bool]] = [(t, False) for t in (partes if len(partes) > 1 else [texto])]
+    variantes: list[tuple[str, bool]] = [(texto, False)]
+    if len(partes) > 1:
+        # un lado de una sola palabra («pimiento rojo o verde») hereda el núcleo del otro;
+        # los que siguen sueltos («merluza o dorada») valen, pero para revisar
+        largas = [t for t in partes if len(t.split()) > 1]
+        cabeza = largas[0].split()[0] if largas else ""
+        variantes = []
+        for t in partes:
+            if len(t.split()) > 1:
+                variantes.append((t, False))
+            elif cabeza:
+                variantes.append((f"{cabeza} {t}", False))
+            else:
+                variantes.append((t, True))
     sinonimos = _config()[0]
     for parte, _ in list(variantes):
         for clave, alternativas in sinonimos.items():
@@ -243,8 +256,36 @@ def _mezcla(ptoks: list[str], palabras: list[str], fuzzy: float) -> bool:
 
 
 def _variantes_del_nucleo(ptoks: list[str], palabras: list[str], i: int, fuzzy: float) -> bool:
-    """«Pimientos rojos y verdes»: el núcleo va antes y «y» une dos variantes del mismo producto."""
-    return i >= 2 and bool(_mejor(palabras[i - 2], ptoks[:1], fuzzy))
+    """«Pimientos rojos y verdes»: el núcleo va antes y «y» une dos adjetivos de variedad
+    (colores, lista `adjetivos_variedad`); «Leche entera y nata» no es una variante."""
+    j = i + 1
+    while j < len(palabras) and palabras[j] in _ARTICULOS:
+        j += 1
+    adjetivos = _adjetivos_variedad()
+    return (i >= 2 and j < len(palabras) and bool(_mejor(palabras[i - 2], ptoks[:1], fuzzy))
+            and bool(_formas(palabras[i - 1]) & adjetivos)
+            and bool(_formas(palabras[j]) & adjetivos))
+
+
+@lru_cache(maxsize=1)
+def _adjetivos_variedad() -> frozenset[str]:
+    """Adjetivos de color o variedad que pueden ir unidos con «y» (`adjetivos_variedad`)."""
+    datos = yaml.safe_load(RUTA_SINONIMOS.read_text(encoding="utf-8")) or {}
+    return frozenset(p for e in datos.get("adjetivos_variedad") or [] for p in _palabras(str(e)))
+
+
+def sinonimos_de_busqueda(termino: str) -> list[str]:
+    """Versiones del término con el primer sinónimo de la clave que lo encabeza («Cuscús
+    integral» -> [«cous cous integral»]; «Harina de avena» no cambia); sirven para
+    reintentar una búsqueda sin resultados."""
+    texto = " ".join(_palabras(termino))
+    res: list[str] = []
+    for clave, alternativas in _config()[0].items():
+        if clave and alternativas and (texto == clave or texto.startswith(clave + " ")):
+            nuevo = alternativas[0] + texto[len(clave):]
+            if nuevo != texto and nuevo not in res:
+                res.append(nuevo)
+    return res
 
 
 _PORCENTAJE = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")

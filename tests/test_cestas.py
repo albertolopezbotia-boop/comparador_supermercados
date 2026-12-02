@@ -198,3 +198,38 @@ def test_casera_ignora_ingredientes_que_no_casan():
         prod(1, "Yogur natural", Cantidad(8, "ud")),
         {"leche entera": [leche, mal], "yogur natural": [yogur]}, recetas, [])
     assert [o.tienda for o in ops] == ["dia"]
+
+
+def op_rev(pid, tienda, importe, revisar, nombre="X"):
+    return Opcion(pid, tienda, art(tienda, nombre), "normal",
+                  Coste(1, importe, None, None, None, revisar), val(None), None)
+
+
+def test_la_cesta_prefiere_la_opcion_sin_revisar_aunque_sea_mas_cara():
+    p = prod(1, "Judía verde")
+    opciones = [op_rev(1, "condis", 1.79, True, "JUDÍAS VERDES CONDIS 1 KG congeladas"),
+                op_rev(1, "condis", 2.50, False, "JUDÍAS VERDES BOTE")]
+    c = construir_cestas([p], opciones)
+    for modo in ("barata", "saludable"):
+        linea = c.por_tienda["condis"][modo].lineas[0]
+        assert linea.articulo.nombre == "JUDÍAS VERDES BOTE" and not linea.coste.revisar
+        assert c.combinada[modo].lineas[0].articulo.nombre == "JUDÍAS VERDES BOTE"
+
+
+def test_si_solo_hay_opciones_a_revisar_se_elige_la_mejor_y_queda_marcada():
+    p = prod(1, "Judía verde")
+    opciones = [op_rev(1, "condis", 1.79, True, "congelada"), op_rev(1, "condis", 2.5, True, "otra")]
+    linea = construir_cestas([p], opciones).por_tienda["condis"]["barata"].lineas[0]
+    assert linea.articulo.nombre == "congelada" and linea.coste.revisar
+
+
+def test_combinada_solo_descarta_revisar_en_la_tienda_que_tiene_otra_opcion():
+    p = prod(1, "Judía verde")
+    opciones = [op_rev(1, "dia", 1.0, True, "dia congelada"),
+                op_rev(1, "condis", 2.0, False, "condis normal"),
+                op_rev(1, "condis", 0.5, True, "condis congelada")]
+    c = construir_cestas([p], opciones)
+    # Condis descarta su congelada; Dia no tiene otra, así que su opción (marcada) compite
+    linea = c.combinada["barata"].lineas[0]
+    assert linea.articulo.nombre == "dia congelada" and linea.coste.revisar
+    assert c.por_tienda["condis"]["barata"].lineas[0].articulo.nombre == "condis normal"
