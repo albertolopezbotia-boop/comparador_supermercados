@@ -9,10 +9,10 @@ from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
 from comparador.alertas import Alerta
-from comparador.cestas import Cesta, Cestas, Opcion, _cesta
+from comparador.cestas import Cesta, Cestas, Opcion, elegir_linea
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
-from comparador.historico import Comparacion, comparar, frase, serie, sparkline
+from comparador.historico import Comparacion, comparar, frase, ids_texto, serie, sparkline
 from comparador.lista import cargar_pesos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.ofertas import parsear_oferta
@@ -38,8 +38,10 @@ class Informe:
     avisos: list[str] = field(default_factory=list)
     articulos_antiguos: set[tuple[str, str]] = field(default_factory=set)  # (tienda, id_tienda)
     alertas: dict[tuple[str, str], list[Alerta]] = field(default_factory=dict)
-    # «clave:modo» -> totales de días anteriores (fecha, total, productos), del más reciente al más antiguo
-    historial_cestas: dict[str, list[tuple[str, float, int]]] = field(default_factory=dict)
+    # «clave:modo» -> totales de días anteriores (fecha, total, ids, fiable), del más reciente al más antiguo
+    historial_cestas: dict[str, list[tuple[str, float, str, bool]]] = field(default_factory=dict)
+    # «clave:modo» -> si el total de hoy es comparable (sin tiendas caídas, sin precios antiguos, tiendas habituales)
+    cestas_fiables: dict[str, bool] = field(default_factory=dict)
 
     def comparacion(self, clave_modo: str) -> Comparacion | None:
         """Total de la cesta frente al de la semana pasada (o anterior); None sin historial."""
@@ -48,8 +50,9 @@ class Informe:
         cesta = (origen or {}).get(modo)
         if cesta is None:
             return None
-        return comparar(cesta.total, len(cesta.lineas), self.fecha,
-                        self.historial_cestas.get(clave_modo, []))
+        return comparar(cesta.total, ids_texto(o.producto_id for o in cesta.lineas), self.fecha,
+                        self.historial_cestas.get(clave_modo, []),
+                        fiable=self.cestas_fiables.get(clave_modo, True))
 
 
 # --- Formato español ----------------------------------------------------------------
@@ -134,11 +137,34 @@ MODOS_ES = {"saludable": "Más sana", "barata": "Más barata"}
 ORDEN_MODOS = ("saludable", "barata")
 
 
+def _tiendas_de(informe: Informe, clave: str) -> list[str]:
+    """Tiendas de las que puede salir una cesta (la combinada: solo las cercanas)."""
+    if clave != "combinada":
+        return [clave]
+    return [t for t in informe.cestas.por_tienda if t not in informe.cestas.con_coche]
+
+
+def _en_casa_en_cesta(informe: Informe, clave: str, modo: str) -> list[tuple[ProductoLista, Opcion]]:
+    """Productos en casa que se podrían volver a añadir a esa cesta, con su opción (misma regla de cestas)."""
+    tiendas = _tiendas_de(informe, clave)
+    res = []
+    for p in informe.productos:
+        if not (p.en_casa and p.comprar):
+            continue
+        propias = [o for o in informe.opciones if o.producto_id == p.id
+                   and o.tipo == "normal" and o.tienda in tiendas]
+        elegida = elegir_linea(propias, modo)
+        if elegida:
+            res.append((p, elegida))
+    return res
+
+
 def _comparacion_vista(informe: Informe, key: str, cesta: Cesta) -> dict | None:
     """Frase «+3,20 € que la semana pasada» y minigráfica del total frente a semanas anteriores."""
     anteriores = informe.historial_cestas.get(key, [])
-    c = comparar(cesta.total, len(cesta.lineas), informe.fecha, anteriores)
-    svg = sparkline(serie(cesta.total, informe.fecha, anteriores))
+    c = informe.comparacion(key)
+    fiable = informe.cestas_fiables.get(key, True)
+    svg = sparkline(serie(cesta.total, informe.fecha, anteriores)) if fiable else ""
     if c is None and not svg:
         return None
     return {"frase": frase(c) if c else "", "svg": Markup(svg)}
@@ -164,8 +190,8 @@ def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Ce
     media = cesta.valoracion_media
     return {
         "comparacion": _comparacion_vista(informe, f"{clave}:{modo}", cesta),
-        "en_casa": [{"pid": p.id, "nombre": p.producto} for p in informe.productos
-                    if p.en_casa and p.comprar],
+        "en_casa": [{"pid": p.id, "nombre": p.producto}
+                    for p, _ in _en_casa_en_cesta(informe, clave, modo)],
         "key": f"{clave}:{modo}", "clave": clave, "modo": modo, "titulo": titulo,
         "modo_es": MODOS_ES[modo], "cesta": cesta, "total": cesta.total, "tiendas": tiendas,
         "etiquetas": [e for e in informe.cestas.etiquetas.get(f"{clave}:{modo}", [])
@@ -429,18 +455,10 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
                           "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
                          for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
-    todas = [t for t in informe.cestas.por_tienda if t not in informe.cestas.con_coche]
-    tiendas = {v["clave"]: todas if v["clave"] == "combinada" else [v["clave"]] for v in vistas}
+    tiendas = {v["clave"]: _tiendas_de(informe, v["clave"]) for v in vistas}
     for v in vistas:  # lo que ya hay en casa: opción base por si se vuelve a añadir
-        for p in informe.productos:
-            if not (p.en_casa and p.comprar):
-                continue
-            propias = [o for o in informe.opciones if o.producto_id == p.id
-                       and o.tipo == "normal" and o.tienda in tiendas[v["clave"]]]
-            elegida = _cesta([p], {p.id: propias}, v["modo"]).lineas if propias else []
-            if elegida:
-                cestas[v["key"]].append(
-                    {"producto": p.id, "opcion": ids[id(elegida[0])], "en_casa": True})
+        for p, o in _en_casa_en_cesta(informe, v["clave"], v["modo"]):
+            cestas[v["key"]].append({"producto": p.id, "opcion": ids[id(o)], "en_casa": True})
     return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
             "tiendas_cesta": tiendas}
 

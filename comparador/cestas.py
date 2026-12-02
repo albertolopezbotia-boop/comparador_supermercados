@@ -215,13 +215,19 @@ def _sin_revisar_si_hay_otra(opciones: list[Opcion] | None) -> list[Opcion] | No
     return [o for o in opciones if not o.revisar_emparejado] or opciones
 
 
+def elegir_linea(opciones: list[Opcion] | None, modo: Modo) -> Opcion | None:
+    """La opción que entra en una cesta para un producto (la regla de las cestas), o None."""
+    opciones = _sin_revisar_si_hay_otra(opciones)
+    return min(opciones, key=lambda o: _clave(modo, o)) if opciones else None
+
+
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],
            modo: Modo) -> Cesta:
     lineas, faltan = [], []
     for p in productos:
-        opciones = _sin_revisar_si_hay_otra(por_producto.get(p.id))
-        if opciones:
-            lineas.append(min(opciones, key=lambda o: _clave(modo, o)))
+        linea = elegir_linea(por_producto.get(p.id), modo)
+        if linea:
+            lineas.append(linea)
         else:
             faltan.append(p.id)
     notas = [o.valoracion.puntuacion for o in lineas if o.valoracion.puntuacion is not None]

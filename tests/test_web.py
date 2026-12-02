@@ -503,12 +503,17 @@ def _resumen(h, key):
     return h[ini:h.index("</div>\n", h.index('class="det"', ini))]
 
 
-def _con_historial(n_distinto=0):
+def _ids(cesta, extra=()):
+    return ",".join(str(i) for i in sorted({o.producto_id for o in cesta.lineas} | set(extra)))
+
+
+def _con_historial(distinto=False):
     inf = informe_ejemplo()
     cesta = inf.cestas.combinada["saludable"]
+    ids = _ids(cesta, extra=(99, 98) if distinto else ())
     inf.historial_cestas = {"combinada:saludable": [
-        ("2026-11-24", round(cesta.total - 3.2, 2), len(cesta.lineas) + n_distinto),
-        ("2026-11-17", round(cesta.total + 1.0, 2), len(cesta.lineas))]}
+        ("2026-11-24", round(cesta.total - 3.2, 2), ids, True),
+        ("2026-11-17", round(cesta.total + 1.0, 2), _ids(cesta), True)]}
     return inf
 
 
@@ -522,7 +527,7 @@ def test_resumen_muestra_la_diferencia_y_la_minigrafica(tmp_path):
 
 
 def test_resumen_avisa_si_cambio_el_conjunto_de_productos(tmp_path):
-    h = html(tmp_path, _con_historial(n_distinto=2))
+    h = html(tmp_path, _con_historial(distinto=True))
     assert "(con 2 productos distintos)" in _resumen(h, "combinada:saludable")
 
 
@@ -535,7 +540,7 @@ def test_baja_usa_el_signo_menos(tmp_path):
     inf = informe_ejemplo()
     cesta = inf.cestas.combinada["barata"]
     inf.historial_cestas = {"combinada:barata": [("2026-11-24", round(cesta.total + 1.1, 2),
-                                                  len(cesta.lineas))]}
+                                                  _ids(cesta), True)]}
     assert "−1,10 € que la semana pasada" in _resumen(html(tmp_path, inf), "combinada:barata")
 
 
@@ -578,3 +583,22 @@ def test_sin_en_casa_el_bloque_va_oculto(tmp_path):
     lista = _lista(html(tmp_path))
     assert "data-encasa" in lista and "Ya tienes en casa" in lista
     assert 'data-encasa hidden' in lista
+
+
+def test_si_hoy_no_es_fiable_la_pagina_no_da_cifra_ni_minigrafica(tmp_path):
+    inf = _con_historial()
+    inf.cestas_fiables = {"combinada:saludable": False}
+    r = _resumen(html(tmp_path, inf), "combinada:saludable")
+    assert "(comparación no disponible: hoy faltan tiendas)" in r
+    assert "+3,20" not in r and "<svg" not in r
+
+
+def test_el_bloque_en_casa_solo_lista_lo_que_se_puede_volver_a_anadir_en_esa_cesta(tmp_path):
+    inf = _con_en_casa()
+    # Hummus (id 2) solo tiene opción en Dia y Condis; se le quita la de Condis
+    inf.opciones = [o for o in inf.opciones if not (o.producto_id == 2 and o.tienda == "condis")]
+    h = html(tmp_path, inf)
+    dia = h[h.index('<div data-cesta="dia:barata"'):]
+    condis = h[h.index('<div data-cesta="condis:barata"'):]
+    assert 'data-casa-producto="2"' in dia[:dia.index("</section>")].split('<div data-cesta="condis')[0]
+    assert 'data-casa-producto="2"' not in condis.split('<div data-cesta="combinada')[0]
