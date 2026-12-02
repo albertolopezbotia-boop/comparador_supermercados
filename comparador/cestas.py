@@ -199,12 +199,11 @@ def _clave(modo: Modo, o: Opcion) -> tuple:
 
 
 def _sin_revisar_si_hay_otra(opciones: list[Opcion] | None) -> list[Opcion] | None:
-    """Una tienda con alguna opción sin revisar no ofrece las que necesitan revisión
-    (p. ej. verdura congelada); las de revisar solo compiten si no hay otra en esa tienda."""
+    """Si alguna opción no necesita revisión (de esta tienda o, en la combinada, de cualquiera),
+    solo compiten esas; las de revisar (p. ej. verdura congelada) compiten si no hay otra."""
     if not opciones:
         return opciones
-    limpias = {o.tienda for o in opciones if not o.coste.revisar}
-    return [o for o in opciones if not o.coste.revisar or o.tienda not in limpias]
+    return [o for o in opciones if not o.coste.revisar] or opciones
 
 
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],

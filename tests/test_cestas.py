@@ -223,13 +223,22 @@ def test_si_solo_hay_opciones_a_revisar_se_elige_la_mejor_y_queda_marcada():
     assert linea.articulo.nombre == "congelada" and linea.coste.revisar
 
 
-def test_combinada_solo_descarta_revisar_en_la_tienda_que_tiene_otra_opcion():
+def test_combinada_una_opcion_limpia_de_otra_tienda_gana_a_una_a_revisar():
     p = prod(1, "Judía verde")
     opciones = [op_rev(1, "dia", 1.0, True, "dia congelada"),
                 op_rev(1, "condis", 2.0, False, "condis normal"),
                 op_rev(1, "condis", 0.5, True, "condis congelada")]
     c = construir_cestas([p], opciones)
-    # Condis descarta su congelada; Dia no tiene otra, así que su opción (marcada) compite
-    linea = c.combinada["barata"].lineas[0]
-    assert linea.articulo.nombre == "dia congelada" and linea.coste.revisar
+    for modo in ("barata", "saludable"):
+        linea = c.combinada[modo].lineas[0]
+        assert linea.articulo.nombre == "condis normal" and not linea.coste.revisar
+    # las cestas de una sola tienda no cambian
     assert c.por_tienda["condis"]["barata"].lineas[0].articulo.nombre == "condis normal"
+    assert c.por_tienda["dia"]["barata"].lineas[0].articulo.nombre == "dia congelada"
+    assert c.por_tienda["dia"]["barata"].lineas[0].coste.revisar
+
+
+def test_combinada_sin_ninguna_limpia_compiten_las_de_revisar():
+    p = prod(1, "Judía verde")
+    opciones = [op_rev(1, "dia", 1.0, True, "dia congelada"), op_rev(1, "condis", 2.0, True, "otra")]
+    assert construir_cestas([p], opciones).combinada["barata"].lineas[0].articulo.nombre == "dia congelada"
