@@ -2,7 +2,9 @@
 
 Rama `nucleo-dominio` (desde `fase-1`). Fecha: 2-dic-2026. Solo documentación; el backlog del hito es DOM-01 (unidades y formatos), DOM-02 (matching y reglas), DOM-03 (envases y costes), DOM-04 (ofertas y promociones), DOM-05 (cestas) y DOM-06 (tests de regresión).
 
-> **Nota (respuesta de arquitectura):** las secciones 1 a 5 son históricas y nombran el paquete `nucleo`. Ese paquete ya no existe: el dominio es `smart_shopping.domain` (sección 6) y los cupones manuales están en `smart_shopping.personal` (sección 7). Léase «nucleo» como `smart_shopping.domain`.
+> **Nota (respuesta de arquitectura y Hito 2):** las rutas `nucleo/` y `nucleo.x` de estas secciones son históricas. Las pruebas de dominio de emparejar y lista están ahora en `tests/test_dominio_*.py`; `test_emparejar.py` y `test_lista.py` son del prototipo (marker `prototipo`, ver `docs/hito2/evidencia_instalacion.md`).
+>
+> **Nota anterior:** las secciones 1 a 5 son históricas y nombran el paquete `nucleo`. Ese paquete ya no existe: el dominio es `smart_shopping.domain` (sección 6) y los cupones manuales están en `smart_shopping.personal` (sección 7). Léase «nucleo» como `smart_shopping.domain`.
 
 ## 1. Tests
 
@@ -126,7 +128,7 @@ Observaciones sobre el acoplamiento:
 
 ## 4. Propuesta de paquete y orden de extracción
 
-**Paquete.** Un paquete nuevo `nucleo` en la raíz del repositorio (junto a `comparador/`), añadido a `[tool.setuptools.packages.find] include = ["comparador*", "nucleo*"]`. Regla guardada por un test con `ast`: ningún módulo de `nucleo` importa `comparador`, `sqlite3`, `playwright`, `jinja2`, `pathlib`, `os`, `subprocess`, `urllib` ni abre ficheros. Dependencias de terceros permitidas: `rapidfuzz` (matching). `pyyaml` queda fuera del núcleo.
+**Paquete.** Un paquete nuevo `nucleo` (hoy `smart_shopping.domain`, en `src/`) en la raíz del repositorio (junto a `comparador/`), añadido a `[tool.setuptools.packages.find] include = ["comparador*", "nucleo*"]`. Regla guardada por un test con `ast`: ningún módulo de `nucleo` importa `comparador`, `sqlite3`, `playwright`, `jinja2`, `pathlib`, `os`, `subprocess`, `urllib` ni abre ficheros. Dependencias de terceros permitidas: `rapidfuzz` (matching). `pyyaml` queda fuera del núcleo.
 
 **Configuración como datos.** Cada función de dominio recibe sus tablas por parámetro (dicts o dataclasses: `ReglasVida`, `Sinonimos`, `Recetas`…). Los módulos actuales pasan a tener dos mitades: lógica en `nucleo` y cargador (YAML/CSV/TOML a datos) en un adaptador.
 
@@ -143,11 +145,11 @@ Observaciones sobre el acoplamiento:
 5. **DOM-05** `cestas` (recetas y transformaciones como datos) y la valoración mínima que necesita (`Valoracion`; decidir si `salud.valorar` entra o se inyecta como callable).
 6. **DOM-06** tests de regresión: mover o duplicar los 507 tests de dominio apuntando a `nucleo`, con la config cargada por un fixture común; mantener el test guardián de imports.
 
-**Se queda fuera del núcleo:** `almacen`, `rutas`, `proceso`, `semanal`, `salida`, `tiendas/*`, `salud/open_food_facts`, `web/*` y la lectura de `lista.csv`/`ajustes.toml`.
+**Se queda fuera del dominio (`smart_shopping.domain`):** `almacen`, `rutas`, `proceso`, `semanal`, `salida`, `tiendas/*`, `salud/open_food_facts`, `web/*` y la lectura de `lista.csv`/`ajustes.toml`.
 
 ## 5. Estado final del Hito 1
 
-### Qué hay en `nucleo/`
+### Qué hay en `smart_shopping.domain` (antes `nucleo/`)
 
 | Módulo | Contenido | Backlog |
 |---|---|---|
@@ -157,7 +159,7 @@ Observaciones sobre el acoplamiento:
 | ofertas, historico, alertas | parseo de ofertas, comparación histórica, bajadas de precio | DOM-04 |
 | cestas, lista, valorar | cestas y alternativas (reciben recetas, transformaciones y reglas como datos), parseo de filas de la lista (`productos_desde_filas`, `pesos_desde_filas`), valoración por ingredientes (`construir_reglas_valoracion`) | DOM-05 |
 
-Todos los módulos pasan el guardián de `tests/test_nucleo.py` (ver abajo).
+Todos los módulos pasan el guardián de `tests/test_nucleo.py` (el nombre del fichero de pruebas se conserva) (ver abajo).
 
 ### Qué queda en adaptadores y por qué
 
