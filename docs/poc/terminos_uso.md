@@ -89,7 +89,7 @@ Ninguno de los dos «no lo permite»: ninguno prohíbe expresamente consultas pu
 
 ## Decisión de producto de Alberto (2 de diciembre de 2026)
 
-**Decisión de producto pendiente de validación por Arquitectura.** Alberto, propietario del producto, acepta la incertidumbre sobre los términos de caché y de uso privado de Superfudis y ReefAPI para su uso **personal**.
+**Decisión de producto tomada por Alberto (2 dic 2026), solo para uso personal.** Alberto, propietario del producto, acepta la incertidumbre sobre los términos de caché y de uso privado de Superfudis y ReefAPI. Es su decisión como propietario y no requiere validación de Arquitectura.
 
 - Los términos siguen **sin confirmarse por escrito** por los proveedores. Esta decisión no sustituye la confirmación por email.
 - **No equivale a un Go** del Hito 0 ni a una aprobación para producción o uso comercial.
