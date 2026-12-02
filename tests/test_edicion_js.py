@@ -389,3 +389,21 @@ def test_producto_en_casa_de_la_lista_no_cuenta_y_se_anade_solo_esta_semana(tmp_
     finally:
         navegador.close()
         pw.stop()
+
+
+def test_la_frase_semanal_se_marca_con_la_lista_original_al_editar(tmp_path):
+    informe = _informe()
+    cesta = informe.cestas.por_tienda["dia"]["barata"]
+    ids = ",".join(str(i) for i in sorted(o.producto_id for o in cesta.lineas))
+    informe.historial_cestas = {"dia:barata": [("2026-11-24", round(cesta.total - 2.0, 2), ids, True)]}
+    pw, navegador, page = _con_ediciones(tmp_path, "{}", informe)
+    try:
+        sem = page.locator(f'#cestas .resumen[data-cesta="{CESTA}"] [data-sem]')
+        assert sem.inner_text() == "+2,00 € que la semana pasada"
+        linea(page, 1).locator('[data-accion="quitar"]').click()
+        assert sem.inner_text() == "+2,00 € que la semana pasada (con la lista original)"
+        panel(page).locator("[data-deshacer]").click()
+        assert sem.inner_text() == "+2,00 € que la semana pasada"
+    finally:
+        navegador.close()
+        pw.stop()

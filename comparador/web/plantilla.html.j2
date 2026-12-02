@@ -70,7 +70,7 @@
   <div class="resumen" data-cesta="{{ v.key }}" data-total="{{ v.total|euros }}"{% if v.key != elegida %} hidden{% endif %}>
     <p class="k">Cesta elegida &middot; {{ v.titulo }}</p>
     <p class="tot nowrap">{{ v.total|euros }}</p>
-    {% if v.comparacion %}<p class="sem">{% if v.comparacion.frase %}<span>{{ v.comparacion.frase }}</span>{% endif %}{{ v.comparacion.svg }}</p>{% endif %}
+    {% if v.comparacion %}<p class="sem">{% if v.comparacion.frase %}<span data-sem>{{ v.comparacion.frase }}</span>{% endif %}{{ v.comparacion.svg }}</p>{% endif %}
     <div class="fila">
       {% if v.val_clase %}<span class="chip-w">{{ '&#10003;'|safe if v.val_clase == 'ok' else '&#9650;'|safe if v.val_clase == 'mid' else '&#10006;'|safe }} Valoración media {{ v.cesta.valoracion_media|num }}/10 &middot; {{ v.val_texto }}</span>{% endif %}
       <span class="chip-w">{{ '&#10084;'|safe if v.modo == 'saludable' else '&#9733;'|safe }} {{ v.modo_es }}</span>

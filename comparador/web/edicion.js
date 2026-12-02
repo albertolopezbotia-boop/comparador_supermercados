@@ -107,6 +107,7 @@
   }
   function editar(key,pid,cambio){
     var base=D.cestas[key].filter(function(b){return b.producto===pid})[0],p=prod[pid];
+    if(!base||!p)return;
     var e=Object.assign({},estado[key][pid],cambio);
     if(e.oid===base.opcion)delete e.oid;
     if(e.qty!==undefined&&Math.abs(e.qty-p.cantidad.valor)<1e-9)delete e.qty;
@@ -198,6 +199,12 @@
       }else{
         if(!n.dataset.original)n.dataset.original=n.querySelector('em').textContent;
         n.querySelector('em').textContent=editada?txt:n.dataset.original;
+      }
+      var sem=n.querySelector('[data-sem]');
+      if(sem){  // la comparación semanal es de la lista original, no de la editada
+        if(sem.dataset.original===undefined)sem.dataset.original=sem.textContent;
+        sem.textContent=editada&&sem.dataset.original.charAt(0)!=='('
+          ?sem.dataset.original+' (con la lista original)':sem.dataset.original;
       }
       var m=n.querySelector('[data-modificada]');
       if(m){
