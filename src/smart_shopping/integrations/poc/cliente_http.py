@@ -50,12 +50,23 @@ class Respuesta:
 Transporte = Callable[[Peticion], Respuesta]
 
 
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    """No sigue ninguna redirección: la 3xx llega como HTTPError y la clave no sale del host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_SinRedirecciones)
+
+
 def transporte_urllib(peticion: Peticion) -> Respuesta:
-    """Transporte real. Los 4xx/5xx se devuelven como Respuesta; los fallos de red, como OSError."""
+    """Transporte real. Los 3xx/4xx/5xx se devuelven como Respuesta (nunca se siguen redirecciones);
+    los fallos de red, como OSError."""
     req = urllib.request.Request(peticion.url, data=peticion.cuerpo,
                                  headers=dict(peticion.cabeceras), method=peticion.metodo)
     try:
-        with urllib.request.urlopen(req, timeout=peticion.timeout_s) as r:  # noqa: S310
+        with _OPENER.open(req, timeout=peticion.timeout_s) as r:  # noqa: S310
             return Respuesta(r.status, r.read())
     except urllib.error.HTTPError as e:
         return Respuesta(e.code, e.read())
@@ -109,6 +120,8 @@ class ClienteHttp:
             raise NoDisponible(f"fallo de transporte ({type(e).__name__})") from None
         estado = respuesta.estado
         registro.debug("%s %s -> %s", metodo, url.split("?")[0], estado)
+        if 300 <= estado < 400:  # no se siguen: reenviaría la clave a otro destino
+            raise RespuestaInvalida(f"redirección no admitida (HTTP {estado})")
         if estado in (401, 403):
             raise AutenticacionRechazada(f"autenticación rechazada (HTTP {estado})")
         if estado == 429:

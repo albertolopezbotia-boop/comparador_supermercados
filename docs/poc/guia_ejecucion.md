@@ -5,7 +5,7 @@ Todo el código de la PoC es **código de PoC, no un adaptador de producción**:
 ## Qué se garantiza
 
 - Solo cuentas gratuitas, 0 € de gasto. No continuar si el registro pide tarjeta (ver `proveedores_limites.md`).
-- La clave solo se lee de la variable de entorno `REEFAPI_API_KEY`, viaja en la cabecera `x-api-key` y no aparece en URL, logs, errores ni `repr`.
+- La clave solo se lee de la variable de entorno `REEFAPI_API_KEY`, viaja en la cabecera `x-api-key` y no aparece en URL, logs, errores ni `repr`. El transporte no sigue redirecciones: toda respuesta 3xx es un error del contrato (`RespuestaInvalida`) y la clave nunca se envía a otro host.
 - No se persisten respuestas reales (regla de `terminos_uso.md`): todo queda en memoria. Solo se escribe un **resumen** y el contador.
 
 ## Plan de consultas
