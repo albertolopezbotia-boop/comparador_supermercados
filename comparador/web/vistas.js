@@ -1,7 +1,7 @@
 // Vistas (pestañas), cesta elegida y filtros de productos. Sin JS se ven todas las vistas.
 (function(){
   var CLAVE='comparador_cesta';
-  var vistas=['cestas','productos','lista','portienda','lidl'];
+  var vistas=['cestas','productos','lista','portienda','comparativa','lidl'];
 
   function ir(v){
     if(vistas.indexOf(v)<0)v='cestas';

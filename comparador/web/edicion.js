@@ -399,6 +399,140 @@
     if(idFoco){var f=document.getElementById(idFoco);if(f)f.focus()}
   }
 
+  // --- Pestaña «Comparativa»: una fila por producto, una columna por tienda ---------------------
+  // Mismas cuentas que la lista (coste, cantidades, quitar, «ya lo tengo»); la tienda de la opción
+  // elegida en la lista sustituye a la mejor opción de esa tienda. Espejo de _comparativa en generar.py.
+  var TC=(D.comparativa&&D.comparativa.tiendas)||[],ORDEN='seccion',CLAVE_ORDEN='comparador_orden_comparativa';
+  try{if(localStorage.getItem(CLAVE_ORDEN)==='nombre')ORDEN='nombre'}catch(x){}
+  function cestaActual(){var r=document.querySelector('.resumen:not([hidden])');return r?r.dataset.cesta:null}
+  function cantidadTexto(c,u){
+    if(u==='g'&&c>=1000)return numero(c/1000)+' kg';
+    if(u==='ml'&&c>=1000)return numero(c/1000)+' l';
+    return numero(c)+' '+u;
+  }
+  function celdaComp(p,t,qty,e){
+    var cands=p.opciones.filter(function(o){return o.tipo==='normal'&&o.tienda===t}),mejor=null;
+    var fija=e.oid?cands.filter(function(o){return o.id===e.oid})[0]:null;
+    cands.forEach(function(o){
+      var c=coste(o,p,qty),pt=o.valoracion.puntuacion,k=pt==null?1:-pt;
+      if(!mejor||c.importe<mejor.c.importe||(c.importe===mejor.c.importe&&k<mejor.k))mejor={o:o,c:c,k:k};
+    });
+    if(fija)mejor={o:fija,c:coste(fija,p,qty)};
+    if(!mejor)return null;
+    var pa=partesArticulo(mejor.o);
+    return {o:mejor.o,c:mejor.c,titulo:pa.titulo,formato:pa.formato,punt:mejor.o.valoracion.puntuacion,barato:false,sano:false};
+  }
+  function marcarComp(celdas){
+    var cs=Object.keys(celdas).map(function(t){return celdas[t]});
+    if(cs.length>=2){
+      var imp=cs.map(function(c){return redondear(c.c.importe)}),mn=Math.min.apply(null,imp),mx=Math.max.apply(null,imp);
+      if(mx>mn)cs.forEach(function(c){c.barato=redondear(c.c.importe)===mn});
+    }
+    var pt=cs.map(function(c){return c.punt}).filter(function(x){return x!=null});
+    if(pt.length>=2){
+      var a=Math.max.apply(null,pt),b=Math.min.apply(null,pt);
+      if(a>b)cs.forEach(function(c){c.sano=c.punt===a});
+    }
+  }
+  function tdComp(t,c){
+    if(!c)return el('td',{'data-comp-tienda':t,'class':'nodisp'},'no disponible');
+    var td=el('td',{'data-comp-tienda':t,'class':(c.barato?'c-barato ':'')+(c.sano?'c-sano':'')});
+    td.appendChild(el('span',{'class':'imp nowrap'},euros(c.c.importe)));
+    if(c.barato)td.appendChild(el('span',{'class':'marca',role:'img','aria-label':'Más barato',title:'Más barato'},'€'));
+    if(c.sano)td.appendChild(el('span',{'class':'marca sano',role:'img','aria-label':'Mejor valorado por ingredientes',
+      title:'Mejor valorado por ingredientes'},'\u2764'));
+    td.appendChild(el('small',{'class':'art'},c.titulo));
+    var n=c.c.envases,bs=c.o.precio_base;
+    td.appendChild(el('small',{},(c.formato?c.formato+' · ':'')+n+' ud'+(n===1?'':'s')+'.'+(bs?' · '+bs:'')));
+    if(c.c.cupon){
+      var ex=c.c.extra;
+      td.appendChild(el('small',{'class':'cup'},'cupón manual'+(ex?': compras '+n+', pagas '+(ex.hoy>=0?'+':'−')+
+        euros(Math.abs(ex.hoy))+' hoy, ahorras '+euros(ex.ahorro)+' a medio plazo':'')));
+    }
+    if(c.o.antiguo)td.appendChild(el('small',{'class':'viejo-t'},'precio antiguo '+c.o.antiguo));
+    return td;
+  }
+  function trComp(f){
+    var tr=el('tr',{'data-comp-producto':f.p.id}),th=el('th',{scope:'row'});
+    th.appendChild(el('span',{'class':'nombre'},f.p.nombre));
+    th.appendChild(el('small',{},cantidadTexto(f.qty,f.p.cantidad.unidad)));
+    tr.appendChild(th);
+    TC.forEach(function(t){tr.appendChild(tdComp(t.clave,f.celdas[t.clave]))});
+    return tr;
+  }
+  function vaciar(n){while(n.firstChild)n.removeChild(n.firstChild)}
+  function pintarComp(key){
+    var tb=document.querySelector('#comparativa [data-comp-main]');
+    if(!tb||!key||!estado[key])return;
+    var tc=document.querySelector('#comparativa [data-comp-casa]'),tf=document.querySelector('#comparativa tfoot');
+    var est=estado[key],filas=[],casa=[];
+    D.productos.forEach(function(p){
+      if(p.comprar===false)return;
+      var e=est[p.id]||{},enCasa=e.casa!==undefined?e.casa:!!p.en_casa;
+      if(!enCasa&&e.quitado)return;
+      var qty=e.qty!==undefined?e.qty:p.cantidad.valor,celdas={};
+      TC.forEach(function(t){var c=celdaComp(p,t.clave,qty,e);if(c)celdas[t.clave]=c});
+      var f={p:p,qty:qty,celdas:celdas};
+      if(enCasa)casa.push(f);else{marcarComp(celdas);filas.push(f)}
+    });
+    var n=TC.length+1,orden=filas.slice();
+    vaciar(tb);
+    if(ORDEN==='nombre'){
+      orden.sort(function(a,b){return a.p.nombre.localeCompare(b.p.nombre,'es',{sensitivity:'base'})});
+      orden.forEach(function(f){tb.appendChild(trComp(f))});
+    }else{
+      var secs=[],por={};
+      orden.forEach(function(f){if(!por[f.p.seccion]){por[f.p.seccion]=[];secs.push(f.p.seccion)}por[f.p.seccion].push(f)});
+      secs.forEach(function(s){
+        var tr=el('tr',{'class':'sec','data-comp-seccion':s});
+        tr.appendChild(el('th',{colspan:n,scope:'colgroup'},s));
+        tb.appendChild(tr);
+        por[s].forEach(function(f){tb.appendChild(trComp(f))});
+      });
+    }
+    vaciar(tc);
+    var cab=el('tr',{'class':'sec'});
+    cab.appendChild(el('th',{colspan:n,scope:'colgroup'},'\u{1F3E0} Ya en casa (no suman en los totales)'));
+    tc.appendChild(cab);
+    casa.forEach(function(f){tc.appendChild(trComp(f))});
+    tc.hidden=casa.length===0;
+    // totales: solo tiendas comparables (con cesta); Lidl y similares son informativas
+    var comp=TC.filter(function(t){return !t.informativa}).map(function(t){return t.clave});
+    var comunes=filas.filter(function(f){return comp.length&&comp.every(function(t){return f.celdas[t]})});
+    vaciar(tf);
+    var r1=el('tr',{'data-comp-total':'tiene'}),r2=el('tr',{'data-comp-total':'comunes'});
+    r1.appendChild(el('th',{scope:'row'},'Total de lo que tiene cada tienda'));
+    r2.appendChild(el('th',{scope:'row'},comunes.length?'Solo lo que tienen todas ('+comunes.length+' producto'+
+      (comunes.length===1?'':'s')+')':'Solo lo que tienen todas: ningún producto'));
+    TC.forEach(function(t){
+      var a=el('td',{'data-comp-tienda':t.clave}),b=el('td',{'data-comp-tienda':t.clave});
+      if(t.informativa){
+        a.appendChild(el('small',{},'no suma (solo ofertas)'));b.appendChild(el('small',{},'no suma (solo ofertas)'));
+      }else{
+        var tiene=filas.filter(function(f){return f.celdas[t.clave]}),falta=filas.length-tiene.length;
+        a.appendChild(el('b',{'class':'nowrap'},euros(redondear(tiene.reduce(function(s,f){return s+f.celdas[t.clave].c.importe},0)))));
+        a.appendChild(el('small',{},falta?'faltan '+falta:'no falta ninguno'));
+        b.appendChild(el('b',{'class':'nowrap'},euros(redondear(comunes.reduce(function(s,f){return s+f.celdas[t.clave].c.importe},0)))));
+      }
+      r1.appendChild(a);r2.appendChild(b);
+    });
+    tf.appendChild(r1);tf.appendChild(r2);
+    document.querySelectorAll('#comparativa [data-orden]').forEach(function(b){
+      b.setAttribute('aria-pressed',b.dataset.orden===ORDEN);
+    });
+  }
+  document.querySelectorAll('#comparativa [data-orden]').forEach(function(b){
+    b.addEventListener('click',function(){
+      ORDEN=b.dataset.orden==='nombre'?'nombre':'seccion';
+      try{localStorage.setItem(CLAVE_ORDEN,ORDEN)}catch(x){}
+      pintarComp(cestaActual());
+    });
+  });
+  // al elegir otra cesta o abrir la pestaña se repinta con las ediciones de esa cesta
+  document.querySelectorAll('.seg button,[data-elegir],.tabbar a[data-v="comparativa"]').forEach(function(b){
+    b.addEventListener('click',function(){pintarComp(cestaActual())});
+  });
+
   function pintar(key){
     var pn=panel(key);
     if(!pn)return;
@@ -466,6 +600,7 @@
     pn.querySelector('[data-edicion]').hidden=!editada;
     pintarCestas(key,general,editada);
     pintarTienda(key,r,gs);
+    if(key===cestaActual())pintarComp(key);
 
     if(recuperar){
       var lis=cont.querySelectorAll('li[data-producto]');
@@ -515,4 +650,5 @@
     enlazar(key);
     pintar(key);
   });
+  pintarComp(cestaActual());
 })();

@@ -163,8 +163,8 @@ h2.t{font-size:1rem;margin:18px 0 8px}
 .tri small{display:block;font-size:.72rem;color:var(--mut)}
 /* barra inferior */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(18,39,74,.12);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabbar .gut{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
-.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;text-decoration:none;color:var(--mut);font-size:.74rem;font-weight:600;position:relative}
+.tabbar .gut{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;text-decoration:none;color:var(--mut);font-size:.62rem;font-weight:600;position:relative;min-width:0;text-align:center;letter-spacing:-.2px}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabbar a[aria-current="page"]{color:var(--acc);font-weight:800}
 .tabbar a[aria-current="page"]::before{content:"";position:absolute;top:0;left:25%;right:25%;height:3px;border-radius:0 0 3px 3px;background:var(--acc)}
@@ -216,3 +216,32 @@ main.gut:has(#portienda.activa){max-width:1180px}
 .tp li.sin-casilla{padding-left:0;justify-content:space-between}
 .tp li.sin-casilla>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
 .tp .cup{color:var(--ok);font-weight:600}
+
+/* pestaña Comparativa: tabla con cabecera y primera columna fijas; el desplazamiento es de la tabla */
+main.gut:has(#comparativa.activa){max-width:1180px}
+.orden-comp{max-width:340px;grid-template-columns:1fr 1fr}
+.orden-comp button{min-height:44px}
+html:not(.js) .orden-comp{display:none}
+.envoltorio-comp{overflow:auto;max-height:calc(100dvh - 230px);min-height:200px;background:var(--card);border-radius:16px;box-shadow:var(--sh);-webkit-overflow-scrolling:touch}
+.tabla-comp{border-collapse:separate;border-spacing:0;width:100%;font-size:.88rem}
+.tabla-comp th,.tabla-comp td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left;background:var(--card)}
+.tabla-comp td{min-width:150px;max-width:230px}
+.tabla-comp small{display:block;color:var(--mut);font-size:.76rem;overflow-wrap:anywhere}
+.tabla-comp thead th{position:sticky;top:0;z-index:2;background:var(--nav);color:var(--onnav)}
+.tabla-comp thead th small{color:var(--navmut)}
+.tabla-comp thead th:first-child,.tabla-comp tbody th[scope="row"],.tabla-comp tfoot th{position:sticky;left:0;z-index:1;min-width:130px;max-width:170px}
+.tabla-comp thead th:first-child{z-index:3}
+.tabla-comp tbody th[scope="row"],.tabla-comp tfoot th{background:var(--card);font-weight:700;overflow-wrap:anywhere}
+.tabla-comp tr.sec th{position:sticky;left:0;background:var(--soft);color:var(--mut);font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
+.tabla-comp .imp{font-weight:800;font-size:1rem}
+.tabla-comp .art{color:var(--txt);font-weight:600}
+.tabla-comp td.nodisp{color:var(--mut);font-style:italic;background:var(--soft)}
+.tabla-comp td.c-barato{background:var(--accbg)}
+.tabla-comp td.c-barato .imp{color:var(--acc)}
+.tabla-comp .marca{display:inline-flex;align-items:center;justify-content:center;margin-left:6px;min-width:20px;height:20px;padding:0 4px;border-radius:99px;font-size:.72rem;font-weight:800;background:var(--acc);color:var(--onacc);vertical-align:middle}
+.tabla-comp .marca.sano{background:var(--okbg);color:var(--ok);border:1.5px solid var(--ok)}
+.tabla-comp .cup{color:var(--ok);font-weight:600}
+.tabla-comp .viejo-t{color:var(--bad);font-weight:700}
+.tabla-comp tfoot td,.tabla-comp tfoot th{background:var(--soft);border-top:2px solid var(--line)}
+.tabla-comp tfoot tr:first-child td,.tabla-comp tfoot tr:first-child th{border-top:2px solid var(--acc)}
+.tabla-comp tbody.casa-comp td,.tabla-comp tbody.casa-comp th[scope="row"]{opacity:.6}

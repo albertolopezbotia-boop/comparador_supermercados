@@ -426,6 +426,97 @@ def _conteos(tarjetas: list[dict]) -> dict[str, int]:
     return {"todos": len(tarjetas), **cuenta}
 
 
+# --- Pestaña «Comparativa»: una fila por producto, una columna por tienda ---------------------
+
+def _clave_barata(o: Opcion) -> tuple[float, float]:
+    """Orden de «mejor opción de la tienda»: más barata y, a igual precio, mejor valorada.
+    Espejo de `celdaComp` en edicion.js."""
+    punt = o.valoracion.puntuacion
+    return (o.coste.importe, 1 if punt is None else -punt)
+
+
+def texto_cupon(coste) -> str:
+    """«compras 6, pagas +1,20 € hoy, ahorras 2 € a medio plazo»; vacío si no es compra de más."""
+    if coste.cupon_mas_hoy is None:
+        return ""
+    signo = "+" if coste.cupon_mas_hoy >= 0 else "−"
+    return (f"compras {coste.envases}, pagas {signo}{euros(abs(coste.cupon_mas_hoy))} hoy, "
+            f"ahorras {euros(coste.descuento_cupon)} a medio plazo")
+
+
+def marcar_celdas(celdas: dict[str, dict]) -> None:
+    """Marca la más barata («barato») y la mejor valorada por ingredientes («sano») de una fila.
+
+    No se marca nada si no hay con qué comparar o si todas empatan. Espejo de `marcarComp`."""
+    if len(celdas) >= 2:
+        importes = [round(c["importe"], 2) for c in celdas.values()]
+        if max(importes) > min(importes):
+            for c in celdas.values():
+                c["barato"] = round(c["importe"], 2) == min(importes)
+    con_punt = [c["punt"] for c in celdas.values() if c["punt"] is not None]
+    if len(con_punt) >= 2 and max(con_punt) > min(con_punt):
+        for c in celdas.values():
+            c["sano"] = c["punt"] == max(con_punt)
+
+
+def _celda_comp(o: Opcion, informe: Informe) -> dict:
+    a = o.articulo
+    titulo, _ = partes_articulo(a.nombre, a.marca, a.formato)
+    return {"titulo": titulo, "formato": a.formato or "", "envases": o.coste.envases,
+            "importe": o.coste.importe, "base": unidad_base(a), "cupon": o.coste.cupon is not None,
+            "extra": texto_cupon(o.coste),
+            "antiguo": _fecha_antigua(o, informe.articulos_antiguos), "punt": o.valoracion.puntuacion,
+            "barato": False, "sano": False}
+
+
+def _tiendas_comparativa(informe: Informe, productos: list[ProductoLista]) -> list[dict]:
+    """Columnas: las tiendas con cesta (comparables) y después cualquier otra que traigan los datos
+    (informativas, como Lidl: no suman en los totales). Una tienda nueva sale sola."""
+    ids = {p.id for p in productos}
+    claves = list(informe.cestas.por_tienda)
+    for o in informe.opciones:
+        if o.tipo == "normal" and o.producto_id in ids and o.tienda not in claves:
+            claves.append(o.tienda)
+    coche = informe.cestas.con_coche
+    orden = {t: i for i, t in enumerate(informe.tiendas)}  # el de la consulta (dia, condis, lidl...)
+    claves.sort(key=lambda t: orden.get(t, len(orden)))
+    return [{"clave": t, "nombre": nombre_tienda(t, coche),
+             "informativa": t not in informe.cestas.por_tienda} for t in claves]
+
+
+def _comparativa(informe: Informe) -> dict:
+    """Tabla inicial (sin ediciones); el JS la recalcula con las ediciones de la lista."""
+    productos = [p for p in informe.productos if p.comprar]
+    tiendas = _tiendas_comparativa(informe, productos)
+    claves = [t["clave"] for t in tiendas]
+    comparables = [t["clave"] for t in tiendas if not t["informativa"]]
+    filas, casa = [], []
+    for p in productos:
+        celdas = {}
+        for t in claves:
+            cands = [o for o in informe.opciones
+                     if o.producto_id == p.id and o.tipo == "normal" and o.tienda == t]
+            if cands:
+                celdas[t] = _celda_comp(min(cands, key=_clave_barata), informe)
+        fila = {"p": p, "pid": p.id, "nombre": p.producto, "cantidad": cantidad(p.cantidad),
+                "seccion": p.seccion, "celdas": celdas}
+        if p.en_casa:
+            casa.append(fila)
+        else:
+            marcar_celdas(celdas)
+            filas.append(fila)
+    secciones: dict[str, list[dict]] = {}
+    for f in filas:
+        secciones.setdefault(f["seccion"], []).append(f)
+    comunes = [f for f in filas if comparables and all(t in f["celdas"] for t in comparables)]
+    tiene = {t: {"total": round(sum(f["celdas"][t]["importe"] for f in filas if t in f["celdas"]), 2),
+                 "faltan": sum(1 for f in filas if t not in f["celdas"])} for t in comparables}
+    en_comunes = {t: round(sum(f["celdas"][t]["importe"] for f in comunes), 2) for t in comparables}
+    return {"tiendas": tiendas, "secciones": [{"nombre": n, "filas": fs} for n, fs in secciones.items()],
+            "casa": casa, "tiene": tiene, "comunes": en_comunes, "n_comunes": len(comunes)}
+
+
+
 # --- Datos incrustados para la edición (JSON seguro dentro de HTML) -------------------------
 
 def json_para_html(datos) -> str:
@@ -492,6 +583,7 @@ def _opcion_json(o: Opcion, p: ProductoLista, ids: dict[int, str], informe: Info
                         {"hoy": o.coste.cupon_mas_hoy, "ahorro": o.coste.descuento_cupon}),
         "preparacion": o.preparacion, "envases": o.coste.envases, "importe": o.coste.importe,
         "antiguo": _fecha_antigua(o, informe.articulos_antiguos),
+        "precio_base": unidad_base(a),
         "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda}
     if o.tipo == "casera" and o.importe_por_lote is not None and o.rendimiento:
         # varios lotes de receta: el coste es por lote, no por envase
@@ -507,7 +599,7 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
                     for o in informe.opciones if o.producto_id == p.id]
         productos.append({"id": p.id, "nombre": p.producto, "cantidad": _cant_json(p.cantidad),
                           "unidad_lista": p.unidad_lista, "en_casa": p.en_casa,
-                          "opciones": opciones})
+                          "seccion": p.seccion, "comprar": p.comprar, "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
                          for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
     tiendas = {v["clave"]: _tiendas_de(informe, v["clave"]) for v in vistas}
@@ -515,7 +607,9 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
         for p, o in _en_casa_en_cesta(informe, v["clave"], v["modo"]):
             cestas[v["key"]].append({"producto": p.id, "opcion": ids[id(o)], "en_casa": True})
     return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
-            "tiendas_cesta": tiendas, "vales": _vales_json(informe)}
+            "tiendas_cesta": tiendas, "vales": _vales_json(informe),
+            "comparativa": {"tiendas": _tiendas_comparativa(
+                informe, [p for p in informe.productos if p.comprar])}}
 
 
 def _avisos_con_coche(informe: Informe) -> list[str]:
@@ -574,7 +668,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "lidl": _lidl(informe, nombres), "modos_es": MODOS_ES,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
-        "cupones": _cupones_vista(informe),
+        "cupones": _cupones_vista(informe), "comp": _comparativa(informe),
         "antiguos": _antiguos_por_tienda(informe), "n_bajadas": len(resumen_habituales(informe)),
         "bajadas_habituales": _bajadas_habituales(informe),
         "avisos": list(informe.avisos) + avisos_config + _avisos_con_coche(informe),
