@@ -399,9 +399,28 @@ def test_sin_alertas_no_hay_chip_ni_cabecera(tmp_path):
 def test_cabecera_plural(tmp_path):
     from comparador.alertas import Alerta
     inf = _informe_con_alertas()
-    inf.alertas[("condis", "Hummus Condis")] = [
-        Alerta("condis", "Hummus Condis", "bajada", 3.78, 5.0, -24.4, False)]
-    assert "2 bajadas esta semana" in html(tmp_path, inf)
+    inf.alertas[("dia", "Arroz integral")] = [
+        Alerta("dia", "Arroz integral", "bajada", 1.89, 2.5, -24.4, False)]
+    h = html(tmp_path, inf)
+    assert "2 bajadas esta semana" in h
+    assert "Tus habituales: Hummus −12 % (Dia), Arroz integral −24 % (Dia)" in h
+
+
+def test_bajada_de_lidl_solo_ofertas_no_se_muestra(tmp_path):
+    from comparador.alertas import Alerta
+    inf = informe_ejemplo()
+    inf.alertas = {("lidl", "Hummus Lidl"): [
+        Alerta("lidl", "Hummus Lidl", "bajada", 2.98, 4.0, -25.5, False)]}
+    h = html(tmp_path, inf)
+    assert "Bajó de precio" not in h and "esta semana" not in h
+
+
+def test_bajada_de_producto_en_casa_no_se_muestra(tmp_path):
+    from dataclasses import replace
+    inf = _informe_con_alertas()
+    inf.productos[1] = replace(inf.productos[1], en_casa=True)
+    h = html(tmp_path, inf)
+    assert "Bajó de precio" not in h and "esta semana" not in h
 
 
 # --- tiendas «con coche» ---

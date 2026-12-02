@@ -110,6 +110,22 @@ def _tiendas_con_cesta(informe, incluir_con_coche: bool) -> set[str]:
     return {t for t in informe.cestas.por_tienda if incluir_con_coche or t not in coche}
 
 
+def _candidatos_habituales(informe, incluir_con_coche: bool):
+    """(producto, opción) de los productos habituales en tiendas con cesta completa."""
+    tiendas = _tiendas_con_cesta(informe, incluir_con_coche)
+    productos = {p.id: p for p in informe.productos if p.comprar and not p.en_casa}
+    for o in informe.opciones:
+        p = productos.get(o.producto_id)
+        if p is not None and o.tipo == "normal" and o.tienda in tiendas:
+            yield p, o
+
+
+def claves_habituales(informe, incluir_con_coche: bool = False) -> set[tuple[str, str]]:
+    """(tienda, id_tienda) de los artículos candidatos de los productos habituales."""
+    return {(o.tienda, o.articulo.id_tienda)
+            for _, o in _candidatos_habituales(informe, incluir_con_coche)}
+
+
 def resumen_habituales(informe, maximo: int | None = None, *,
                        incluir_con_coche: bool = False) -> list[Bajada]:
     """Bajadas de lineal de los productos habituales, de más a menos ahorro.
@@ -119,13 +135,8 @@ def resumen_habituales(informe, maximo: int | None = None, *,
     ofertas; no las «con coche» salvo `incluir_con_coche`). Un producto aparece una vez,
     con su mejor bajada. Orden: euros ahorrados (anterior - hoy) x envases y, a igualdad, mayor %.
     """
-    tiendas = _tiendas_con_cesta(informe, incluir_con_coche)
-    productos = {p.id: p for p in informe.productos if p.comprar and not p.en_casa}
     mejores: dict[int, Bajada] = {}
-    for o in informe.opciones:
-        p = productos.get(o.producto_id)
-        if p is None or o.tipo != "normal" or o.tienda not in tiendas:
-            continue
+    for p, o in _candidatos_habituales(informe, incluir_con_coche):
         for a in informe.alertas.get((o.tienda, o.articulo.id_tienda), []):
             if a.tipo != "bajada":
                 continue

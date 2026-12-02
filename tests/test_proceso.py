@@ -499,18 +499,21 @@ def test_resumen_sin_alertas_no_imprime_bajadas(tmp_path):
     assert not any("Bajadas" in ln for ln in lineas)
 
 
-def test_resumen_solo_las_cinco_mayores_bajadas(tmp_path):
+def test_resumen_solo_bajadas_de_habituales_ordenadas_por_ahorro(tmp_path):
     from comparador.alertas import Alerta
     from tests._informe_ejemplo import informe_ejemplo
     inf = informe_ejemplo()
-    nombres = [o.articulo.id_tienda for o in inf.opciones][:6]
+    # Arroz (dia, 1 envase), Hummus (condis, 2 envases), Lidl y la casera no cuentan
     inf.alertas = {(o.tienda, o.articulo.id_tienda): [
-        Alerta(o.tienda, o.articulo.id_tienda, "bajada", 1.0, 2.0, -10.0 - i, False)]
-        for i, o in enumerate(inf.opciones[:6])}
+        Alerta(o.tienda, o.articulo.id_tienda, "bajada", 1.0, 2.0, -50.0, False)]
+        for o in inf.opciones if o.articulo.id_tienda in
+        ("Arroz integral", "Hummus Condis", "Hummus Lidl", "Leche + yogur")}
     lineas = proceso._resumen(inf, [], tmp_path / "a", tmp_path / "b",
                               proceso.Estadisticas(), 1.0)
     detalle = [ln for ln in lineas if ln.startswith("  · ")]
-    assert len(detalle) == 5 and "-15" in detalle[0] and nombres[5] in detalle[0]
+    assert len(detalle) == 2
+    assert "Hummus Condis" in detalle[0] and "Arroz integral" in detalle[1]
+    assert any("tus habituales" in ln for ln in lineas)
 
 
 # --- «con coche» (Mercadona) ---

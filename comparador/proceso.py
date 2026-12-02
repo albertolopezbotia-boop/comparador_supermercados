@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
-from comparador.alertas import Alerta, detectar, semanas_minimo
+from comparador.alertas import Alerta, detectar, resumen_habituales, semanas_minimo
 from comparador.almacen import Almacen
 from comparador.cestas import (
     MODOS, Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
@@ -397,18 +397,14 @@ def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
     if informe.avisos:
         lineas.append(f"Avisos ({len(informe.avisos)}):")
         lineas += [f"  - {aviso}" for aviso in informe.avisos]
-    bajadas = sorted(((a, tienda, id_)
-                      for (tienda, id_), lista in informe.alertas.items()
-                      for a in lista if a.tipo == "bajada"), key=lambda r: r[0].variacion_pct)
+    bajadas = resumen_habituales(informe)
     if bajadas:
-        nombres_art = {(o.tienda, o.articulo.id_tienda): o.articulo.nombre
-                       for o in informe.opciones}
-        lineas.append(f"Bajadas de precio ({len(bajadas)}), las {min(5, len(bajadas))} mayores:")
-        for a, tienda, id_ in bajadas[:5]:
-            nombre = nombres_art.get((tienda, id_), id_)
-            extra = " (en oferta)" if a.en_oferta else ""
-            lineas.append(f"  · {tienda}: {nombre}: {_eur(a.precio_anterior)} -> "
-                          f"{_eur(a.precio)} ({a.variacion_pct:.0f} %){extra}")
+        lineas.append(f"Bajadas de tus habituales ({len(bajadas)}), las {min(5, len(bajadas))} "
+                      "que más ahorran:")
+        for b in bajadas[:5]:
+            extra = " (en oferta)" if b.en_oferta else ""
+            lineas.append(f"  · {b.tienda}: {b.articulo}: {_eur(b.precio_anterior)} -> "
+                          f"{_eur(b.precio)} ({b.variacion_pct:.0f} %){extra}")
     lineas.append(f"Búsquedas: {est.busquedas_cache} en caché, {est.busquedas_red} en la web")
     lineas.append(f"Fichas: {est.fichas_cache} en caché, {est.fichas_red} en la web")
     lineas.append(f"Consultas a Open Food Facts: {est.llamadas_off}")

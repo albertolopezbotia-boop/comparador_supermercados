@@ -8,7 +8,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
-from comparador.alertas import Alerta
+from comparador.alertas import Alerta, claves_habituales, resumen_habituales
 from comparador.cestas import Cesta, Cestas, Opcion, elegir_linea
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
@@ -269,9 +269,15 @@ def _alerta_vista(alerta: Alerta | None) -> dict | None:
 
 
 def _alertas_de(o: Opcion, informe: Informe) -> tuple[dict | None, dict | None]:
-    """(bajada, subida) del artículo de la opción, listas para la plantilla."""
+    """(bajada, subida) del artículo de la opción, listas para la plantilla.
+
+    La bajada solo se muestra en los artículos de tus productos habituales.
+    """
     lista = informe.alertas.get((o.tienda, o.articulo.id_tienda), [])
-    return (_alerta_vista(next((a for a in lista if a.tipo == "bajada"), None)),
+    bajada = next((a for a in lista if a.tipo == "bajada"), None)
+    if bajada is not None and (o.tienda, o.articulo.id_tienda) not in claves_habituales(informe):
+        bajada = None
+    return (_alerta_vista(bajada),
             _alerta_vista(next((a for a in lista if a.tipo == "subida"), None)))
 
 
@@ -470,10 +476,10 @@ def _avisos_con_coche(informe: Informe) -> list[str]:
             "aproximada, con su peso aproximado; el importe real puede variar al pesarla."]
 
 
-def _n_bajadas(informe: Informe) -> int:
-    """Artículos distintos de la página con una bajada."""
-    return len({(o.tienda, o.articulo.id_tienda) for o in informe.opciones
-                if _alertas_de(o, informe)[0]})
+def _bajadas_habituales(informe: Informe) -> list[str]:
+    """«Tomate −12 % (Dia)» de las cinco bajadas de tus habituales que más ahorran."""
+    return [f"{b.producto} −{num(round(abs(b.variacion_pct)))} % ({b.tienda.capitalize()})"
+            for b in resumen_habituales(informe, 5)]
 
 
 def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
@@ -512,7 +518,8 @@ def generar_pagina(informe: Informe, ruta: Path,
         "lidl": _lidl(informe, nombres), "modos_es": MODOS_ES,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
-        "antiguos": _antiguos_por_tienda(informe), "n_bajadas": _n_bajadas(informe),
+        "antiguos": _antiguos_por_tienda(informe), "n_bajadas": len(resumen_habituales(informe)),
+        "bajadas_habituales": _bajadas_habituales(informe),
         "avisos": list(informe.avisos) + avisos_config + _avisos_con_coche(informe),
         "datos_json": json_para_html(_datos(informe, ids, vistas, pesos, reglas_vida)),
     }

@@ -34,6 +34,7 @@
     <h1>Comparador de súper</h1>
     <span class="fecha">{{ dia_semana[:3]|capitalize }} {{ informe.fecha|fecha }}</span>
     {% if n_bajadas %}<span class="fecha" id="n-bajadas">{{ n_bajadas }} bajada{{ 's' if n_bajadas != 1 }} esta semana</span>{% endif %}
+    {% if bajadas_habituales %}<span class="fecha" id="bajadas-habituales">Tus habituales: {{ bajadas_habituales|join(', ') }}</span>{% endif %}
   </div>
 </header>
 

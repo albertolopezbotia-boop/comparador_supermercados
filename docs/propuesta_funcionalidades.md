@@ -56,7 +56,7 @@ Valor para Alberto: alto, medio o bajo. Esfuerzo: S (días sueltos), M (una sema
 
 **3. Lista para llevar en el móvil (Sí ahora). HECHO.** Una versión de la pestaña Lista con casillas grandes, agrupada por tienda y sección, que recuerda lo tachado en el navegador. Cómo llega al móvil lo elegiría Alberto (carpeta sincronizada o publicación privada). Sin servidor propio.
 
-**4. Alertas ligadas a la lista (Sí ahora).** Reusar F2-1 pero filtrando por los productos habituales de la lista, y mostrar «Bajó de precio» solo ahí, con precio de lineal. Se añadiría un resumen en la tarea semanal con tres líneas: qué bajó, dónde y cuánto.
+**4. Alertas ligadas a la lista (Sí ahora). HECHO.** Reusar F2-1 pero filtrando por los productos habituales de la lista, y mostrar «Bajó de precio» solo ahí, con precio de lineal. El aviso del domingo lleva una línea «Bajadas: Tomate −12 % (Dia), …», ordenada por euros ahorrados; la misma lista (cinco primeras) sale en el resumen de consola y en la cabecera de la página.
 
 **5. Sustituto sano propuesto (Más adelante, tras la fase 1.1).** Para los productos con valoración baja, la tarjeta añade «mejor alternativa de ingredientes» aunque no sea la marca habitual, con su motivo. Se apoya en el emparejamiento existente; hay que afinarlo antes para que las propuestas sean fiables.
 
