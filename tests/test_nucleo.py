@@ -218,6 +218,20 @@ def test_el_dominio_no_importa_lo_personal(modulo):
             if n.startswith("smart_shopping.personal") or n.endswith(".cupones")] == []
 
 
+@pytest.mark.parametrize("modulo", MODULOS, ids=lambda m: m.name)
+def test_el_dominio_no_importa_la_integracion(modulo):
+    """La integración con proveedores puede usar el dominio; el dominio no la conoce."""
+    assert [n for n in _modulos_importados_completos(modulo)
+            if n.startswith("smart_shopping.integrations")] == []
+
+
+def test_la_integracion_si_depende_del_dominio_y_no_al_reves():
+    integ = Path(__file__).resolve().parent.parent / "src" / "smart_shopping" / "integrations"
+    assert (integ / "dto.py").exists()
+    assert any(n.startswith("smart_shopping.domain")
+               for n in _modulos_importados_completos(integ / "dto.py"))
+
+
 def test_lo_personal_si_depende_del_dominio_y_no_al_reves():
     personal = Path(__file__).resolve().parent.parent / "src" / "smart_shopping" / "personal"
     assert (personal / "cupones.py").exists()
