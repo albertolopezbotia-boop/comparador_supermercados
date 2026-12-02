@@ -162,3 +162,33 @@ def test_historial_precio_no_mezcla_el_mismo_id_de_dos_tiendas(almacen):
         (ahora - timedelta(days=5), 1.5, True)]
     assert almacen.historial_precio("condis", "777", desde, ahora) == [
         (ahora - timedelta(days=4), 9.0, True)]
+
+
+# --- totales de cesta por semana ---
+
+def test_totales_cesta_se_guardan_y_se_leen_del_mas_reciente_al_mas_antiguo(almacen):
+    for fecha, total, n in [("2026-11-10", 50.0, 10), ("2026-11-17", 52.5, 10),
+                            ("2026-11-24", 49.0, 11)]:
+        almacen.guardar_total_cesta(fecha, "combinada", "saludable", total, n)
+    almacen.guardar_total_cesta("2026-11-24", "dia", "saludable", 99.0, 5)
+    almacen.guardar_total_cesta("2026-11-24", "combinada", "barata", 98.0, 5)
+    res = almacen.totales_anteriores("combinada", "saludable", "2026-12-01")
+    assert res == [("2026-11-24", 49.0, 11), ("2026-11-17", 52.5, 10), ("2026-11-10", 50.0, 10)]
+
+
+def test_totales_anteriores_excluye_el_dia_dado_y_respeta_el_limite(almacen):
+    for d in range(1, 11):
+        almacen.guardar_total_cesta(f"2026-11-{d:02d}", "dia", "barata", float(d), 3)
+    res = almacen.totales_anteriores("dia", "barata", "2026-11-10", limite=4)
+    assert [f for f, _, _ in res] == ["2026-11-09", "2026-11-08", "2026-11-07", "2026-11-06"]
+    assert len(almacen.totales_anteriores("dia", "barata", "2026-12-01")) == 8  # límite por defecto
+
+
+def test_total_de_cesta_del_mismo_dia_se_reemplaza(almacen):
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 40.0, 5)
+    almacen.guardar_total_cesta("2026-12-01", "dia", "barata", 38.5, 6)
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-02") == [("2026-12-01", 38.5, 6)]
+
+
+def test_sin_historial_no_devuelve_nada(almacen):
+    assert almacen.totales_anteriores("dia", "barata", "2026-12-01") == []

@@ -67,6 +67,14 @@ CREATE TABLE IF NOT EXISTS off (
     ingredientes TEXT,
     fecha TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS totales_cesta (
+    fecha TEXT NOT NULL,
+    clave_cesta TEXT NOT NULL,
+    modo TEXT NOT NULL,
+    total REAL NOT NULL,
+    productos_incluidos INTEGER NOT NULL,
+    PRIMARY KEY (fecha, clave_cesta, modo)
+);
 """
 
 
@@ -242,3 +250,23 @@ class Almacen:
         if f is None or _ahora(ahora) - datetime.fromisoformat(f[1]) > timedelta(days=max_dias):
             return (False, None)
         return (True, f[0])
+
+    # --- totales de cesta por semana ---
+
+    def guardar_total_cesta(self, fecha: str, clave_cesta: str, modo: str, total: float,
+                            productos_incluidos: int) -> None:
+        """Guarda el total de una cesta (fecha aaaa-mm-dd); el del mismo día se reemplaza."""
+        with self._con:
+            self._con.execute(
+                "INSERT OR REPLACE INTO totales_cesta (fecha, clave_cesta, modo, total, "
+                "productos_incluidos) VALUES (?,?,?,?,?)",
+                (fecha[:10], clave_cesta, modo, total, productos_incluidos),
+            )
+
+    def totales_anteriores(self, clave_cesta: str, modo: str, antes_de: str,
+                           limite: int = 8) -> list[tuple[str, float, int]]:
+        """(fecha, total, productos_incluidos) de días anteriores a `antes_de`, el más reciente primero."""
+        return [tuple(f) for f in self._con.execute(
+            "SELECT fecha, total, productos_incluidos FROM totales_cesta "
+            "WHERE clave_cesta=? AND modo=? AND fecha<? ORDER BY fecha DESC LIMIT ?",
+            (clave_cesta, modo, antes_de[:10], limite))]
