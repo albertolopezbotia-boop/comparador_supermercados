@@ -10,6 +10,8 @@ _UNIDAD = r"(kg|gramos?|gr?|ml|cl|dl|l|lt|litros?)(?![a-záéíóúñ])"
 _RE_MULT = re.compile(rf"(\d+)\s*(?:unidades?\s*)?[x×]\s*{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_MEDIDA = re.compile(rf"{_NUM}\s*{_UNIDAD}", re.IGNORECASE)
 _RE_UDS = re.compile(r"(\d+)\s*(?:unidades|unidad|uds?|u)\b\.?", re.IGNORECASE)
+# «L +68G 8 UNIDADES»: el peso con «+» es el de cada pieza (huevos), no el del envase
+_RE_PESO_PIEZA = re.compile(r"(?<=\s)\+\s*\d+(?:[.,]\d+)?\s*gr?\b", re.IGNORECASE)
 _RE_DOCENA = re.compile(r"\bdocena\b", re.IGNORECASE)
 _RE_GRANEL = re.compile(r"\b(?:a\s+granel|granel|al\s+peso)\b", re.IGNORECASE)
 
@@ -37,6 +39,8 @@ def interpretar_contenido(texto: str) -> Cantidad | None:
     """Contenido del texto ignorando «granel»: peso/volumen antes que recuento."""
     if m := _RE_MULT.search(texto):
         return _medida(m.group(2), m.group(3), int(m.group(1)))
+    if _RE_PESO_PIEZA.search(texto) and (m := _RE_UDS.search(texto)):
+        return Cantidad(int(m.group(1)), "ud")
     if m := _RE_MEDIDA.search(texto):
         return _medida(m.group(1), m.group(2))
     if m := _RE_UDS.search(texto):

@@ -112,3 +112,14 @@ def test_precio_base_sin_contenido_usa_el_de_la_tienda_o_nada():
     from comparador.formatos import precio_base
     assert precio_base(_art(2.0, None, base=5.0)) == (5.0, "")
     assert precio_base(_art(2.0, None)) is None
+
+
+@pytest.mark.parametrize("texto,esperado", [
+    ("HUEVOS ROIG GALLINAS CRIADAS EN SUELO L +68G 8 UNIDADES", Cantidad(8, "ud")),
+    ("HUEVOS ROIG XL +76 G ETIQUETA NEGRA 6 UNIDADES", Cantidad(6, "ud")),
+    ("HUEVOS ROIG M +58G CESTA 6 UNIDADES", Cantidad(6, "ud")),
+    ("HUEVOS ROIG L +68G VITAMINAS 10 UNIDADES", Cantidad(10, "ud")),
+    ("Yogur 4 unidades 125 g", Cantidad(125, "g")),  # sin «+»: el peso sigue mandando
+])
+def test_peso_de_pieza_con_mas_no_es_el_contenido_si_hay_recuento(texto, esperado):
+    assert interpretar_contenido(texto) == esperado
