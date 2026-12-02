@@ -150,3 +150,20 @@ def test_log_inaccesible_no_cambia_el_codigo(tmp_path):
         [], notificador=lambda t, x: None, principal=_principal(0, informe_ejemplo()),
         dir_logs=fichero / "logs", hoy="2026-12-06", abrir_pagina=lambda r: None)
     assert codigo == 0
+
+
+def test_mensaje_incluye_la_comparacion_con_la_semana_pasada():
+    informe = informe_ejemplo()
+    cesta = informe.cestas.combinada["saludable"]
+    informe.historial_cestas = {
+        "combinada:saludable": [("2026-11-24", round(cesta.total - 3.2, 2), len(cesta.lineas))]}
+    texto = semanal.mensaje_aviso(informe)[1]
+    assert "(+3,20 € que la semana pasada)" in texto
+    assert texto.index("+3,20") < texto.index("bajada")
+
+
+def test_mensaje_sin_historial_no_cambia():
+    informe = informe_ejemplo()
+    assert "que la semana" not in semanal.mensaje_aviso(informe)[1]
+    informe.historial_cestas = {"combinada:saludable": [("2026-11-30", 1.0, 1)]}  # hace 1 día
+    assert "que la semana" not in semanal.mensaje_aviso(informe)[1]

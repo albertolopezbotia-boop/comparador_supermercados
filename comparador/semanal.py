@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from comparador import proceso
+from comparador.historico import frase
 from comparador.rutas import dir_datos
 from comparador.web.generar import Informe
 
@@ -47,10 +48,14 @@ def mensaje_aviso(informe: Informe, codigo: int = 0) -> tuple[str, str]:
     """
     if codigo != 0:
         return TITULO, "No ha funcionado ninguna tienda con cesta; revisa el log."
-    cesta = (informe.cestas.combinada.get("saludable")
-             or next(iter(informe.cestas.combinada.values()), None))
+    combinada = informe.cestas.combinada
+    modo = "saludable" if "saludable" in combinada else next(iter(combinada), None)
+    cesta = combinada.get(modo) if modo else None
     bajadas = sum(1 for lista in informe.alertas.values() for a in lista if a.tipo == "bajada")
     total = f"Cesta combinada (más sana): {_eur(cesta.total)}" if cesta else "Sin cesta combinada"
+    comparacion = informe.comparacion(f"combinada:{modo}") if cesta else None
+    if comparacion:
+        total += f" ({frase(comparacion)})"
     if bajadas == 0:
         precios = "Sin bajadas de precio"
     else:
