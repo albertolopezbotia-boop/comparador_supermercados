@@ -89,3 +89,17 @@ def test_reglas_vacias_son_validas_y_el_adaptador_coincide_con_el_nucleo():
     assert construir_reglas(None).sinonimos == {}
     p, a = _producto("Tomate"), _articulo("Tomate pera")
     assert adaptador.puntuar(p, a) == puntuar(adaptador.reglas(), p, a)
+
+
+@pytest.mark.parametrize("modulo, nombres", [
+    ("ofertas", ("Oferta", "parsear_oferta")),
+    ("historico", ("Comparacion", "comparar", "frase", "ids_texto", "serie", "sparkline")),
+    ("alertas", ("Alerta", "Bajada", "detectar", "semanas_minimo", "SEMANAS_MINIMO",
+                 "frase_bajadas", "resumen_habituales", "claves_habituales")),
+])
+def test_modulos_puros_reexportados(modulo, nombres):
+    import importlib
+    viejo = importlib.import_module(f"comparador.{modulo}")
+    nuevo = importlib.import_module(f"nucleo.{modulo}")
+    for nombre in nombres:
+        assert getattr(viejo, nombre) is getattr(nuevo, nombre)
