@@ -86,3 +86,16 @@ Ninguno de los dos «no lo permite»: ninguno prohíbe expresamente consultas pu
 5. Estabilidad: endpoint de Superfudis en `onrender.com` sin plan ni compromiso; ReefAPI puede cambiar términos con aviso solo por fecha.
 6. Páginas no localizadas o no verificadas: política de cookies de Superfudis; registro con Google/GitHub y punto exacto de facturación de ReefAPI (los créditos y el Merchant of Record se describen en `/pricing`, `/refunds` y `/privacy`).
 7. Método: resúmenes automáticos de las páginas; relectura manual recomendada de /terminos/ de Superfudis y /terms de ReefAPI antes de contratar o guardar nada.
+
+## Decisión de producto de Alberto (2 de diciembre de 2026)
+
+**Decisión de producto pendiente de validación por Arquitectura.** Alberto, propietario del producto, acepta la incertidumbre sobre los términos de caché y de uso privado de Superfudis y ReefAPI para su uso **personal**.
+
+- Los términos siguen **sin confirmarse por escrito** por los proveedores. Esta decisión no sustituye la confirmación por email.
+- **No equivale a un Go** del Hito 0 ni a una aprobación para producción o uso comercial.
+- Se mantienen todas las condiciones de Arquitectura:
+  - 0 € de pago;
+  - límites operativos de 15 peticiones (Superfudis) y 80 créditos (ReefAPI);
+  - clave solo en la cabecera `x-api-key` y en una variable de entorno de usuario;
+  - secretos fuera del repo, de los logs y de las pruebas;
+  - no se persisten respuestas reales en el repo (solo memoria o resumen sin datos de producto), salvo que Arquitectura lo valide.
