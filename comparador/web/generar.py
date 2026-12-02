@@ -471,6 +471,8 @@ def _opcion_json(o: Opcion, p: ProductoLista, ids: dict[int, str], informe: Info
         "vida_util_semanas": vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
         "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
         "cupon": _cupon_json(o.cupon), "cupon_aplicado": o.coste.cupon is not None,
+        "cupon_extra": (None if o.coste.cupon_mas_hoy is None else
+                        {"hoy": o.coste.cupon_mas_hoy, "ahorro": o.coste.descuento_cupon}),
         "preparacion": o.preparacion, "envases": o.coste.envases, "importe": o.coste.importe,
         "antiguo": _fecha_antigua(o, informe.articulos_antiguos),
         "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda}

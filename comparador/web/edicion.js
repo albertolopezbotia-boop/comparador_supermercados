@@ -24,7 +24,7 @@
   function techo(x){return Math.ceil(Number(x.toFixed(9)))}
 
   function coste(o,p,qty){
-    if(qty===p.cantidad.valor)return {envases:o.envases,importe:o.importe,cupon:!!o.cupon_aplicado};
+    if(qty===p.cantidad.valor)return {envases:o.envases,importe:o.importe,cupon:!!o.cupon_aplicado,extra:o.cupon_extra||null};
     if(o.tipo==='casera'){
       if(o.lote){var l=Math.max(1,techo(qty/o.lote.rendimiento));return {envases:l,importe:redondear(l*o.lote.coste)}}
       var f=qty/p.cantidad.valor;
@@ -51,11 +51,11 @@
         }
       }
     }
-    var cu=o.cupon,conCupon=false;
+    var cu=o.cupon,conCupon=false,extra=null;
     if(cu&&cu.tipo!=='importe_fijo'){
       // cupón manual sobre el precio que deja la oferta del estante (espejo de _aplicar_cupon)
       var grupo=cu.tipo==='nxm'||cu.tipo==='segunda_pct',
-          min=Math.max(grupo?cu.unidades:1,Math.ceil(cu.minimo||0)),mm=env,base=imp,ok=true;
+          min=Math.max(grupo?cu.unidades:1,Math.ceil(cu.minimo||0)),mm=env,base=imp,base0=imp,env0=env,ok=true;
       if(env<min){
         if(!grupo)ok=false;
         else if(min*c/qty>o.vida_util_semanas)ok=false;
@@ -68,10 +68,14 @@
         else if(cu.tipo==='nxm')nuevo=base-Math.floor(mm/cu.unidades)*(cu.unidades-cu.pago)*pu;
         else nuevo=base-Math.floor(mm/2)*(cu.valor/100)*pu;
         nuevo=Math.max(0,nuevo);
-        if(redondear(base-nuevo)>0){env=mm;imp=nuevo;conCupon=true}
+        if(mm>env0){
+          // compra de más: se compara con lo mismo sin cupón; se dice qué se paga hoy y qué se ahorra
+          var ahorro=redondear(mm*base0/env0-nuevo);
+          if(ahorro>0){env=mm;imp=nuevo;conCupon=true;extra={hoy:redondear(nuevo-base0),ahorro:ahorro}}
+        }else if(redondear(base-nuevo)>0){env=mm;imp=nuevo;conCupon=true}
       }
     }
-    return {envases:env,importe:redondear(imp),cupon:conCupon};
+    return {envases:env,importe:redondear(imp),cupon:conCupon,extra:extra};
   }
   function importeDe(o,of,activa,k){
     var precio=o.precio;
@@ -198,6 +202,9 @@
     if(o.antiguo)nota+=', precio antiguo '+o.antiguo;
     if(o.tipo!=='normal')nota+=', hay que prepararlo';
     if(l.coste.cupon)nota+=', cupón manual';
+    var ex=l.coste.extra;
+    if(ex)nota+=': compras '+l.coste.envases+', pagas '+(ex.hoy>=0?'+':'−')+euros(Math.abs(ex.hoy))+
+      ' hoy, ahorras '+euros(ex.ahorro)+' a medio plazo';
     etq.appendChild(el('small',{},nota+')'));
     li.appendChild(chk);li.appendChild(etq);
     li.appendChild(el('span',{'class':'r nowrap'},euros(l.coste.importe)));

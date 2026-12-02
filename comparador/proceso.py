@@ -88,8 +88,6 @@ class _Cupones:
                 self.motivos[c.linea].append(r.cupon_motivo)
             return res[0][1], res[0][0]
         mejor, coste = min(aplicados, key=lambda x: x[1].importe)
-        self.estados[mejor.linea].articulos.append(
-            f"{a.nombre} (−{_eur_es(coste.descuento_cupon)})")
         for c, _ in aplicados:
             if c is not mejor:
                 self.motivos[c.linea].append(f"otro cupón ahorra más en «{a.nombre}»")
@@ -100,6 +98,7 @@ class _Cupones:
 
     def cerrar(self, cestas, solo_ofertas: set[str]) -> list[EstadoCupon]:
         """Estados finales, en el orden del fichero (decide también los vales de cesta)."""
+        usados = self._usados(cestas)
         for e in self.estados.values():
             c = e.cupon
             tienda = c.tienda.capitalize()
@@ -107,10 +106,12 @@ class _Cupones:
                 continue
             if c.tipo == "importe_fijo":
                 self._vale(e, cestas, solo_ofertas)
-            elif e.articulos:
+            elif usados.get(c.linea):
+                e.articulos = list(usados[c.linea].values())
                 e.aplicado = True
             elif c.linea in self.casan:
-                e.motivo = next((m for m in self.motivos[c.linea] if m), "no se pudo aplicar")
+                e.motivo = next((m for m in self.motivos[c.linea] if m),
+                                "ninguna cesta usa un artículo con este cupón")
             elif c.tienda not in self.consultadas:
                 e.motivo = f"{tienda} no se ha consultado en esta ejecución"
             elif c.tienda in self.fallidas:
@@ -122,6 +123,26 @@ class _Cupones:
                 e.motivo = f"ningún artículo de {tienda} casa con el producto{texto}"
         return list(self.estados.values())
 
+    @staticmethod
+    def _usados(cestas) -> dict[int, dict[tuple, str]]:
+        """Cupón (línea) -> {(tienda, artículo): texto} de los artículos que llevan alguna cesta."""
+        lineas = list(cestas.ofertas_solo)
+        for modos in (*cestas.por_tienda.values(), cestas.combinada):
+            for m in MODOS:
+                lineas += modos[m].lineas
+        usados: dict[int, dict[tuple, str]] = {}
+        for o in lineas:
+            if o.coste.cupon is None or o.cupon is None:
+                continue
+            c = o.coste
+            texto = (f"{o.articulo.nombre} (−{_eur_es(c.descuento_cupon)})"
+                     if c.cupon_mas_hoy is None else
+                     f"{o.articulo.nombre} (compras {c.envases}, "
+                     f"{'+' if c.cupon_mas_hoy >= 0 else '−'}{_eur_es(abs(c.cupon_mas_hoy))} hoy, "
+                     f"ahorras {_eur_es(c.descuento_cupon)} a medio plazo)")
+            usados.setdefault(o.cupon.linea, {})[(o.tienda, o.articulo.id_tienda)] = texto
+        return usados
+
     def _vale(self, e: EstadoCupon, cestas, solo_ofertas: set[str]) -> None:
         c, tienda = e.cupon, e.cupon.tienda.capitalize()
         if c.tienda in solo_ofertas:
@@ -130,8 +151,8 @@ class _Cupones:
         elif c.tienda not in cestas.por_tienda:
             e.motivo = (f"{tienda} ha fallado en esta ejecución" if c.tienda in self.fallidas
                         else f"{tienda} no se ha consultado en esta ejecución")
-        elif any(v[0] == c.tienda and v[1] == c.descripcion
-                 for m in MODOS for v in cestas.por_tienda[c.tienda][m].vales):
+        elif any(v.linea == c.linea
+                 for m in MODOS for v in cestas.por_tienda[c.tienda][m].cupones_vale):
             e.aplicado = True
         else:
             sub = sum(o.coste.importe for o in cestas.por_tienda[c.tienda]["barata"].lineas)
@@ -291,6 +312,8 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     for aviso in avisos_en_casa:
         avisar(aviso)
     lista_cupones, avisos_cupones = cargar_cupones(cupones) if cupones else ([], [])
+    if cupones and not Path(cupones).exists():
+        avisos_cupones.append(f"El fichero de cupones {cupones} no existe: se sigue sin cupones.")
     productos = [p for p in todos if p.comprar]
     basicos = [p for p in todos if not p.comprar]
 

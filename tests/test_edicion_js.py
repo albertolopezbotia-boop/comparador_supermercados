@@ -529,3 +529,26 @@ def test_vale_de_cesta_se_recalcula_con_el_subtotal(tmp_path):
         assert total(page) == euros(round(sin - 3, 2))
         assert errores == []
         navegador.close()
+
+
+def _etiqueta_compra_de_mas(c):
+    signo = "+" if c.cupon_mas_hoy >= 0 else "−"
+    return (f"compras {c.envases}, pagas {signo}{euros(abs(c.cupon_mas_hoy))} hoy, "
+            f"ahorras {euros(c.descuento_cupon)} a medio plazo")
+
+
+def test_cupon_de_compra_de_mas_dice_lo_que_pagas_hoy_y_lo_que_ahorras_luego(pagina_cupones):
+    for qty in (8, 4, 12, 13):  # 8 es la cantidad original (la etiqueta viene del JSON)
+        while True:
+            actual = float(linea(pagina_cupones, 1).locator("[data-cantidad]").inner_text().split()[0])
+            if actual == qty:
+                break
+            linea(pagina_cupones, 1).locator(
+                f'[data-accion="{"mas" if actual < qty else "menos"}"]').click()
+        c = esperado(1, "dia", "Yogur natural pack 4 x 125 g", Cantidad(qty, "ud"), cupones=True)
+        texto = linea(pagina_cupones, 1).locator("small").inner_text()
+        if c.cupon_mas_hoy is None:
+            assert "pagas" not in texto, qty
+        else:
+            assert _etiqueta_compra_de_mas(c) in texto, (qty, texto)
+        assert "ahorras" not in texto.replace("a medio plazo", "") or c.cupon_mas_hoy is not None

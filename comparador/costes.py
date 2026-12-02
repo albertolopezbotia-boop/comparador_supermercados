@@ -35,6 +35,9 @@ class Coste:
     cupon: str | None = None  # descripción del cupón manual aplicado
     descuento_cupon: float = 0.0  # € que quita el cupón
     cupon_motivo: str | None = None  # por qué un cupón que casaba no se aplicó
+    # Si el cupón obliga a comprar unidades de más: € que se pagan de más hoy (puede ser 0);
+    # entonces descuento_cupon es el ahorro a medio plazo (frente a comprar sin cupón).
+    cupon_mas_hoy: float | None = None
 
 
 def _norm(texto: str) -> str:
@@ -160,9 +163,9 @@ def coste_semana(necesario: Cantidad, articulo: Articulo, vida_util_semanas: flo
     res = _aplicar_cupon(cupon, envases, importe, c, necesario, vida_util_semanas,
                          _importe_de(oferta, aplicada is not None, precio))
     aviso_cupon = None
-    desc_cupon, ahorro_cupon, motivo = None, 0.0, None
+    desc_cupon, ahorro_cupon, motivo, mas_hoy = None, 0.0, None, None
     if res is not None and res[0] == "ok":
-        _, envases, importe, ahorro_cupon, aviso_cupon = res
+        _, envases, importe, ahorro_cupon, aviso_cupon, mas_hoy = res
         desc_cupon = cupon.descripcion
     elif res is not None:
         motivo = res[1]
@@ -171,7 +174,7 @@ def coste_semana(necesario: Cantidad, articulo: Articulo, vida_util_semanas: flo
         envases, redondear(importe),
         Cantidad(round(sobra, 6), necesario.unidad) if sobra > 1e-9 else None,
         aplicada, _unir(aviso_uno, aviso, aviso_cupon), revisar,
-        desc_cupon, ahorro_cupon, motivo,
+        desc_cupon, ahorro_cupon, motivo, mas_hoy,
     )
 
 
@@ -193,7 +196,7 @@ def _aplicar_cupon(cupon, envases, importe, c, necesario, vida, importe_de):
         return None
     en_grupo = cupon.tipo in ("nxm", "segunda_pct")
     minimo = max(cupon.unidades if en_grupo else 1, math.ceil(cupon.minimo or 0))
-    m, extra = envases, ""
+    m, extra, base0, envases0 = envases, "", importe, envases
     if envases < minimo:
         if not en_grupo:
             return "no", f"mínimo {minimo} unidades (la cesta lleva {envases})"
@@ -202,7 +205,7 @@ def _aplicar_cupon(cupon, envases, importe, c, necesario, vida, importe_de):
         if semanas > vida:
             return "no", (f"{m} envases: {_semanas(semanas)} y caducan antes "
                           f"({_num(vida)} de vida útil)")
-        importe, extra = importe_de(m), f"compra {m}, {_semanas(semanas)}, "
+        importe, extra = importe_de(m), f"compras {m}, {_semanas(semanas)}, "
     p = importe / m
     if cupon.tipo == "porcentaje":
         nuevo = importe * (1 - cupon.valor / 100)
@@ -213,11 +216,21 @@ def _aplicar_cupon(cupon, envases, importe, c, necesario, vida, importe_de):
     else:
         nuevo = importe - (m // 2) * (cupon.valor / 100) * p
     nuevo = max(0.0, nuevo)
+    if m > envases0:
+        # compra de más: se compara con lo que costaría lo mismo sin cupón (a precio de hoy)
+        mas_hoy = redondear(nuevo - base0)
+        ahorro = redondear(m * base0 / envases0 - nuevo)
+        if ahorro <= 0:
+            return "no", "no rebaja nada sobre el precio actual"
+        signo = "+" if mas_hoy >= 0 else "−"
+        return "ok", m, nuevo, ahorro, (
+            f"cupón manual: {cupon.descripcion}: {extra}pagas {signo}{_eur(abs(mas_hoy))} "
+            f"hoy, ahorras {_eur(ahorro)} a medio plazo"), mas_hoy
     ahorro = redondear(importe - nuevo)
     if ahorro <= 0:
         return "no", "no rebaja nada sobre el precio actual"
     return "ok", m, nuevo, ahorro, (
-        f"cupón manual: {cupon.descripcion}: {extra}ahorras {_eur(ahorro)}")
+        f"cupón manual: {cupon.descripcion}: ahorras {_eur(ahorro)}"), None
 
 
 def _multiunidad(oferta, n, c, necesario, precio, vida):

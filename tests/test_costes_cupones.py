@@ -53,8 +53,9 @@ def test_2x1_compra_de_mas_si_cabe_en_la_vida_util():
     c = coste_semana(L1, art(precio=2.0), 4, cupon=cup("nxm", 2, pago=1.0))
     assert c.envases == 2 and c.importe == 2.0 and c.descuento_cupon == 2.0
     assert c.sobra == Cantidad(1000, "ml")
-    assert c.aviso == ("cupón manual: Dia: 2x1 en Producto: compra 2, te duran 2 semanas, "
-                       "ahorras 2,00 €")
+    assert c.cupon_mas_hoy == 0.0
+    assert c.aviso == ("cupón manual: Dia: 2x1 en Producto: compras 2, te duran 2 semanas, "
+                       "pagas +0,00 € hoy, ahorras 2,00 € a medio plazo")
 
 
 def test_2x1_no_se_aplica_si_lo_de_mas_caduca_antes():
@@ -65,7 +66,19 @@ def test_2x1_no_se_aplica_si_lo_de_mas_caduca_antes():
 
 def test_segunda_unidad_porcentaje():
     c = coste_semana(L2, art(precio=2.0), 4, cupon=cup("segunda_pct", 50))
-    assert c.importe == 3.0 and c.descuento_cupon == 1.0
+    assert c.importe == 3.0 and c.descuento_cupon == 1.0 and c.cupon_mas_hoy is None
+    assert c.aviso.endswith("ahorras 1,00 €")
+
+
+def test_cupon_que_obliga_a_comprar_de_mas_dice_lo_que_pagas_hoy_y_lo_que_ahorras_luego():
+    c = coste_semana(L1, art(precio=2.0), 4, cupon=cup("segunda_pct", 50))
+    assert c.envases == 2 and c.importe == 3.0 and c.cupon_mas_hoy == 1.0
+    assert c.descuento_cupon == 1.0  # 2 uds a 2,00 sin cupón = 4,00; con cupón 3,00
+    assert "compras 2" in c.aviso and "pagas +1,00 € hoy" in c.aviso
+    assert "ahorras 1,00 € a medio plazo" in c.aviso
+    c = coste_semana(L1, art(precio=2.0), 4, cupon=cup("nxm", 3, pago=2.0))
+    assert c.importe == 4.0 and c.cupon_mas_hoy == 2.0 and c.descuento_cupon == 2.0
+    assert "pagas +2,00 € hoy, ahorras 2,00 € a medio plazo" in c.aviso
 
 
 def test_cupon_sobre_el_precio_que_deja_la_oferta_de_estante():

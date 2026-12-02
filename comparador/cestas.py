@@ -43,6 +43,7 @@ class Cesta:
     valoracion_media: float | None
     faltan: list[int]
     vales: list[tuple[str, str, float]] = field(default_factory=list)  # (tienda, texto, €)
+    cupones_vale: list[Cupon] = field(default_factory=list)  # el Cupon de cada vale aplicado
 
 
 @dataclass
@@ -225,19 +226,22 @@ def elegir_linea(opciones: list[Opcion] | None, modo: Modo) -> Opcion | None:
     return min(opciones, key=lambda o: _clave(modo, o)) if opciones else None
 
 
-def _aplicar_vales(lineas: list[Opcion], vales: list[Cupon]) -> list[tuple[str, str, float]]:
+def _aplicar_vales(lineas: list[Opcion], vales: list[Cupon]
+                   ) -> tuple[list[tuple[str, str, float]], list[Cupon]]:
     """Vales de cesta que valen: el subtotal de la tienda (antes del vale) llega al mínimo."""
     aplicados: list[tuple[str, str, float]] = []
+    usados: list[Cupon] = []
     for v in vales:
         sub = round(sum(o.coste.importe for o in lineas if o.tienda == v.tienda), 2)
         restante = round(sub - sum(i for t, _, i in aplicados if t == v.tienda), 2)
         if sub > 0 and sub >= (v.minimo or 0) and restante > 0:
             aplicados.append((v.tienda, v.descripcion, round(min(v.valor, restante), 2)))
-    return aplicados
+            usados.append(v)
+    return aplicados, usados
 
 
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],
-           modo: Modo, vales: list[Cupon] = ()) -> Cesta:
+           modo: Modo, vales: list[Cupon] | tuple = ()) -> Cesta:
     lineas, faltan = [], []
     for p in productos:
         linea = elegir_linea(por_producto.get(p.id), modo)
@@ -246,10 +250,10 @@ def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]]
         else:
             faltan.append(p.id)
     notas = [o.valoracion.puntuacion for o in lineas if o.valoracion.puntuacion is not None]
-    aplicados = _aplicar_vales(lineas, list(vales))
+    aplicados, cupones_vale = _aplicar_vales(lineas, list(vales))
     return Cesta(
         lineas, round(sum(o.coste.importe for o in lineas) - sum(i for _, _, i in aplicados), 2),
-        round(sum(notas) / len(notas), 2) if notas else None, faltan, aplicados,
+        round(sum(notas) / len(notas), 2) if notas else None, faltan, aplicados, cupones_vale,
     )
 
 

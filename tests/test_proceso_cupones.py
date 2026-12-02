@@ -131,3 +131,47 @@ def test_main_con_cupones_propio_lo_usa_y_no_crea_el_de_siempre(main_falso, tmp_
                           al_terminar=lambda informe, html: recibido.append(informe))
     assert codigo == 0 and not (tmp_path / "cupones.csv").exists()
     assert [e.cupon.producto for e in recibido[0].cupones] == ["Tomate"]
+
+
+def test_dos_vales_iguales_solo_se_aplica_el_que_entra(tmp_path):
+    informe = ejecutar(tmp_path, ["dia,,,importe_fijo,3,,,,no,", "dia,,,importe_fijo,3,,,,no,"])
+    primero, segundo = informe.cupones
+    assert primero.aplicado and not segundo.aplicado
+    assert informe.cestas.por_tienda["dia"]["barata"].total == 0.0
+
+
+def test_cupon_en_un_articulo_que_ninguna_cesta_usa_no_se_marca_aplicado(tmp_path):
+    tiendas = [TiendaSintetica("dia", {"Hummus": [
+        articulo_sintetico("dia", "h1", "Hummus clásico Hacendado", 3.0),
+        articulo_sintetico("dia", "h2", "Hummus Hacendado ecológico", 4.0)]})]
+    informe = ejecutar(tmp_path, ["dia,hummus,ecológico,porcentaje,10,,,,no,"], tiendas)
+    estado = informe.cupones[0]
+    assert not estado.aplicado and estado.articulos == []
+    assert "ninguna cesta" in estado.motivo
+
+
+def test_cupon_en_el_articulo_de_la_cesta_lista_el_articulo(tmp_path):
+    tiendas = [TiendaSintetica("dia", {"Hummus": [
+        articulo_sintetico("dia", "h1", "Hummus clásico Hacendado", 3.0),
+        articulo_sintetico("dia", "h2", "Hummus Hacendado ecológico", 4.0)]})]
+    informe = ejecutar(tmp_path, ["dia,hummus,clásico,porcentaje,10,,,,no,"], tiendas)
+    assert informe.cupones[0].aplicado
+    assert informe.cupones[0].articulos == ["Hummus clásico Hacendado (−0,30 €)"]
+
+
+def test_ruta_de_cupones_inexistente_avisa(tmp_path):
+    lista = tmp_path / "lista.csv"
+    lista.write_text("producto,cantidad,unidad,seccion,alternativa_tm7,comprar,notas\n"
+                     "Hummus,1,tarrina,Despensa,,si,\n", encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    informe = proceso.ejecutar(lista, [TiendaSintetica("dia", {"Hummus": [
+        articulo_sintetico("dia", "h1", "Hummus clásico", 3.0)]})], almacen, AJUSTES, False,
+        progreso=None, buscar_off=lambda e, n, a: (None, None), cupones=tmp_path / "no_existe.csv")
+    almacen.cerrar()
+    assert any("no_existe.csv" in a and "no existe" in a for a in informe.avisos)
+
+
+def test_cupon_con_compra_de_mas_lo_cuenta_en_el_articulo(tmp_path):
+    informe = ejecutar(tmp_path, ["dia,hummus,hacendado,nxm,2x1,,,,no,"])
+    texto = informe.cupones[0].articulos[0]
+    assert "compras 2" in texto and "+0,00 € hoy" in texto and "ahorras 3,00 € a medio plazo" in texto
