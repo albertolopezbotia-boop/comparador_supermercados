@@ -69,13 +69,21 @@ def interpretar_cantidad(
     raise ValueError(f"Unidad desconocida: {unidad!r} (producto {producto!r})")
 
 
-def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
-    """Lee lista.csv; los ids son correlativos desde 1."""
+def leer_lista(ruta: Path, pesos: dict[str, float],
+               avisos: list[str] | None = None) -> list[ProductoLista]:
+    """Lee lista.csv; los ids son correlativos desde 1.
+
+    Si se pasa `avisos`, se añaden ahí los valores de `en_casa` que no son si/no (se tratan como no).
+    """
     productos = []
     with open(ruta, newline="", encoding="utf-8-sig") as f:
         for i, fila in enumerate(csv.DictReader(f), start=1):
             nombre = fila["producto"].strip()
             comprar = (fila.get("comprar") or "si").strip().lower() != "no"
+            en_casa = (fila.get("en_casa") or "").strip().lower()
+            if avisos is not None and en_casa not in ("", "si", "sí", "no"):
+                avisos.append(f"lista.csv: «{nombre}» tiene en_casa = «{en_casa}» (se esperaba si o no); "
+                              "se trata como no.")
             productos.append(
                 ProductoLista(
                     id=i,
@@ -88,7 +96,7 @@ def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
                     comprar=comprar,
                     notas=(fila.get("notas") or "").strip(),
                     unidad_lista=(fila.get("unidad") or "").strip().lower(),
-                    en_casa=(fila.get("en_casa") or "").strip().lower() in ("si", "sí"),
+                    en_casa=en_casa in ("si", "sí"),
                 )
             )
     return productos
@@ -97,7 +105,7 @@ def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
 def _clave(nombre: str) -> str:
     """Nombre sin mayúsculas, tildes ni espacios sobrantes."""
     sin = unicodedata.normalize("NFD", nombre.strip().lower())
-    return "".join(c for c in sin if not unicodedata.combining(c))
+    return " ".join("".join(c for c in sin if not unicodedata.combining(c)).split())
 
 
 def marcar_en_casa(

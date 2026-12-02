@@ -150,3 +150,20 @@ def test_marcar_en_casa_ignora_mayusculas_y_tildes():
     assert [p.en_casa for p in nuevos] == [True, True, False]
     assert desconocidos == ["Queso"]
     assert nuevos[2] == replace(lista[2])  # el resto, intacto
+
+
+def test_valor_raro_de_en_casa_avisa_y_cuenta_como_no(tmp_path):
+    f = tmp_path / "lista.csv"
+    f.write_text("producto,cantidad,unidad,seccion,en_casa\nArroz,340,g,Despensa,quizá\n"
+                 "Pasta,1,ud,Despensa,sí\n", encoding="utf-8")
+    avisos = []
+    arroz, pasta = leer_lista(f, PESOS, avisos)
+    assert arroz.en_casa is False and pasta.en_casa is True
+    assert len(avisos) == 1 and "Arroz" in avisos[0] and "quizá" in avisos[0]
+
+
+def test_marcar_en_casa_colapsa_espacios_interiores():
+    from comparador.lista import marcar_en_casa
+    lista = [ProductoLista(1, "Aceite de oliva", Cantidad(1, "ud"), "", None, True, "")]
+    nuevos, desconocidos = marcar_en_casa(lista, ["aceite   de\toliva"])
+    assert nuevos[0].en_casa and desconocidos == []

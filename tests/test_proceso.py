@@ -751,3 +751,14 @@ def test_main_no_guarda_totales_si_fallan_las_salidas(main_falso, tmp_path, monk
     almacen = Almacen(tmp_path / "datos" / "comparador.sqlite")
     assert almacen.totales_anteriores("combinada", "saludable", (date.today() + timedelta(days=1)).isoformat()) == []
     almacen.cerrar()
+
+
+def test_valor_raro_de_en_casa_llega_a_los_avisos_del_informe(tmp_path):
+    lista = tmp_path / "lista.csv"
+    lista.write_text("producto,cantidad,unidad,seccion,en_casa\nHummus,2,tarrina,Despensa,tal vez\n",
+                     encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    informe = proceso.ejecutar(lista, [TiendaFixture("dia")], almacen, AJUSTES, False,
+                               buscar_off=OffFalso(), progreso=None)
+    almacen.cerrar()
+    assert any("en_casa" in a and "tal vez" in a for a in informe.avisos)

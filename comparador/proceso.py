@@ -187,14 +187,14 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     fichas_por_producto = int(ajustes.get("fichas_por_producto", FICHAS_POR_PRODUCTO))
     maximo = ajustes.get("maximo_candidatos")  # None: el valor de config/sinonimos.yaml
 
-    todos = leer_lista(lista, pesos)
     avisos_en_casa: list[str] = []
+    todos = leer_lista(lista, pesos, avisos_en_casa)
     if en_casa:
         todos, desconocidos = marcar_en_casa(todos, en_casa)
-        avisos_en_casa = [f"--en-casa: «{n}» no está en la lista; se ignora."
+        avisos_en_casa += [f"--en-casa: «{n}» no está en la lista; se ignora."
                           for n in desconocidos]
-        for aviso in avisos_en_casa:
-            avisar(aviso)
+    for aviso in avisos_en_casa:
+        avisar(aviso)
     productos = [p for p in todos if p.comprar]
     basicos = [p for p in todos if not p.comprar]
 
