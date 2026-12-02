@@ -50,9 +50,9 @@ Valor para Alberto: alto, medio o bajo. Esfuerzo: S (días sueltos), M (una sema
 
 ## Las cinco propuestas principales
 
-**1. Despensa y «ya tengo» antes de la semana (Sí ahora).** Una columna `en_casa` en `lista.csv` (o casillas en la pestaña Lista) que descuenta lo que ya hay. Se recalcula la cesta con JavaScript, como las demás ediciones de la lista. La tarea del domingo la dejaría preparada. Cuesta poco y es el ahorro más seguro.
+**1. Despensa y «ya tengo» antes de la semana (Sí ahora). HECHO.** Una columna `en_casa` en `lista.csv` (o casillas en la pestaña Lista) que descuenta lo que ya hay. Se recalcula la cesta con JavaScript, como las demás ediciones de la lista. La tarea del domingo la dejaría preparada. Cuesta poco y es el ahorro más seguro.
 
-**2. Cesta frente a semanas anteriores (Sí ahora).** Con el histórico de F2-1 se guarda el total de la cesta elegida cada semana. En la cabecera de Cestas aparece «+3,20 € que la semana pasada» y, en el aviso de la tarea del domingo, la misma frase. Solo hace falta una tabla pequeña en SQLite y una línea en la plantilla.
+**2. Cesta frente a semanas anteriores (Sí ahora). HECHO.** Con el histórico de F2-1 se guarda el total de la cesta elegida cada semana. En la cabecera de Cestas aparece «+3,20 € que la semana pasada» y, en el aviso de la tarea del domingo, la misma frase. Solo hace falta una tabla pequeña en SQLite y una línea en la plantilla.
 
 **3. Lista para llevar en el móvil (Sí ahora).** Una versión de la pestaña Lista con casillas grandes, agrupada por tienda y sección, que recuerda lo tachado en el navegador. Cómo llega al móvil lo elegiría Alberto (carpeta sincronizada o publicación privada). Sin servidor propio.
 
