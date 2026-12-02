@@ -143,15 +143,46 @@ Observaciones sobre el acoplamiento:
 
 **Se queda fuera del núcleo:** `almacen`, `rutas`, `proceso`, `semanal`, `salida`, `tiendas/*`, `salud/open_food_facts`, `web/*` y la lectura de `lista.csv`/`ajustes.toml`.
 
-## 5. Estado de la extracción y ruido pendiente (actualizado tras DOM-03 y DOM-04)
+## 5. Estado final del Hito 1
 
-Extraído a `nucleo/`: `modelo`, `formatos` (DOM-01), `emparejar` (DOM-02, con `ReglasEmparejamiento` inyectable), `ofertas`, `historico`, `alertas` (DOM-04, se hizo antes que DOM-03 porque `costes` depende de `ofertas`), `cupones` y `costes` (DOM-03). Los módulos de `comparador/` son reexportaciones o adaptadores con la misma API.
+### Qué hay en `nucleo/`
 
-Patrón de config: el núcleo recibe datos y el adaptador lee el disco. `cupones_desde_texto(texto, nombre)` y `reglas_vida_desde_filas(filas)` están en el núcleo; `cargar_cupones`, `crear_si_falta`, `EJEMPLO` y `cargar_vida_util` quedan en `comparador/`. El guardián permite `csv` en el núcleo porque solo interpreta texto ya leído (sin `open` ni `pathlib`).
+| Módulo | Contenido | Backlog |
+|---|---|---|
+| modelo, formatos | `Cantidad`, `ProductoLista`, `Articulo`, `Ficha`; interpretación de formatos y precio unitario | DOM-01 |
+| emparejar | matching; recibe `ReglasEmparejamiento` (construidas con `construir_reglas(dict)`) | DOM-02 |
+| costes, cupones | coste real por envases, ofertas aplicadas, vales; `reglas_vida_desde_filas`, `cupones_desde_texto` | DOM-03 |
+| ofertas, historico, alertas | parseo de ofertas, comparación histórica, bajadas de precio | DOM-04 |
+| cestas, lista, valorar | cestas y alternativas (reciben recetas, transformaciones y reglas como datos), parseo de filas de la lista (`productos_desde_filas`, `pesos_desde_filas`), valoración por ingredientes (`construir_reglas_valoracion`) | DOM-05 |
 
-Ruido que queda:
-- `CONTENEDORES` (palabras de envase de la lista) vive en `nucleo.costes`, pero lo importa `comparador/lista.py` (que sigue sin extraer): es un dato de unidades, mejor en un módulo propio de unidades.
-- Las reexportaciones usan `import *` y algún privado explícito: `cestas.py` importa `_norm` de costes y `proceso.py` importa `_norm` de cupones. Hay tres `_norm` casi iguales (emparejar `normalizar`, costes `_norm`, cupones `_norm`) con comportamientos algo distintos (cupones colapsa símbolos; costes solo quita acentos). No se unifican para no cambiar comportamiento.
-- `nucleo.costes` aún usa `Cupon` de `nucleo.cupones`: el núcleo de costes depende de cupones.
-- `EstadoCupon` (presentación de resultado) vive en `nucleo.cupones`; lo consume `web/generar.py`.
-- Siguen en `comparador/` y pendientes (DOM-05): `cestas` (lee `recetas.yaml` y `transformaciones.csv`, depende de `salud.valorar` y de `emparejar.candidatos` con reglas por defecto) y `lista`.
+Todos los módulos pasan el guardián de `tests/test_nucleo.py` (ver abajo).
+
+### Qué queda en adaptadores y por qué
+
+| Adaptador (`comparador/`) | Se queda | Motivo |
+|---|---|---|
+| emparejar | `cargar_reglas_emparejamiento`, `reglas()` con `lru_cache`, `RUTA_SINONIMOS` | lee `sinonimos.yaml` |
+| costes | `cargar_vida_util` | lee `vida_util.csv` |
+| cupones | `cargar_cupones`, `crear_si_falta`, `EJEMPLO` | lee/crea `cupones.csv` |
+| cestas | `cargar_recetas`, `cargar_transformaciones`, `opciones_alternativas` (inyecta las reglas de emparejamiento) | lee `recetas.yaml` y `transformaciones.csv` |
+| lista | `leer_lista`, `cargar_pesos`, `crear_lista_si_falta` | lee y crea ficheros |
+| salud/valorar | `cargar_reglas`, `es_fresco` con reglas por defecto | lee `penalizaciones.yaml` |
+| modelo, formatos, ofertas, historico, alertas | reexportación pura | compatibilidad de imports |
+| almacen, rutas, proceso, semanal, salida, tiendas/*, salud/open_food_facts, web/* | no se tocan | SQLite, `%LOCALAPPDATA%`, orquestación, Playwright, red, Jinja |
+
+### Criterios de salida del Hito 1 (§6 del encaje) y cómo se cumplen
+
+- **Paquete Python sin navegador ni SQLite directo:** `nucleo/` solo importa stdlib y `rapidfuzz`. `tests/test_nucleo.py` recorre con `ast` cada `nucleo/*.py` y prohíbe `comparador`, sqlite3, playwright, pathlib, jinja2, os, yaml, tomllib, subprocess, urllib y llamadas a `open`. `csv` se permite porque solo interpreta texto ya leído.
+- **Los tests de dominio pasan importando el paquete extraído:** `test_nucleo.py` ejercita `nucleo` con configuración como datos (sin YAML ni disco) y `test_nucleo_regresion.py` construye cestas de extremo a extremo solo con `nucleo`. Los tests antiguos (≈507 de dominio) siguen pasando a través de los adaptadores sin cambiar aserciones, y `test_formatos.py` importa ya de `nucleo`.
+- **Sin cambio de comportamiento:** suite completa en verde en cada commit (1020 de `fase-1` más los nuevos); los totales de la regresión coinciden con los del prototipo (`comparador.*` con config de disco) sobre las mismas fixtures.
+- **Los lectores y la web siguen funcionando:** no se han tocado; consumen los adaptadores con la misma API (incluidos los 47 tests con Chromium real).
+
+### Ruido y deuda que quedan
+
+- `CONTENEDORES` (envases de la lista) vive en `nucleo.costes` y lo importa `nucleo.lista`: sería mejor un módulo de unidades.
+- Hay tres normalizadores de texto parecidos con comportamiento distinto: `emparejar.normalizar`, `costes.normalizar_texto`, `cupones.normalizar_nombre` (y `valorar._norm`, `lista._clave`). No se unifican para no cambiar comportamiento.
+- `EstadoCupon` (presentación de resultados) está en `nucleo.cupones`.
+- `nucleo.cestas` depende de `nucleo.valorar` (valoración por ingredientes, función propia fuera de la v0.2).
+- Los adaptadores reexportan con `import *`; conviene sustituirlo por listas explícitas cuando se migren los imports del prototipo a `nucleo`.
+- El prototipo instalado en modo editable no expone `nucleo` fuera de la raíz del repositorio (los tests y `python -m comparador` desde la raíz funcionan); tras añadir `nucleo*` a `pyproject.toml` hay que reinstalar con `pip install -e .`.
+- No existen aún en el núcleo escalado de recetas, consolidación de ingredientes, `ProductMatch` con confianza ni coste de desplazamiento (ver sección 1).

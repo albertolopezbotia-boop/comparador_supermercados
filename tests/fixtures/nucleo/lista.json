@@ -1,0 +1,65 @@
+[
+ {
+  "id": 1,
+  "producto": "Tomate frito",
+  "cantidad": [
+   600,
+   "g"
+  ],
+  "seccion": "Despensa"
+ },
+ {
+  "id": 2,
+  "producto": "Leche entera",
+  "cantidad": [
+   3000,
+   "ml"
+  ],
+  "seccion": "Lácteos"
+ },
+ {
+  "id": 3,
+  "producto": "Yogur natural",
+  "cantidad": [
+   8,
+   "ud"
+  ],
+  "seccion": "Lácteos"
+ },
+ {
+  "id": 4,
+  "producto": "Huevos",
+  "cantidad": [
+   12,
+   "ud"
+  ],
+  "seccion": "Huevos"
+ },
+ {
+  "id": 5,
+  "producto": "Arroz redondo",
+  "cantidad": [
+   500,
+   "g"
+  ],
+  "seccion": "Despensa"
+ },
+ {
+  "id": 6,
+  "producto": "Tomate",
+  "cantidad": [
+   500,
+   "g"
+  ],
+  "seccion": "Verdura y fruta"
+ },
+ {
+  "id": 7,
+  "producto": "Aceite de oliva",
+  "cantidad": [
+   500,
+   "ml"
+  ],
+  "seccion": "Despensa"
+ }
+]
