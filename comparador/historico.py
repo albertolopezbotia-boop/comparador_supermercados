@@ -46,9 +46,21 @@ def frase(c: Comparacion) -> str:
     return texto
 
 
-def serie(total: float, anteriores: list[Anterior]) -> list[float]:
-    """Totales de más antiguo a más reciente, terminando en el de hoy (máximo `MAXIMO_PUNTOS`)."""
-    previos = [t for _, t, _ in anteriores[:MAXIMO_PUNTOS - 1]]
+def serie(total: float, fecha: str, anteriores: list[Anterior]) -> list[float]:
+    """Totales de más antiguo a más reciente, terminando en el de hoy.
+
+    Un punto por semana: se saltan los totales a menos de `DIAS_MINIMOS` días del punto
+    anterior (el primero es el de la referencia de `comparar`). Máximo `MAXIMO_PUNTOS`.
+    """
+    previos = []
+    ultima = date.fromisoformat(fecha[:10])
+    for f, t, _ in anteriores:
+        dia = date.fromisoformat(f[:10])
+        if (ultima - dia).days >= DIAS_MINIMOS:
+            previos.append(t)
+            ultima = dia
+        if len(previos) == MAXIMO_PUNTOS - 1:
+            break
     return previos[::-1] + [total]
 
 
@@ -70,4 +82,4 @@ def sparkline(valores: list[float], ancho: int = 96, alto: int = 28) -> str:
             f'width="{ancho}" height="{alto}" role="img" aria-label="Total de las últimas semanas">'
             f'<polyline points="{linea}" fill="none" stroke="var(--navmut)" stroke-width="2" '
             f'stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="var(--acc)"/></svg>')
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3" fill="var(--onnav)"/></svg>')

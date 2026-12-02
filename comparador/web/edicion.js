@@ -16,7 +16,7 @@
     prod[p.id]=p;
     p.opciones.forEach(function(o){opc[o.id]=o});
   });
-  var estado={};    // cesta -> {producto: {oid, qty, quitado}}
+  var estado={};    // cesta -> {producto: {oid, qty, quitado, casa}}
   var marcados={};  // cesta -> {producto: true} (casillas tachadas)
 
   // --- Cálculo (espejo de costes.py) ------------------------------------------------------
@@ -83,6 +83,7 @@
       var e=datos[b.producto],p=prod[b.producto],r={};
       if(!e||typeof e!=='object'||!p)return;
       if(e.quitado===true)r.quitado=true;
+      if(typeof e.casa==='boolean'&&e.casa!==!!b.en_casa)r.casa=e.casa;
       if(typeof e.oid==='string'&&permitidas(key,p).some(function(o){return o.id===e.oid}))r.oid=e.oid;
       if(typeof e.qty==='number'&&isFinite(e.qty)&&e.qty>0)r.qty=Math.min(e.qty,maximo(p));
       if(Object.keys(r).length)limpio[b.producto]=r;
@@ -92,15 +93,17 @@
 
   // --- Líneas ------------------------------------------------------------------------------
   function lineas(key){
-    var vivas=[],quitadas=[];
+    var vivas=[],quitadas=[],encasa=[];
     D.cestas[key].forEach(function(b){
       var p=prod[b.producto],e=estado[key][b.producto]||{};
+      // «en casa»: por la lista (b.en_casa) o por «Ya lo tengo»; casa:false lo vuelve a añadir
+      if(e.casa!==undefined?e.casa:!!b.en_casa){encasa.push(p);return}
       if(e.quitado){quitadas.push(p);return}
       var o=opc[e.oid||b.opcion],qty=e.qty!==undefined?e.qty:p.cantidad.valor;
       vivas.push({p:p,o:o,qty:qty,base:b.opcion,coste:coste(o,p,qty),
                   mod:o.id!==b.opcion||qty!==p.cantidad.valor});
     });
-    return {vivas:vivas,quitadas:quitadas};
+    return {vivas:vivas,quitadas:quitadas,encasa:encasa};
   }
   function editar(key,pid,cambio){
     var base=D.cestas[key].filter(function(b){return b.producto===pid})[0],p=prod[pid];
@@ -108,6 +111,7 @@
     if(e.oid===base.opcion)delete e.oid;
     if(e.qty!==undefined&&Math.abs(e.qty-p.cantidad.valor)<1e-9)delete e.qty;
     if(!e.quitado)delete e.quitado;
+    if(e.casa===undefined||e.casa===!!base.en_casa)delete e.casa;
     if(Object.keys(e).length)estado[key][pid]=e;else delete estado[key][pid];
     guardar(key);
     pintar(key);
@@ -174,6 +178,8 @@
     }
     ed.appendChild(el('button',{type:'button','class':'quitar','data-accion':'quitar',
       'aria-label':'Quitar '+p.nombre},'Quitar'));
+    ed.appendChild(el('button',{type:'button','class':'quitar','data-accion':'casa',
+      'aria-label':'Ya tengo '+p.nombre+' en casa'},'Ya lo tengo'));
     if(l.mod)ed.appendChild(el('span',{'class':'mod'},'modificado'));
     li.appendChild(ed);
     return li;
@@ -256,6 +262,17 @@
       uq.appendChild(li);
     });
     q.hidden=r.quitadas.length===0;
+
+    var ec=pn.querySelector('[data-encasa]'),ue=ec.querySelector('ul');
+    while(ue.firstChild)ue.removeChild(ue.firstChild);
+    r.encasa.forEach(function(p){
+      var li=el('li',{'data-casa-producto':p.id});
+      li.appendChild(el('span',{},p.nombre));
+      li.appendChild(el('button',{type:'button','data-accion':'anadir',
+        'aria-label':'Volver a añadir '+p.nombre},'Volver a añadir'));
+      ue.appendChild(li);
+    });
+    ec.hidden=r.encasa.length===0;
     var editada=Object.keys(estado[key]).length>0;
     pn.querySelector('[data-edicion]').hidden=!editada;
     pintarCestas(key,general,editada);
@@ -281,11 +298,13 @@
       if(!b||b.tagName==='SELECT'||!pn.contains(b))return;
       var li=b.closest('li');
       if(!li)return;
-      var pid=Number(li.dataset.producto||li.dataset.quitado),p=prod[pid],accion=b.dataset.accion;
+      var pid=Number(li.dataset.producto||li.dataset.quitado||li.dataset.casaProducto),p=prod[pid],accion=b.dataset.accion;
       var l=lineas(key).vivas.filter(function(x){return x.p.id===pid})[0];
       var paso=PASO[p.cantidad.unidad]||1;
       if(accion==='quitar')editar(key,pid,{quitado:true});
       else if(accion==='reponer')editar(key,pid,{quitado:false});
+      else if(accion==='casa')editar(key,pid,{casa:true});
+      else if(accion==='anadir')editar(key,pid,{casa:false});
       else if(l&&accion==='mas'&&l.qty+paso<=maximo(p)+1e-9)editar(key,pid,{qty:Math.round((l.qty+paso)*1e6)/1e6});
       else if(l&&accion==='menos'&&l.qty-paso>1e-9)editar(key,pid,{qty:Math.round((l.qty-paso)*1e6)/1e6});
     });

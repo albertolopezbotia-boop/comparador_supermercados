@@ -40,9 +40,15 @@ def test_frase_avisa_si_cambia_el_conjunto_de_productos():
 def test_serie_cronologica_con_como_mucho_ocho_puntos():
     anteriores = [(f"2026-11-{d:02d}", float(d), 5) for d in (24, 17, 10, 3)] + \
                  [(f"2026-10-{d:02d}", float(d), 5) for d in (27, 20, 13, 6, 1)]
-    assert serie(50.0, anteriores) == [13.0, 20.0, 27.0, 3.0, 10.0, 17.0, 24.0, 50.0]
-    assert serie(50.0, anteriores[:2]) == [17.0, 24.0, 50.0]
-    assert serie(50.0, []) == [50.0]
+    assert serie(50.0, HOY, anteriores) == [13.0, 20.0, 27.0, 3.0, 10.0, 17.0, 24.0, 50.0]
+    assert serie(50.0, HOY, anteriores[:2]) == [17.0, 24.0, 50.0]
+    assert serie(50.0, HOY, []) == [50.0]
+
+
+def test_serie_salta_los_totales_de_menos_de_seis_dias_entre_puntos():
+    anteriores = [("2026-11-28", 70.0, 5), ("2026-11-25", 47.0, 5), ("2026-11-24", 99.0, 5),
+                  ("2026-11-18", 60.0, 5)]
+    assert serie(50.0, HOY, anteriores) == [60.0, 47.0, 50.0]
 
 
 def test_sparkline_es_svg_con_tokens_y_sin_librerias():

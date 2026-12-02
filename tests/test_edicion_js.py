@@ -317,3 +317,75 @@ def test_casera_varios_lotes_igual_que_cestas(tmp_path):
         finally:
             navegador.close()
             pw.stop()
+
+
+# --- Despensa: «ya lo tengo» --------------------------------------------------------------
+
+def encasa(page):
+    return panel(page).locator("[data-encasa]")
+
+
+def test_ya_lo_tengo_saca_la_linea_del_total_y_la_lista_en_casa(pagina):
+    antes = euros_n(total(pagina))
+    imp = euros_n(importe(pagina, 1))
+    assert encasa(pagina).is_hidden()
+    linea(pagina, 1).locator('[data-accion="casa"]').click()
+    assert linea(pagina, 1).count() == 0
+    assert total(pagina) == euros(round(antes - imp, 2))
+    assert encasa(pagina).is_visible()
+    assert "Yogur natural" in encasa(pagina).inner_text()
+    assert "Ya tienes en casa" in encasa(pagina).inner_text()
+    assert panel(pagina).locator("[data-quitados]").is_hidden()  # no es un «quitado»
+    assert panel(pagina).locator("[data-edicion]").is_visible()
+    guardado = pagina.evaluate("k => localStorage.getItem(k)", CLAVE_GUARDADO)
+    assert '"casa":true' in guardado
+
+
+def test_ya_lo_tengo_se_mantiene_al_recargar_y_se_puede_volver_a_anadir(pagina):
+    antes = total(pagina)
+    linea(pagina, 1).locator('[data-accion="casa"]').click()
+    pagina.reload()
+    pagina.click('.tabbar a[data-v="lista"]')
+    assert linea(pagina, 1).count() == 0 and encasa(pagina).is_visible()
+    encasa(pagina).locator('li[data-casa-producto="1"] [data-accion="anadir"]').click()
+    assert linea(pagina, 1).count() == 1 and encasa(pagina).is_hidden()
+    assert total(pagina) == antes
+    assert pagina.evaluate("k => localStorage.getItem(k)", CLAVE_GUARDADO) is None
+
+
+def test_deshacer_cambios_tambien_deshace_ya_lo_tengo(pagina):
+    antes = total(pagina)
+    linea(pagina, 1).locator('[data-accion="casa"]').click()
+    pagina.click(f'#lista [data-cesta="{CESTA}"] [data-deshacer]')
+    assert linea(pagina, 1).count() == 1 and total(pagina) == antes and encasa(pagina).is_hidden()
+
+
+def _informe_con_bebida_en_casa():
+    from dataclasses import replace
+    base = _informe()
+    productos = [replace(p, en_casa=(p.id == 3)) for p in PRODUCTOS]
+    return replace(base, productos=productos,
+                   cestas=construir_cestas(productos, base.opciones, set()))
+
+
+def test_producto_en_casa_de_la_lista_no_cuenta_y_se_anade_solo_esta_semana(tmp_path):
+    informe = _informe_con_bebida_en_casa()
+    pw, navegador, page = _con_ediciones(tmp_path, "{}", informe)
+    try:
+        sin = informe.cestas.por_tienda["dia"]["barata"].total
+        assert linea(page, 3).count() == 0
+        assert encasa(page).is_visible() and "Bebida de avena" in encasa(page).inner_text()
+        assert total(page) == euros(sin)
+        encasa(page).locator('li[data-casa-producto="3"] [data-accion="anadir"]').click()
+        c = esperado(3, "dia", "Bebida de avena 1 L", Cantidad(2, "ud"))
+        assert linea(page, 3).count() == 1 and importe(page, 3) == euros(c.importe)
+        assert total(page) == euros(round(sin + c.importe, 2))
+        assert encasa(page).is_hidden()
+        panel(page).locator("[data-deshacer]").click()
+        assert linea(page, 3).count() == 0 and total(page) == euros(sin)
+        # «Ya lo tengo» de otro producto convive con el que ya estaba en casa
+        linea(page, 1).locator('[data-accion="casa"]').click()
+        assert encasa(page).locator("li").count() == 2
+    finally:
+        navegador.close()
+        pw.stop()

@@ -6,12 +6,13 @@ from datetime import date
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader
+from markupsafe import Markup
 
 from comparador.alertas import Alerta
-from comparador.cestas import Cesta, Cestas, Opcion
+from comparador.cestas import Cesta, Cestas, Opcion, _cesta
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
-from comparador.historico import Comparacion, comparar
+from comparador.historico import Comparacion, comparar, frase, serie, sparkline
 from comparador.lista import cargar_pesos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.ofertas import parsear_oferta
@@ -133,6 +134,16 @@ MODOS_ES = {"saludable": "Más sana", "barata": "Más barata"}
 ORDEN_MODOS = ("saludable", "barata")
 
 
+def _comparacion_vista(informe: Informe, key: str, cesta: Cesta) -> dict | None:
+    """Frase «+3,20 € que la semana pasada» y minigráfica del total frente a semanas anteriores."""
+    anteriores = informe.historial_cestas.get(key, [])
+    c = comparar(cesta.total, len(cesta.lineas), informe.fecha, anteriores)
+    svg = sparkline(serie(cesta.total, informe.fecha, anteriores))
+    if c is None and not svg:
+        return None
+    return {"frase": frase(c) if c else "", "svg": Markup(svg)}
+
+
 def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Cesta,
                  otra: Cesta, nombres: dict[int, str], ids: dict[int, str]) -> dict:
     grupos: dict[str, list[dict]] = {}
@@ -152,6 +163,9 @@ def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Ce
                 else "Cuesta lo mismo que la más sana.")
     media = cesta.valoracion_media
     return {
+        "comparacion": _comparacion_vista(informe, f"{clave}:{modo}", cesta),
+        "en_casa": [{"pid": p.id, "nombre": p.producto} for p in informe.productos
+                    if p.en_casa and p.comprar],
         "key": f"{clave}:{modo}", "clave": clave, "modo": modo, "titulo": titulo,
         "modo_es": MODOS_ES[modo], "cesta": cesta, "total": cesta.total, "tiendas": tiendas,
         "etiquetas": [e for e in informe.cestas.etiquetas.get(f"{clave}:{modo}", [])
@@ -411,11 +425,22 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
         opciones = [_opcion_json(o, p, ids, informe, pesos, reglas_vida)
                     for o in informe.opciones if o.producto_id == p.id]
         productos.append({"id": p.id, "nombre": p.producto, "cantidad": _cant_json(p.cantidad),
-                          "unidad_lista": p.unidad_lista, "opciones": opciones})
+                          "unidad_lista": p.unidad_lista, "en_casa": p.en_casa,
+                          "opciones": opciones})
     cestas = {v["key"]: [{"producto": ln["pid"], "opcion": ln["oid"]}
                          for t in v["tiendas"] for ln in t["lineas"]] for v in vistas}
     todas = [t for t in informe.cestas.por_tienda if t not in informe.cestas.con_coche]
     tiendas = {v["clave"]: todas if v["clave"] == "combinada" else [v["clave"]] for v in vistas}
+    for v in vistas:  # lo que ya hay en casa: opción base por si se vuelve a añadir
+        for p in informe.productos:
+            if not (p.en_casa and p.comprar):
+                continue
+            propias = [o for o in informe.opciones if o.producto_id == p.id
+                       and o.tipo == "normal" and o.tienda in tiendas[v["clave"]]]
+            elegida = _cesta([p], {p.id: propias}, v["modo"]).lineas if propias else []
+            if elegida:
+                cestas[v["key"]].append(
+                    {"producto": p.id, "opcion": ids[id(elegida[0])], "en_casa": True})
     return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
             "tiendas_cesta": tiendas}
 

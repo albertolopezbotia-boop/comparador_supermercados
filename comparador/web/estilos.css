@@ -62,6 +62,8 @@ h2.t{font-size:1rem;margin:18px 0 8px}
 .resumen{background:var(--nav);color:var(--onnav);border-radius:18px;padding:16px;box-shadow:var(--sh);margin-bottom:12px}
 .resumen .k{font-size:.8rem;color:var(--navmut);margin:0}
 .resumen .tot{font-size:2.4rem;font-weight:800;line-height:1.05;margin:2px 0 8px}
+.resumen .sem{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 8px;font-size:.92rem;font-weight:700;color:var(--navmut)}
+.resumen .sem svg{flex:none}
 .resumen .fila{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .resumen .det{margin:10px 0 0;font-size:.88rem;color:var(--navmut)}
 .resumen .det b{color:var(--onnav)}
@@ -181,10 +183,10 @@ html:not(.js) main .vista+.vista{margin-top:28px}
 .opt .etq{align-self:flex-start}
 .casa[hidden]{display:none}
 
-html:not(.js) .seg,html:not(.js) .mini .elegir{display:none}
+html:not(.js) .seg,html:not(.js) .mini .elegir,html:not(.js) .encasa button{display:none}
 /* edición de la lista (solo con JS: sin él estos elementos no se crean) */
 .edic-barra{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--warnbg);border:1px solid var(--warn);border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:.88rem;font-weight:600}
-.edic-barra button,.quitados button{min-height:44px;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);border-radius:99px;padding:6px 14px;font-weight:700;cursor:pointer}
+.edic-barra button,.quitados button,.encasa button{min-height:44px;border:1.5px solid var(--acc);background:var(--card);color:var(--acc);border-radius:99px;padding:6px 14px;font-weight:700;cursor:pointer}
 .chk li{flex-wrap:wrap}
 .chk li.modificada{background:var(--accbg);margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:10px}
 .edic{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-left:34px}
@@ -194,7 +196,8 @@ html:not(.js) .seg,html:not(.js) .mini .elegir{display:none}
 .edic select{flex:1 1 100%;min-width:0;width:100%;min-height:44px;text-overflow:ellipsis;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);padding:0 8px;font:inherit;font-size:.85rem}
 .edic .quitar{min-height:44px;border:1.5px solid var(--bad);color:var(--bad);background:var(--card);border-radius:10px;padding:0 12px;font-weight:700;cursor:pointer}
 .edic .mod{font-size:.72rem;font-weight:800;color:var(--acc);background:var(--accbg);border:1.5px solid var(--acc);border-radius:6px;padding:1px 6px}
-.quitados{border:1px dashed var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
-.quitados h3{margin:0 0 4px;font-size:.95rem}
-.quitados ul{list-style:none;margin:0;padding:0}
-.quitados li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.encasa[hidden]{display:none}
+.encasa,.quitados{border:1px dashed var(--line);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.encasa h3,.quitados h3{margin:0 0 4px;font-size:.95rem}
+.encasa ul,.quitados ul{list-style:none;margin:0;padding:0}
+.encasa li,.quitados li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}

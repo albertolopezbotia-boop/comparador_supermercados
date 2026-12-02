@@ -1,6 +1,9 @@
 import json
 import re
 
+from dataclasses import replace
+
+from comparador.cestas import construir_cestas
 from comparador.web.generar import generar_pagina
 from tests._informe_ejemplo import informe_ejemplo
 
@@ -491,3 +494,87 @@ def test_nota_de_fruta_suelta_solo_con_mercadona(tmp_path):
     inf = _con_mercadona([opcion(1, "mercadona", "Arroz Hacendado", 0.99, 10, "verde", ["Ok."])])
     assert "pieza o bandeja aproximada" in html(tmp_path, inf)
     assert "pieza o bandeja aproximada" not in html(tmp_path)
+
+
+# --- Total frente a semanas anteriores ---------------------------------------------------
+
+def _resumen(h, key):
+    ini = h.index(f'<div class="resumen" data-cesta="{key}"')
+    return h[ini:h.index("</div>\n", h.index('class="det"', ini))]
+
+
+def _con_historial(n_distinto=0):
+    inf = informe_ejemplo()
+    cesta = inf.cestas.combinada["saludable"]
+    inf.historial_cestas = {"combinada:saludable": [
+        ("2026-11-24", round(cesta.total - 3.2, 2), len(cesta.lineas) + n_distinto),
+        ("2026-11-17", round(cesta.total + 1.0, 2), len(cesta.lineas))]}
+    return inf
+
+
+def test_resumen_muestra_la_diferencia_y_la_minigrafica(tmp_path):
+    h = html(tmp_path, _con_historial())
+    r = _resumen(h, "combinada:saludable")
+    assert "+3,20 € que la semana pasada" in r
+    assert '<svg class="spark"' in r and "<polyline" in r
+    assert "productos distintos" not in r
+    assert "que la semana" not in _resumen(h, "dia:barata")  # sin historial en esa cesta
+
+
+def test_resumen_avisa_si_cambio_el_conjunto_de_productos(tmp_path):
+    h = html(tmp_path, _con_historial(n_distinto=2))
+    assert "(con 2 productos distintos)" in _resumen(h, "combinada:saludable")
+
+
+def test_sin_historial_la_pagina_no_menciona_semanas_anteriores(tmp_path):
+    h = html(tmp_path)
+    assert "que la semana" not in h and "que hace" not in h and 'class="spark"' not in h
+
+
+def test_baja_usa_el_signo_menos(tmp_path):
+    inf = informe_ejemplo()
+    cesta = inf.cestas.combinada["barata"]
+    inf.historial_cestas = {"combinada:barata": [("2026-11-24", round(cesta.total + 1.1, 2),
+                                                  len(cesta.lineas))]}
+    assert "−1,10 € que la semana pasada" in _resumen(html(tmp_path, inf), "combinada:barata")
+
+
+# --- Despensa: «ya tengo en casa» ---------------------------------------------------------
+
+def _con_en_casa():
+    base = informe_ejemplo()
+    productos = [replace(p, en_casa=(p.id == 2)) for p in base.productos]  # Hummus
+    return replace(base, productos=productos,
+                   cestas=construir_cestas(productos, base.opciones, {"lidl"}))
+
+
+def _lista(h):
+    return h[h.index('id="lista"'):h.index('id="lidl"')]
+
+
+def test_en_casa_sale_de_la_lista_y_aparece_en_su_bloque(tmp_path):
+    h = html(tmp_path, _con_en_casa(), cesta_lista=("dia", "barata"))
+    lista = _lista(h)
+    activo = lista[lista.index('data-cesta="dia:barata"'):]
+    activo = activo[:activo.index("</ul>\n    </div>\n    </div>")]
+    assert 'data-producto="2"' not in activo  # no es una línea de la compra
+    bloque = lista[lista.index('data-encasa'):]
+    assert "Ya tienes en casa" in lista and "Hummus" in bloque
+    assert 'data-accion="anadir"' in bloque
+
+
+def test_en_casa_sigue_en_productos_y_en_los_datos_de_edicion(tmp_path):
+    h = html(tmp_path, _con_en_casa(), cesta_lista=("dia", "barata"))
+    productos = h[h.index('id="productos"'):h.index('id="lista"')]
+    assert 'data-producto="2"' in productos and "Hummus clásico" in productos
+    datos = json.loads(re.search(r'id="datos">(.*?)</script>', h, re.S).group(1))
+    assert next(p for p in datos["productos"] if p["id"] == 2)["en_casa"] is True
+    base = [b for b in datos["cestas"]["dia:barata"] if b["producto"] == 2]
+    assert len(base) == 1 and base[0]["en_casa"] is True and base[0]["opcion"]
+    assert not any(b.get("en_casa") for b in datos["cestas"]["dia:barata"] if b["producto"] != 2)
+
+
+def test_sin_en_casa_el_bloque_va_oculto(tmp_path):
+    lista = _lista(html(tmp_path))
+    assert "data-encasa" in lista and "Ya tienes en casa" in lista
+    assert 'data-encasa hidden' in lista
