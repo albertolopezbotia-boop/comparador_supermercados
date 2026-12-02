@@ -22,6 +22,7 @@ class ProductoLista:
     comprar: bool
     notas: str
     unidad_lista: str = ""  # palabra de unidad original de lista.csv (bote, ud, kg...)
+    en_casa: bool = False  # ya está en la despensa: se busca y se muestra, pero no se compra
 
 
 @dataclass(frozen=True)

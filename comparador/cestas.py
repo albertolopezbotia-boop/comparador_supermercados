@@ -266,7 +266,7 @@ def construir_cestas(
     tiendas_solo_ofertas: set[str] | frozenset[str] = frozenset(),
     tiendas_con_coche: set[str] | frozenset[str] = frozenset(),
 ) -> Cestas:
-    productos = [p for p in productos if p.comprar]
+    productos = [p for p in productos if p.comprar and not p.en_casa]
     ids = {p.id for p in productos}
     # Las alternativas (TM7, casera) son solo sugerencias: no entran en ninguna cesta.
     normales = [o for o in opciones if o.producto_id in ids and o.tienda not in tiendas_solo_ofertas

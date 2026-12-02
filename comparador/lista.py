@@ -2,6 +2,8 @@
 
 import csv
 import re
+import unicodedata
+from dataclasses import replace
 from pathlib import Path
 
 from comparador.costes import CONTENEDORES
@@ -86,6 +88,27 @@ def leer_lista(ruta: Path, pesos: dict[str, float]) -> list[ProductoLista]:
                     comprar=comprar,
                     notas=(fila.get("notas") or "").strip(),
                     unidad_lista=(fila.get("unidad") or "").strip().lower(),
+                    en_casa=(fila.get("en_casa") or "").strip().lower() in ("si", "sí"),
                 )
             )
     return productos
+
+
+def _clave(nombre: str) -> str:
+    """Nombre sin mayúsculas, tildes ni espacios sobrantes."""
+    sin = unicodedata.normalize("NFD", nombre.strip().lower())
+    return "".join(c for c in sin if not unicodedata.combining(c))
+
+
+def marcar_en_casa(
+    productos: list[ProductoLista], nombres: list[str]
+) -> tuple[list[ProductoLista], list[str]]:
+    """Marca como «en casa» los productos con esos nombres (sin mayúsculas ni tildes).
+
+    Devuelve (lista nueva, nombres que no coinciden con ningún producto).
+    """
+    pedidos = {_clave(n): n.strip() for n in nombres if n.strip()}
+    conocidos = {_clave(p.producto) for p in productos}
+    nuevos = [replace(p, en_casa=True) if _clave(p.producto) in pedidos else p
+              for p in productos]
+    return nuevos, [n for k, n in pedidos.items() if k not in conocidos]

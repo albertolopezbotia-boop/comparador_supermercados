@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from comparador.lista import cargar_pesos, interpretar_cantidad, leer_lista
-from comparador.modelo import Cantidad
+from comparador.modelo import Cantidad, ProductoLista
 
 PESOS = {"cebolla": 180.0, "lombarda": 1000.0, "loncha de jamón": 15.0}
 RAIZ = Path(__file__).resolve().parent.parent
@@ -118,3 +118,35 @@ def test_contenedores_unica_fuente_y_lista_acepta_sobre_malla_botellin():
     assert costes.CONTENEDORES >= {"sobre", "malla", "botellín", "bandeja"}
     for palabra in ("sobre", "malla", "botellín"):
         assert interpretar_cantidad("3", palabra, "x", PESOS) == Cantidad(3, "ud")
+
+
+def test_columna_en_casa_opcional(tmp_path):
+    f = tmp_path / "lista.csv"
+    f.write_text(
+        "producto,cantidad,unidad,seccion,en_casa\n"
+        "Arroz,340,g,Despensa,si\n"
+        "Lentejas,200,g,Despensa,no\n"
+        "Pasta,200,g,Despensa,\n"
+        "Sal,1,ud,Despensa,SÍ\n",
+        encoding="utf-8",
+    )
+    arroz, lentejas, pasta, sal = leer_lista(f, PESOS)
+    assert [p.en_casa for p in (arroz, lentejas, pasta, sal)] == [True, False, False, True]
+
+
+def test_sin_columna_en_casa_nadie_esta_en_casa(tmp_path):
+    f = tmp_path / "lista.csv"
+    f.write_text("producto,cantidad,unidad,seccion\nArroz,340,g,Despensa\n", encoding="utf-8")
+    assert leer_lista(f, PESOS)[0].en_casa is False
+
+
+def test_marcar_en_casa_ignora_mayusculas_y_tildes():
+    from dataclasses import replace
+    from comparador.lista import marcar_en_casa
+    lista = [ProductoLista(1, "Aceite de oliva", Cantidad(1, "ud"), "", None, True, ""),
+             ProductoLista(2, "Arroz integral", Cantidad(1, "ud"), "", None, True, ""),
+             ProductoLista(3, "Pan", Cantidad(1, "ud"), "", None, True, "")]
+    nuevos, desconocidos = marcar_en_casa(lista, ["ARROZ INTEGRAL", " aceite de óliva ", "Queso"])
+    assert [p.en_casa for p in nuevos] == [True, True, False]
+    assert desconocidos == ["Queso"]
+    assert nuevos[2] == replace(lista[2])  # el resto, intacto

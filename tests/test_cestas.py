@@ -313,3 +313,17 @@ def test_con_coche_y_solo_ofertas_a_la_vez():
     ops = [op(1, "dia", 2.0, 5), op(1, "lidl", 0.5, 5), op(1, "mercadona", 1.0, 5)]
     c = construir_cestas(p, ops, tiendas_solo_ofertas={"lidl"}, tiendas_con_coche={"mercadona"})
     assert set(c.por_tienda) == {"dia", "mercadona"} and len(c.ofertas_solo) == 1
+
+
+def test_producto_en_casa_no_entra_en_ninguna_cesta():
+    from dataclasses import replace
+    from tests._informe_ejemplo import informe_ejemplo
+    base = informe_ejemplo()
+    productos = [replace(p, en_casa=(p.id == 1)) for p in base.productos]
+    cestas = construir_cestas(productos, base.opciones, {"lidl"})
+    for por_modo in list(cestas.por_tienda.values()) + [cestas.combinada]:
+        for cesta in por_modo.values():
+            assert all(o.producto_id != 1 for o in cesta.lineas)
+            assert 1 not in cesta.faltan
+    sin = construir_cestas(base.productos, base.opciones, {"lidl"})
+    assert cestas.combinada["barata"].total < sin.combinada["barata"].total
