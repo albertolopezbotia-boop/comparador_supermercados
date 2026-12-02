@@ -485,8 +485,8 @@ def test_bajada_entre_dos_ejecuciones_llega_a_informe_pagina_y_csv(tmp_path, cap
     texto = html.read_text(encoding="utf-8")
     assert "Bajó de precio" in texto and "1 bajada esta semana" in texto
     cuerpo = csv.read_text(encoding="utf-8-sig").splitlines()
-    assert cuerpo[0].endswith(";precio_anterior;variacion_pct")
-    assert cuerpo[1].endswith(";2,00;-25,00")
+    assert cuerpo[0].endswith(";precio_anterior;variacion_pct;cupon;descuento_cupon")
+    assert cuerpo[1].endswith(";2,00;-25,00;;")
 
     lineas = proceso._resumen(segundo, [tienda], html, csv, proceso.Estadisticas(), 1.0)
     assert any("Bajadas" in ln for ln in lineas)

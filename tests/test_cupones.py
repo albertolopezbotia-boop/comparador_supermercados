@@ -1,4 +1,5 @@
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -142,3 +143,12 @@ def test_descripcion_legible_y_socio():
         "Dia: 50 % en la segunda unidad de Pan")
     assert Cupon(2, "dia", "", "", "importe_fijo", 3.0, minimo=30).descripcion == (
         "Dia: vale de 3,00 € en la cesta (al gastar 30,00 €)")
+
+
+def test_los_tres_ejemplos_del_readme_son_validos(tmp_path):
+    readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    bloque = readme.split("### Cupones y descuentos a mano", 1)[1].split("```", 2)[1]
+    ruta = tmp_path / "cupones.csv"
+    ruta.write_text(bloque.strip() + "\n", encoding="utf-8")
+    cupones, avisos = cargar_cupones(ruta)
+    assert avisos == [] and [c.tipo for c in cupones] == ["porcentaje", "euros_unidad", "importe_fijo"]

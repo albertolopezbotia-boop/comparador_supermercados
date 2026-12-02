@@ -25,7 +25,37 @@ Opciones:
 - `--refrescar`: ignora la caché y vuelve a consultar tiendas y fichas.
 - `--tiendas dia,lidl,condis`: solo esas tiendas.
 - `--en-casa "Arroz integral,Aceite de oliva"`: marca esos productos como «ya los tengo» solo en esta ejecución (sin mayúsculas ni tildes). Se buscan y salen en Productos, pero no entran en las cestas ni en la lista de la compra; si un nombre no está en la lista, se avisa.
+- `--cupones RUTA`: otro fichero de cupones manuales (por defecto `cupones.csv`).
 - `--sin-abrir`: no abre la página de resultados al terminar.
+
+### Cupones y descuentos a mano
+
+Para lo que no se puede leer solo (cupones de Lidl Plus, vales, descuentos de la app...) apúntalo en `cupones.csv`, en la raíz del proyecto. Es personal y no se sube a git: la primera ejecución lo crea copiando `cupones.ejemplo.csv` (cabecera y ejemplos comentados; las líneas que empiezan por `#` no cuentan). Una fila por cupón:
+
+| columna | qué poner |
+|---|---|
+| `tienda` | `dia`, `lidl`, `condis` o `mercadona` |
+| `producto` | nombre de un producto de `lista.csv` (sin importar mayúsculas ni tildes); vacío solo en `importe_fijo` |
+| `articulo` | opcional: texto que debe llevar el nombre o la marca del artículo (p. ej. una marca); vacío = cualquier artículo emparejado |
+| `tipo` | `porcentaje` (valor `20`), `euros_unidad` (euros menos por unidad), `nxm` (valor `2x1`, `3x2`), `segunda_pct` (% de descuento en la 2.ª unidad) o `importe_fijo` (vale sobre la cesta de la tienda) |
+| `valor` | el número del tipo (o `2x1`, `3x2`) |
+| `minimo` | opcional: unidades mínimas (tipos de producto) o euros mínimos de la cesta de la tienda (`importe_fijo`) |
+| `desde`, `hasta` | opcionales, `dd/mm/aaaa`, los dos días incluidos |
+| `socio` | `si` si exige la tarjeta (se aplica, pero se etiqueta «con tarjeta de socio») |
+| `notas` | lo que quieras |
+
+Tres ejemplos:
+
+```
+tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas
+lidl,Tomate,,porcentaje,20,,,,si,Lidl Plus 20 % en tomate
+condis,Huevos,,euros_unidad,1,2,,,no,1 € menos por docena si llevas 2
+dia,,,importe_fijo,3,30,,31/12/2026,no,vale de 3 € al gastar 30 €
+```
+
+Cómo se aplican: el cupón de producto va encima del precio que ya deja la oferta del estante (primero la oferta de varias unidades y después el cupón), nunca por debajo de 0 €; los de `nxm` y `segunda_pct` pueden hacer comprar más unidades si lo que sobra no caduca antes (como las ofertas del estante). El vale `importe_fijo` se resta del total de esa tienda en sus cestas y en la combinada cuando lo que compras allí llega al mínimo. Lidl no tiene cesta: sus cupones solo cambian el precio de sus ofertas y el vale sale como información.
+
+En la pestaña Cestas, el bloque «Cupones manuales» lista cada cupón como aplicado o no aplicado, con el motivo (caducado, aún no vale, sin artículo que case, mínimo sin alcanzar...); las opciones afectadas llevan la etiqueta «manual». Una fila mal escrita no rompe nada: sale un aviso con su número de línea. El CSV de resultados lleva las columnas `cupon` y `descuento_cupon`. Al editar la lista en la página, el cupón se recalcula con cada cambio de cantidad (si hay varios cupones válidos para un artículo, se usa el que más ahorraba con la lista original).
 
 ### Total frente a semanas anteriores
 
@@ -43,6 +73,7 @@ No se publica nada en internet. Si el navegador del móvil abre el adjunto en un
 
 ### Dónde está cada cosa
 
+- `cupones.csv`: tus cupones y descuentos a mano (se crea desde `cupones.ejemplo.csv`; no se sube a git).
 - `lista.csv`: la lista de la compra (producto, cantidad, unidad, sección...). La columna opcional `en_casa` (`si`/`no`, vacío = no) marca lo que ya tienes: aparece en «Ya tienes en casa» de la pestaña Lista, con un botón para volver a añadirlo, y en la lista cada línea tiene «Ya lo tengo».
 - `config/`: ajustes que se pueden tocar sin programar.
   - `ajustes.toml`: código postal, tiendas, pausas, esperas y duración de la caché.
