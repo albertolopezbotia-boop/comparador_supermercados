@@ -163,7 +163,7 @@ h2.t{font-size:1rem;margin:18px 0 8px}
 .tri small{display:block;font-size:.72rem;color:var(--mut)}
 /* barra inferior */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(18,39,74,.12);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabbar .gut{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.tabbar .gut{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
 .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:60px;text-decoration:none;color:var(--mut);font-size:.74rem;font-weight:600;position:relative}
 .tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabbar a[aria-current="page"]{color:var(--acc);font-weight:800}
@@ -203,3 +203,11 @@ html:not(.js) .seg,html:not(.js) .mini .elegir,html:not(.js) .encasa button{disp
 .encasa h3,.quitados h3{margin:0 0 4px;font-size:.95rem}
 .encasa ul,.quitados ul{list-style:none;margin:0;padding:0}
 .encasa li,.quitados li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+
+/* pestaña Por tienda */
+.subtabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.subtabs button{min-height:44px;border:1.5px solid var(--line);background:var(--card);color:var(--txt);border-radius:99px;padding:6px 16px;font-weight:700;cursor:pointer}
+.subtabs button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc);background:var(--accbg)}
+html:not(.js) .subtabs{display:none}
+.tp[hidden]{display:none}
+.tp .mut{margin:0 0 4px;font-size:.85rem}
