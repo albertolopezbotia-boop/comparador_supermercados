@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from comparador import proceso
+from comparador.alertas import frase_bajadas, resumen_habituales
 from comparador.historico import frase
 from comparador.rutas import dir_datos
 from comparador.web.generar import Informe
@@ -27,10 +28,12 @@ _SCRIPT_TOAST = r"""
 $ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
-$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
+$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText04)
 $nodos = $xml.GetElementsByTagName('text')
 $nodos.Item(0).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TITULO)) | Out-Null
-$nodos.Item(1).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TEXTO)) | Out-Null
+$lineas = $env:COMPARADOR_TOAST_TEXTO -split "`n"
+$nodos.Item(1).AppendChild($xml.CreateTextNode($lineas[0])) | Out-Null
+if ($lineas.Count -gt 1) { $nodos.Item(2).AppendChild($xml.CreateTextNode($lineas[1])) | Out-Null }
 $aviso = [Windows.UI.Notifications.ToastNotification]::new($xml)
 $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($aviso)
@@ -42,7 +45,7 @@ def _eur(x: float) -> str:
 
 
 def mensaje_aviso(informe: Informe, codigo: int = 0) -> tuple[str, str]:
-    """(título, texto): total de la cesta combinada más sana y número de bajadas.
+    """(título, texto): total de la cesta combinada más sana y, en otra línea, las bajadas de tus habituales.
 
     Con `codigo` distinto de 0 (ninguna tienda con cesta funcionó) el total no es fiable.
     """
@@ -51,16 +54,12 @@ def mensaje_aviso(informe: Informe, codigo: int = 0) -> tuple[str, str]:
     combinada = informe.cestas.combinada
     modo = "saludable" if "saludable" in combinada else next(iter(combinada), None)
     cesta = combinada.get(modo) if modo else None
-    bajadas = sum(1 for lista in informe.alertas.values() for a in lista if a.tipo == "bajada")
     total = f"Cesta combinada (más sana): {_eur(cesta.total)}" if cesta else "Sin cesta combinada"
     comparacion = informe.comparacion(f"combinada:{modo}") if cesta else None
     if comparacion:
         total += f" ({frase(comparacion)})"
-    if bajadas == 0:
-        precios = "Sin bajadas de precio"
-    else:
-        precios = f"{bajadas} bajada{'s' if bajadas != 1 else ''} de precio"
-    return TITULO, f"{total}. {precios}."
+    bajadas = frase_bajadas(resumen_habituales(informe))
+    return TITULO, f"{total}.\n{bajadas}" if bajadas else f"{total}."
 
 
 def notificar_windows(titulo: str, texto: str) -> None:

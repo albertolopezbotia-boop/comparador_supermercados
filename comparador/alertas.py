@@ -84,3 +84,81 @@ def detectar(historial, precio_hoy: float, ahora: datetime, ajustes: dict, *,
         if precio_hoy < minimo and minimo > 0:
             alertas.append(crear("minimo", minimo))
     return alertas
+
+
+# --- Bajadas de los productos habituales --------------------------------------------------
+
+MAX_NOMBRADAS = 3
+MAX_CARACTERES_AVISO = 120
+
+
+@dataclass(frozen=True)
+class Bajada:
+    producto: str  # nombre en lista.csv
+    producto_id: int
+    tienda: str
+    articulo: str
+    precio: float
+    precio_anterior: float
+    variacion_pct: float
+    ahorro: float  # euros que se ahorran esta semana: (anterior - hoy) x envases
+    en_oferta: bool
+
+
+def _tiendas_con_cesta(informe, incluir_con_coche: bool) -> set[str]:
+    coche = set(informe.cestas.con_coche)
+    return {t for t in informe.cestas.por_tienda if incluir_con_coche or t not in coche}
+
+
+def resumen_habituales(informe, maximo: int | None = None, *,
+                       incluir_con_coche: bool = False) -> list[Bajada]:
+    """Bajadas de lineal de los productos habituales, de más a menos ahorro.
+
+    Habituales: productos de la lista que se compran (ni «en casa» ni sin comprar).
+    Cuentan los candidatos «normales» de las tiendas con cesta completa (no Lidl solo
+    ofertas; no las «con coche» salvo `incluir_con_coche`). Un producto aparece una vez,
+    con su mejor bajada. Orden: euros ahorrados (anterior - hoy) x envases y, a igualdad, mayor %.
+    """
+    tiendas = _tiendas_con_cesta(informe, incluir_con_coche)
+    productos = {p.id: p for p in informe.productos if p.comprar and not p.en_casa}
+    mejores: dict[int, Bajada] = {}
+    for o in informe.opciones:
+        p = productos.get(o.producto_id)
+        if p is None or o.tipo != "normal" or o.tienda not in tiendas:
+            continue
+        for a in informe.alertas.get((o.tienda, o.articulo.id_tienda), []):
+            if a.tipo != "bajada":
+                continue
+            ahorro = round((a.precio_anterior - a.precio) * o.coste.envases, 2)
+            b = Bajada(p.producto, p.id, o.tienda, o.articulo.nombre, a.precio,
+                       a.precio_anterior, a.variacion_pct, ahorro, a.en_oferta)
+            actual = mejores.get(p.id)
+            if actual is None or _orden(b) < _orden(actual):
+                mejores[p.id] = b
+    ordenadas = sorted(mejores.values(), key=_orden)
+    return ordenadas if maximo is None else ordenadas[:maximo]
+
+
+def _orden(b: Bajada) -> tuple[float, float]:
+    return (-b.ahorro, b.variacion_pct)
+
+
+def _detalle(b: Bajada) -> str:
+    return f"{b.producto} −{round(abs(b.variacion_pct))} % ({b.tienda.capitalize()})"
+
+
+def frase_bajadas(bajadas: list[Bajada], maximo_caracteres: int = MAX_CARACTERES_AVISO) -> str:
+    """«Bajadas: Tomate −12 % (Dia), Huevos −8 % (Condis) y 2 más»; vacío sin bajadas.
+
+    Nombra hasta tres y reduce los nombrados hasta que cabe en `maximo_caracteres`.
+    """
+    if not bajadas:
+        return ""
+    for n in range(min(MAX_NOMBRADAS, len(bajadas)), 0, -1):
+        texto = "Bajadas: " + ", ".join(_detalle(b) for b in bajadas[:n])
+        resto = len(bajadas) - n
+        if resto:
+            texto += f" y {resto} más"
+        if len(texto) <= maximo_caracteres:
+            return texto
+    return texto[:maximo_caracteres - 1] + "…"

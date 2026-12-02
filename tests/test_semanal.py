@@ -5,31 +5,15 @@ from dataclasses import replace
 from pathlib import Path
 
 from comparador import proceso, semanal
-from comparador.alertas import Alerta
 from tests._informe_ejemplo import informe_ejemplo
 
 
-def _alerta(tipo="bajada"):
-    return Alerta("dia", "x", tipo, 1.0, 2.0, -50.0, False)
-
-
-def test_mensaje_con_total_y_bajadas():
+def test_mensaje_con_total_de_la_cesta():
     informe = informe_ejemplo()
-    informe.alertas = {("dia", "a"): [_alerta()], ("dia", "b"): [_alerta(), _alerta("minimo")]}
     titulo, texto = semanal.mensaje_aviso(informe)
     total = informe.cestas.combinada["saludable"].total
     assert "Comparador" in titulo
     assert f"{total:.2f}".replace(".", ",") in texto
-    assert "2 bajadas" in texto
-
-
-def test_mensaje_una_bajada_y_ninguna():
-    informe = informe_ejemplo()
-    informe.alertas = {("dia", "a"): [_alerta()]}
-    assert "1 bajada" in semanal.mensaje_aviso(informe)[1]
-    assert "bajadas" not in semanal.mensaje_aviso(informe)[1]
-    informe.alertas = {}
-    assert "Sin bajadas" in semanal.mensaje_aviso(informe)[1]
 
 
 def test_rotacion_conserva_los_ultimos_12(tmp_path):
@@ -160,7 +144,7 @@ def test_mensaje_incluye_la_comparacion_con_la_semana_pasada():
                                  ",".join(str(o.producto_id) for o in sorted(cesta.lineas, key=lambda o: o.producto_id)), True)]}
     texto = semanal.mensaje_aviso(informe)[1]
     assert "(+3,20 € que la semana pasada)" in texto
-    assert texto.index("+3,20") < texto.index("bajada")
+    assert texto.startswith("Cesta combinada") and "\n" not in texto
 
 
 def test_mensaje_sin_historial_no_cambia():
