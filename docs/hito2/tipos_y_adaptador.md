@@ -32,7 +32,7 @@ Pasos 1 y 2 del plan de `docs/hito2/diseno_producto_observacion.md` (autorizados
 | (no existe) | `proveedor = "prototipo:<tienda>"`, `zona = None`, `moneda = "EUR"`, `valido_hasta = None` | `zona` no se inventa: el CP es global |
 | (no existe) | `ProductMatch` | solo si se pasan `producto_lista_id`, `puntuacion` y `revisar`; `decision` = `REVISAR` o `ACEPTADA`, `nivel = None` |
 
-La vuelta rechaza lo que no cabe en un `Articulo` (observaciones de otro producto, dos `SOCIO`, una principal `SOCIO`, `fecha_original` incoherente) en lugar de descartarlo.
+La vuelta rechaza lo que no cabe en un `Articulo` (observaciones de otro producto, dos `SOCIO`, una principal `SOCIO`, `fecha_original` incoherente) en lugar de descartarlo. Además es estricta con lo que `Articulo` no guarda: exige `moneda == EUR` en todas las observaciones y rechaza con `ValueError` `zona`, `valido_hasta`, un `proveedor` distinto de `prototipo:<tienda>`, una `referencia_origen` distinta de la URL, una `promocion` en `SOCIO`/`POR_UNIDAD_MEDIDA` y un `observado_en` o `disponible` de esas observaciones distinto del de la principal. No hay modo permisivo.
 
 ## 3. Supuestos de migración (D8)
 

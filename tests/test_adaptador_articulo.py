@@ -401,3 +401,55 @@ def test_madrid_conversion_desde_utc_en_las_transiciones():
 def test_madrid_rechaza_anios_anteriores_a_las_reglas_ue():
     with pytest.raises(ValueError):
         madrid_a_aware(datetime(1990, 7, 1))
+
+
+# --- la vuelta es estricta: no descarta datos en silencio ---
+
+def _desc(**cambios):
+    return a_producto_y_observacion(art(precio_socio=0.8, precio_unidad_base=2.2, **cambios))
+
+
+def _con(d, i, **cambios):
+    obs = list(d.observaciones)
+    obs[i] = dataclasses.replace(obs[i], **cambios)
+    return d.producto, obs
+
+
+@pytest.mark.parametrize("i", [0, 1, 2])
+def test_vuelta_rechaza_moneda_distinta_de_eur(i):
+    d = _desc()
+    with pytest.raises(ValueError, match="moneda"):
+        a_articulo(*_con(d, i, moneda="USD"))
+
+
+@pytest.mark.parametrize("campo,valor", [
+    ("zona", "08830"), ("valido_hasta", datetime(2027, 1, 1, tzinfo=timezone.utc)),
+    ("proveedor", "otro"), ("referencia_origen", "http://x")])
+@pytest.mark.parametrize("i", [0, 1, 2])
+def test_vuelta_rechaza_datos_no_representables(i, campo, valor):
+    d = _desc()
+    with pytest.raises(ValueError, match=campo):
+        a_articulo(*_con(d, i, **{campo: valor}))
+
+
+@pytest.mark.parametrize("i", [1, 2])
+def test_vuelta_rechaza_promocion_en_socio_o_base(i):
+    d = _desc()
+    with pytest.raises(ValueError, match="promocion"):
+        a_articulo(*_con(d, i, promocion="2x1"))
+
+
+@pytest.mark.parametrize("campo,valor", [
+    ("observado_en", datetime(2020, 1, 1, tzinfo=timezone.utc)), ("disponible", False)])
+@pytest.mark.parametrize("i", [1, 2])
+def test_vuelta_rechaza_socio_o_base_incoherente(i, campo, valor):
+    d = _desc()
+    with pytest.raises(ValueError, match=campo):
+        a_articulo(*_con(d, i, **{campo: valor}))
+
+
+def test_vuelta_usd_con_zona_y_valido_hasta_no_devuelve_articulo():
+    d = _desc()
+    with pytest.raises(ValueError):
+        a_articulo(*_con(d, 0, moneda="USD", zona="08830",
+                         valido_hasta=datetime(2027, 1, 1, tzinfo=timezone.utc)))

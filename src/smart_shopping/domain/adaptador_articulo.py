@@ -190,6 +190,32 @@ def a_producto_y_observacion(a: Articulo, *, producto_lista_id: int | None = Non
                           a.fecha, supuestos + ("moneda_eur_asumida",), match)
 
 
+def _exigir_representable(producto: Product, principal: PriceObservation, resto) -> None:
+    """Rechaza (sin descartar en silencio) lo que `Articulo` no puede representar.
+
+    La ida escribe `proveedor = "prototipo:<tienda>"` y `referencia_origen = url`; esos valores
+    (o None) se aceptan porque se reconstruyen. Cualquier otro valor, y zona o valido_hasta, no.
+    """
+    for o in (principal, *resto):
+        if o.moneda != MONEDA_MIGRACION:
+            raise ValueError(f"moneda {o.moneda!r} no representable en Articulo (solo {MONEDA_MIGRACION})")
+        if o.zona is not None:
+            raise ValueError("zona no representable en Articulo")
+        if o.valido_hasta is not None:
+            raise ValueError("valido_hasta no representable en Articulo")
+        if o.proveedor not in (None, PREFIJO_PROVEEDOR + producto.retailer):
+            raise ValueError("proveedor no representable en Articulo")
+        if o.referencia_origen not in (None, producto.url):
+            raise ValueError("referencia_origen no representable en Articulo")
+    for o in resto:
+        if o.promocion is not None:
+            raise ValueError("promocion no representable en una observación SOCIO o POR_UNIDAD_MEDIDA")
+        if o.observado_en != principal.observado_en:
+            raise ValueError("observado_en distinto del de la observación principal")
+        if o.disponible != principal.disponible:
+            raise ValueError("disponible distinto del de la observación principal")
+
+
 def a_articulo(producto: Product, observaciones, *, fecha_original: str | None = None) -> Articulo:
     """Vuelta: producto + observaciones -> `Articulo`. Falla si algo no encaja."""
     observaciones = tuple(observaciones)
@@ -210,6 +236,7 @@ def a_articulo(producto: Product, observaciones, *, fecha_original: str | None =
     for o in observaciones:
         if o.product_ref != producto.ref:
             raise ValueError("una observación es de otro producto")
+    _exigir_representable(producto, principal, resto)
     if principal.disponible is None:
         raise ValueError("la observación no dice si hay disponibilidad (Articulo la exige)")
     if fecha_original is None:
