@@ -11,6 +11,7 @@ from comparador.alertas import Alerta
 from comparador.cestas import Cesta, Cestas, Opcion
 from comparador.costes import cantidad_envase, cargar_vida_util, vida_util_para
 from comparador.formatos import precio_base
+from comparador.historico import Comparacion, comparar
 from comparador.lista import cargar_pesos
 from comparador.modelo import Articulo, Cantidad, ProductoLista
 from comparador.ofertas import parsear_oferta
@@ -36,6 +37,18 @@ class Informe:
     avisos: list[str] = field(default_factory=list)
     articulos_antiguos: set[tuple[str, str]] = field(default_factory=set)  # (tienda, id_tienda)
     alertas: dict[tuple[str, str], list[Alerta]] = field(default_factory=dict)
+    # «clave:modo» -> totales de días anteriores (fecha, total, productos), del más reciente al más antiguo
+    historial_cestas: dict[str, list[tuple[str, float, int]]] = field(default_factory=dict)
+
+    def comparacion(self, clave_modo: str) -> Comparacion | None:
+        """Total de la cesta frente al de la semana pasada (o anterior); None sin historial."""
+        clave, modo = clave_modo.split(":")
+        origen = self.cestas.combinada if clave == "combinada" else self.cestas.por_tienda.get(clave)
+        cesta = (origen or {}).get(modo)
+        if cesta is None:
+            return None
+        return comparar(cesta.total, len(cesta.lineas), self.fecha,
+                        self.historial_cestas.get(clave_modo, []))
 
 
 # --- Formato español ----------------------------------------------------------------

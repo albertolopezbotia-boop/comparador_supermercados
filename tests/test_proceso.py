@@ -627,3 +627,50 @@ def test_main_opcion_en_casa_separa_por_comas(main_falso):
     marcados = {p.producto for p in recibido[0].productos if p.en_casa}
     assert marcados == {"Tomate frito", "Hummus"}
     assert any("Nada" in a for a in recibido[0].avisos)
+
+
+# --- Totales de cesta por semana ----------------------------------------------------------
+
+def _ejecutar_en(tmp_path, ahora, en_casa=None):
+    lista = tmp_path / "lista.csv"
+    lista.write_text(LISTA, encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    informe = proceso.ejecutar(lista, [TiendaFixture("dia"), TiendaFixture("condis")], almacen,
+                               AJUSTES, False, buscar_off=OffFalso(), progreso=None,
+                               ahora=ahora, en_casa=en_casa)
+    return informe, almacen
+
+
+def test_se_guarda_el_total_de_cada_cesta_elegible_y_se_reemplaza_el_del_mismo_dia(tmp_path):
+    ahora = datetime(2026, 12, 1, 9, 0)
+    informe, almacen = _ejecutar_en(tmp_path, ahora)
+    almacen.cerrar()
+    informe2, almacen = _ejecutar_en(tmp_path, ahora.replace(hour=18))
+    for clave, _ in informe2.cestas.elegibles():
+        origen = (informe2.cestas.combinada if clave == "combinada"
+                  else informe2.cestas.por_tienda[clave])
+        for modo in ("saludable", "barata"):
+            filas = almacen.totales_anteriores(clave, modo, "2026-12-02")
+            assert filas == [("2026-12-01", origen[modo].total, len(origen[modo].lineas))]
+    almacen.cerrar()
+
+
+def test_el_informe_trae_el_historial_anterior_sin_el_dia_de_hoy(tmp_path):
+    almacen = Almacen(tmp_path / "t.sqlite")
+    almacen.guardar_total_cesta("2026-11-24", "combinada", "saludable", 40.0, 3)
+    almacen.guardar_total_cesta("2026-12-01", "combinada", "saludable", 1.0, 1)  # de hoy
+    almacen.cerrar()
+    informe, almacen = _ejecutar_en(tmp_path, datetime(2026, 12, 1, 9, 0))
+    almacen.cerrar()
+    assert informe.historial_cestas["combinada:saludable"] == [("2026-11-24", 40.0, 3)]
+    assert informe.historial_cestas["dia:barata"] == []
+    c = informe.comparacion("combinada:saludable")
+    assert c is not None and c.dias == 7
+
+
+def test_total_guardado_no_incluye_lo_que_ya_hay_en_casa(tmp_path):
+    informe, almacen = _ejecutar_en(tmp_path, datetime(2026, 12, 1, 9, 0), en_casa=["Hummus"])
+    (fecha, total, n), = almacen.totales_anteriores("combinada", "barata", "2026-12-02")
+    almacen.cerrar()
+    assert n == len(informe.cestas.combinada["barata"].lineas)
+    assert all(o.producto_id != 3 for o in informe.cestas.combinada["barata"].lineas)

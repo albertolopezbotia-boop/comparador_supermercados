@@ -19,7 +19,7 @@ from typing import Callable
 from comparador.alertas import Alerta, detectar, semanas_minimo
 from comparador.almacen import Almacen
 from comparador.cestas import (
-    Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
+    MODOS, Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
     transformacion_para,
 )
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
@@ -265,13 +265,28 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     cestas = construir_cestas(productos, opciones, tiendas_solo_ofertas=solo_ofertas,
                               tiendas_con_coche=con_coche)
     con_opcion = {o.producto_id for o in opciones if o.tienda not in solo_ofertas}
+    historial = _guardar_totales(cestas, almacen, ahora.date().isoformat())
     return Informe(
         fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
         fallidas=dict(consulta.fallidas), productos=productos, opciones=opciones,
         cestas=cestas, no_encontrados=[p.id for p in productos if p.id not in con_opcion],
         basicos=basicos, avisos=list(consulta.avisos) + avisos_en_casa, articulos_antiguos=antiguos,
-        alertas=alertas,
+        alertas=alertas, historial_cestas=historial,
     )
+
+
+def _guardar_totales(cestas, almacen: Almacen, fecha: str) -> dict:
+    """Lee los totales anteriores de cada cesta elegible y guarda los de hoy (el del día se reemplaza)."""
+    historial: dict[str, list] = {}
+    for clave, _ in cestas.elegibles():
+        origen = cestas.combinada if clave == "combinada" else cestas.por_tienda.get(clave, {})
+        for modo in MODOS:
+            cesta = origen.get(modo)
+            if cesta is None or not cesta.lineas:  # sin nada comprable el total no dice nada
+                continue
+            historial[f"{clave}:{modo}"] = almacen.totales_anteriores(clave, modo, fecha)
+            almacen.guardar_total_cesta(fecha, clave, modo, cesta.total, len(cesta.lineas))
+    return historial
 
 
 def escribir_salidas(informe: Informe, directorio: Path,
