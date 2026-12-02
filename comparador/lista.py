@@ -15,6 +15,21 @@ _GRAMOS_CUCHARADA = 15
 _FRACCIONES = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3}
 
 
+EJEMPLO = Path(__file__).resolve().parent.parent / "lista.ejemplo.csv"
+
+
+def crear_lista_si_falta(ruta: Path, ejemplo: Path = EJEMPLO) -> bool:
+    """Crea lista.csv copiando lista.ejemplo.csv si no existe; True si la ha creado."""
+    ruta = Path(ruta)
+    if ruta.exists():
+        return False
+    try:
+        ruta.write_text(Path(ejemplo).read_text(encoding="utf-8"), encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 def cargar_pesos(ruta: Path) -> dict[str, float]:
     """Lee pesos_medios.csv (producto,gramos) con claves en minúsculas."""
     with open(ruta, newline="", encoding="utf-8-sig") as f:

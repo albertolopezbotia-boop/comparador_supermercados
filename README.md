@@ -21,7 +21,7 @@ py -3.14 -m venv .venv
 
 Opciones:
 
-- `--lista RUTA`: otra lista de la compra (por defecto `lista.csv`, en la raíz del proyecto).
+- `--lista RUTA`: otra lista de la compra (por defecto `lista.csv`, en la raíz del proyecto; si no existe se crea copiando `lista.ejemplo.csv`).
 - `--refrescar`: ignora la caché y vuelve a consultar tiendas y fichas.
 - `--tiendas dia,lidl,condis`: solo esas tiendas.
 - `--en-casa "Arroz integral,Aceite de oliva"`: marca esos productos como «ya los tengo» solo en esta ejecución (sin mayúsculas ni tildes). Se buscan y salen en Productos, pero no entran en las cestas ni en la lista de la compra; si un nombre no está en la lista, se avisa.
@@ -74,7 +74,7 @@ No se publica nada en internet. Si el navegador del móvil abre el adjunto en un
 ### Dónde está cada cosa
 
 - `cupones.csv`: tus cupones y descuentos a mano (se crea desde `cupones.ejemplo.csv`; no se sube a git).
-- `lista.csv`: la lista de la compra (producto, cantidad, unidad, sección...). La columna opcional `en_casa` (`si`/`no`, vacío = no) marca lo que ya tienes: aparece en «Ya tienes en casa» de la pestaña Lista, con un botón para volver a añadirlo, y en la lista cada línea tiene «Ya lo tengo».
+- `lista.csv`: tu lista de la compra, solo en local (no se sube a Git; si falta se crea copiando `lista.ejemplo.csv`) (producto, cantidad, unidad, sección...). La columna opcional `en_casa` (`si`/`no`, vacío = no) marca lo que ya tienes: aparece en «Ya tienes en casa» de la pestaña Lista, con un botón para volver a añadirlo, y en la lista cada línea tiene «Ya lo tengo».
 - `config/`: ajustes que se pueden tocar sin programar.
   - `ajustes.toml`: código postal, tiendas, pausas, esperas y duración de la caché.
   - `sinonimos.yaml`: sinónimos, palabras excluyentes y parámetros del emparejado.

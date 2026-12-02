@@ -85,9 +85,9 @@ def test_cargar_pesos():
 
 def test_lista_real_se_lee_entera():
     pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
-    lista = leer_lista(RAIZ / "lista.csv", pesos)
-    assert len(lista) == 78
-    assert sum(1 for p in lista if not p.comprar) == 7
+    lista = leer_lista(RAIZ / "lista.ejemplo.csv", pesos)
+    assert len(lista) == 25
+    assert sum(1 for p in lista if not p.comprar) == 2
 
 
 def test_prefijo_por_palabras_completas():
@@ -100,15 +100,15 @@ def test_prefijo_por_palabras_completas():
 
 def test_lista_real_cantidades_concretas():
     pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
-    por_nombre = {p.producto: p for p in leer_lista(RAIZ / "lista.csv", pesos)}
-    assert por_nombre["Cebolla"].cantidad == Cantidad(1260, "g")  # 7 x 180
-    assert por_nombre["Nueces"].cantidad == Cantidad(20, "g")  # 4 x 5
-    assert por_nombre["Manzana golden"].cantidad == Cantidad(900, "g")  # 5 x 180
-    assert por_nombre["Plátano"].cantidad == Cantidad(450, "g")  # 3 x 150
-    assert por_nombre["Lombarda"].cantidad == Cantidad(500, "g")  # ½ x 1000
-    assert por_nombre["Jamón serrano"].cantidad == Cantidad(90, "g")  # 6 x 15
-    assert por_nombre["Pan integral"].cantidad == Cantidad(2, "ud")
-    assert por_nombre["Huevos"].cantidad == Cantidad(22, "ud")
+    por_nombre = {p.producto: p for p in leer_lista(RAIZ / "lista.ejemplo.csv", pesos)}
+    assert por_nombre["Cebolla"].cantidad == Cantidad(720, "g")  # 4 x 180
+    assert por_nombre["Nueces"].cantidad == Cantidad(30, "g")  # 6 x 5
+    assert por_nombre["Manzana golden"].cantidad == Cantidad(540, "g")  # 3 x 180
+    assert por_nombre["Plátano"].cantidad == Cantidad(900, "g")  # 6 x 150
+    assert por_nombre["Lombarda"].cantidad == Cantidad(250, "g")  # ¼ x 1000
+    assert por_nombre["Jamón serrano"].cantidad == Cantidad(120, "g")  # 8 x 15
+    assert por_nombre["Pan integral"].cantidad == Cantidad(1, "ud")
+    assert por_nombre["Huevos"].cantidad == Cantidad(12, "ud")
     assert por_nombre["Parmesano"].alternativa_tm7 == "parmesano cuña"
 
 
@@ -167,3 +167,20 @@ def test_marcar_en_casa_colapsa_espacios_interiores():
     lista = [ProductoLista(1, "Aceite de oliva", Cantidad(1, "ud"), "", None, True, "")]
     nuevos, desconocidos = marcar_en_casa(lista, ["aceite   de\toliva"])
     assert nuevos[0].en_casa and desconocidos == []
+
+
+def test_ejemplo_marca_en_casa():
+    pesos = cargar_pesos(RAIZ / "config" / "pesos_medios.csv")
+    por_nombre = {p.producto: p for p in leer_lista(RAIZ / "lista.ejemplo.csv", pesos)}
+    assert por_nombre["Cebolla"].en_casa is True
+    assert por_nombre["Brócoli"].en_casa is False
+
+
+def test_crear_lista_si_falta_copia_el_ejemplo(tmp_path):
+    from comparador.lista import crear_lista_si_falta
+    ruta = tmp_path / "lista.csv"
+    assert crear_lista_si_falta(ruta, RAIZ / "lista.ejemplo.csv") is True
+    assert ruta.read_text(encoding="utf-8") == (RAIZ / "lista.ejemplo.csv").read_text(encoding="utf-8")
+    ruta.write_text("producto\n", encoding="utf-8")
+    assert crear_lista_si_falta(ruta, RAIZ / "lista.ejemplo.csv") is False
+    assert ruta.read_text(encoding="utf-8") == "producto\n"

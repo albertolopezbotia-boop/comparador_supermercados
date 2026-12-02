@@ -29,7 +29,7 @@ from comparador.cupones import (
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
 from comparador.historico import ids_texto
-from comparador.lista import cargar_pesos, leer_lista, marcar_en_casa
+from comparador.lista import cargar_pesos, crear_lista_si_falta, leer_lista, marcar_en_casa
 from comparador.modelo import Articulo, ProductoLista
 from comparador.rutas import dir_datos
 from comparador.salida import escribir_csv
@@ -461,7 +461,7 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
         description="Compara la lista de la compra en Dia, Lidl, Condis (y Mercadona con "
                     "--con-coche) y genera la página.")
     parser.add_argument("--lista", type=Path, default=LISTA_DEFECTO,
-                        help="lista de la compra en CSV (por defecto, lista.csv)")
+                        help="lista de la compra en CSV (por defecto, lista.csv; si no existe se crea copiando lista.ejemplo.csv)")
     parser.add_argument("--cupones", type=Path, default=None,
                         help="cupones y descuentos apuntados a mano, en CSV (por defecto, "
                              "cupones.csv; se crea con ejemplos la primera vez)")
@@ -561,6 +561,9 @@ def main(argv: list[str] | None = None,
         print(f"Tiendas desconocidas: {', '.join(desconocidas) or '(ninguna indicada)'}. "
               f"Disponibles: {', '.join(_tiendas_disponibles())}.")
         return 2
+    if args.lista == LISTA_DEFECTO and crear_lista_si_falta(LISTA_DEFECTO):
+        print(f"No había lista.csv: se ha creado {LISTA_DEFECTO} copiando lista.ejemplo.csv. "
+              "Edítala con tu compra de la semana.")
     try:
         leer_lista(args.lista, cargar_pesos(DIR_CONFIG / "pesos_medios.csv"))
     except (OSError, ValueError, KeyError) as exc:
