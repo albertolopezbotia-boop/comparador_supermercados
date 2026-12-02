@@ -174,11 +174,11 @@ El umbral de ahorro de 5 € **no es un valor aprobado**: no existe en el códig
 |---|---|
 | `cupon*` a `ajuste*` en `Coste` y `Opcion` | **Pospuesto** (decisión 3.2); no hecho. Se hará en un commit propio al retirar las pruebas del prototipo |
 | Helpers privados `_eur`, `_num`, `_semanas` compartidos con `personal/cupones.py` | Abierta |
-| `import *` en los adaptadores de `comparador/` | Abierta (8 ocurrencias en `comparador/` y `src/`, comprobado con `grep`) |
+| `import *` en los adaptadores de `comparador/` | Abierta (8 adaptadores, todos en `comparador/`: `alertas`, `cestas`, `costes`, `cupones`, `historico`, `lista`, `ofertas` y `salud/valorar`; ninguno en `src/`) |
 | `pip install -e .` en cada entorno | Abierta, documentada en `docs/hito1/inventario.md` |
 | `config/` fuera del paquete | **Resuelta en el dominio** (`b86307e`); el prototipo la sigue leyendo por ruta |
 | `web/edicion.js` replica `coste_semana` | Abierta; se retira cuando exista la API |
-| Referencias a `nucleo` | **Resuelta en la documentación** (`b166d7d`: nota en el inventario del Hito 1). Quedan nombres de ficheros y fixtures de prueba (`test_nucleo*.py`, `tests/fixtures/nucleo`), solo nombres |
+| Referencias a `nucleo` | **Resuelta en la documentación** (`b166d7d`: nota en el inventario del Hito 1). Quedan nombres de ficheros y fixtures de prueba (`test_nucleo*.py`, `tests/fixtures/nucleo`) y el alias local `_nucleo` en `comparador/cestas.py`. En `domain/emparejar.py`, «núcleo» es la palabra principal del producto (`tope_conector_tras_nucleo`), no el antiguo paquete |
 | Normalizadores de respuestas externas en `comparador/tiendas/` | Abierta; evaluados, no movidos |
 
 ## 12. Decisiones que necesitamos de Arquitectura
