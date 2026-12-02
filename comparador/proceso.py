@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
-from comparador.alertas import SEMANAS_MINIMO, Alerta, detectar
+from comparador.alertas import Alerta, detectar, semanas_minimo
 from comparador.almacen import Almacen
 from comparador.cestas import (
     Opcion, cargar_recetas, cargar_transformaciones, construir_cestas, opciones_alternativas,
@@ -156,10 +156,6 @@ def _off_contado(buscar_off: Callable | None, estadisticas: Estadisticas) -> Cal
         ean, nombre, almacen, http)
 
 
-def _semanas(ajustes: dict) -> int:
-    return int(ajustes.get("alertas", {}).get("semanas_minimo", SEMANAS_MINIMO))
-
-
 def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict,
              refrescar: bool, *, contexto=None, buscar_off: Callable | None = None,
              dir_config: Path = DIR_CONFIG,
@@ -225,7 +221,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                 if clave in alertas or clave in antiguos:  # un precio antiguo no es de hoy
                     continue
                 historial = almacen.historial_precio(
-                    t.nombre, a.id_tienda, ahora - timedelta(weeks=_semanas(ajustes)), ahora)
+                    t.nombre, a.id_tienda, ahora - timedelta(weeks=semanas_minimo(ajustes)), ahora)
                 encontradas = detectar(historial, a.precio, ahora, ajustes, tienda=t.nombre,
                                        id_tienda=a.id_tienda, en_oferta_hoy=a.en_oferta)
                 if encontradas:

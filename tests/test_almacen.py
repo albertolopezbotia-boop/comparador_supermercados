@@ -151,3 +151,14 @@ def test_historial_precio_ascendente_y_con_ventana(almacen):
     assert res == [(ahora - timedelta(days=10), 2.0, False),
                    (ahora - timedelta(days=3), 1.5, True)]
     assert almacen.historial_precio("lidl", "h1", ahora - timedelta(weeks=8), ahora) == []
+
+
+def test_historial_precio_no_mezcla_el_mismo_id_de_dos_tiendas(almacen):
+    ahora = T0
+    almacen.guardar_busqueda("dia", "t", [_articulo("777", ahora - timedelta(days=5), 1.5, tienda="dia")])
+    almacen.guardar_busqueda("condis", "t", [_articulo("777", ahora - timedelta(days=4), 9.0, tienda="condis")])
+    desde = ahora - timedelta(weeks=8)
+    assert almacen.historial_precio("dia", "777", desde, ahora) == [
+        (ahora - timedelta(days=5), 1.5, True)]
+    assert almacen.historial_precio("condis", "777", desde, ahora) == [
+        (ahora - timedelta(days=4), 9.0, True)]

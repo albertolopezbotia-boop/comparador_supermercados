@@ -106,3 +106,9 @@ def test_acepta_fechas_iso():
 def test_alerta_es_dataclass_con_campos():
     a = Alerta("dia", "1", "bajada", 1.0, 2.0, -50.0, False)
     assert a.variacion_pct == -50.0
+
+
+def test_semanas_minimo_sale_de_los_ajustes_o_del_valor_por_defecto():
+    from comparador.alertas import SEMANAS_MINIMO, semanas_minimo
+    assert semanas_minimo({}) == SEMANAS_MINIMO
+    assert semanas_minimo({"alertas": {"semanas_minimo": 4}}) == 4

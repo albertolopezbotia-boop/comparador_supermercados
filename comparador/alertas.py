@@ -40,6 +40,12 @@ def _por_dia(historial, hasta_dia) -> list[tuple[datetime, float, bool]]:
     return list(dias.values())
 
 
+def semanas_minimo(ajustes: dict | None) -> int:
+    """Semanas de historial mínimas (y ventana de consulta) según `ajustes["alertas"]`."""
+    cfg = (ajustes or {}).get("alertas", {})
+    return int(cfg.get("semanas_minimo", SEMANAS_MINIMO))
+
+
 def detectar(historial, precio_hoy: float, ahora: datetime, ajustes: dict, *,
              tienda: str = "", id_tienda: str = "",
              en_oferta_hoy: bool = False) -> list[Alerta]:
@@ -53,7 +59,7 @@ def detectar(historial, precio_hoy: float, ahora: datetime, ajustes: dict, *,
     bajada_pct = float(cfg.get("bajada_pct", BAJADA_PCT))
     subida_pct = float(cfg.get("subida_pct", SUBIDA_PCT))
     dias_min = int(cfg.get("dias_minimos", DIAS_MINIMOS))
-    semanas = int(cfg.get("semanas_minimo", SEMANAS_MINIMO))
+    semanas = semanas_minimo(ajustes)
     registros_min = int(cfg.get("registros_minimos", REGISTROS_MINIMOS))
 
     previos = _por_dia(historial, ahora.date())
