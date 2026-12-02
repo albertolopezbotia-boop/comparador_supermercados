@@ -615,3 +615,28 @@ def test_a_o_b_nombre_suelto_en_primer_lugar_no_hereda_el_nucleo():
 def test_a_o_b_adjetivo_de_color_en_segundo_lugar_sigue_heredando():
     p = _producto("Pimiento rojo o verde", "Verdura y fruta")
     assert candidatos(p, [_articulo("Aceitunas verdes 300 g", categoria="Aceitunas")]) == []
+
+
+AVENA_ACEPTAR = [
+    "Copos de avena integral 500 g",
+    "Copos de avena finos 1 kg",
+]
+AVENA_RECHAZAR = [
+    "Galletas de avena con chocolate",
+    "Cereales crunchy avena miel",
+    "Bebida de avena",
+    "Barrita de avena",
+    "Muesli avena frutas",
+]
+
+
+@pytest.mark.parametrize("producto", ["Copos de avena", "Avena"])
+@pytest.mark.parametrize("nombre", AVENA_ACEPTAR)
+def test_copos_de_avena_se_aceptan(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)])
+
+
+@pytest.mark.parametrize("producto", ["Copos de avena", "Avena"])
+@pytest.mark.parametrize("nombre", AVENA_RECHAZAR)
+def test_copos_de_avena_rechaza_derivados(producto, nombre):
+    assert candidatos(_producto(producto), [_articulo(nombre)]) == []

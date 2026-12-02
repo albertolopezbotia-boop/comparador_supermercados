@@ -16,7 +16,7 @@ sinonimos:
 
 # Palabras (se comparan por raíz: frito = frita = fritas) que delatan otro producto:
 # penalizan si están en el artículo y no en el producto.
-excluyentes: [codorniz, hamburguesa, burger, crunchyx, tarrito, potito, moscada, secos, secas, cocido, confitura, bombon, surtido, torti, prefrito, picatostes, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
+excluyentes: [codorniz, hamburguesa, burger, crunchyx, tarrito, potito, moscada, secos, secas, cocido, confitura, bombon, surtido, torti, prefrito, picatostes, salsa, frito, pizza, risotto, zumo, mermelada, snack, chips, galleta, helado, crema, sabor, triturado, concentrado, deshidratado, polvo, pure, bebida, tortilla, chocolate, relleno, rebozado, tallarin, pasta, mezzelune, cereal, copo, muesli, granola, refresco, red bull, energetica, ahumado, braseado, fiambre, loncha, cuecehuevos, barrita, fries, palito, ahum, rebozad, empanad, suprema, teriyaki, asad]
 
 # Tipos de producto: si el artículo EMPIEZA por uno y no es el pedido, es otro producto
 # («Tortitas de arroz» no es arroz). Las marcas al principio no están aquí.
