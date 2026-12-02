@@ -51,3 +51,41 @@ def test_comparador_reexporta_el_nucleo():
     for nombre in ("interpretar_contenido", "interpretar_formato", "interpretar_precio",
                    "precio_base"):
         assert getattr(viejo_formatos, nombre) is getattr(formatos, nombre)
+
+
+def _producto(nombre, seccion="Verdura y fruta"):
+    from nucleo.modelo import Cantidad, ProductoLista
+    return ProductoLista(1, nombre, Cantidad(1, "ud"), seccion, None, True, "")
+
+
+def _articulo(nombre, categoria=None):
+    from nucleo.modelo import Articulo
+    return Articulo("t", "1", nombre, None, "", None, False, 1.0, None, False, None, None,
+                    True, "", categoria, None, "2026-12-02")
+
+
+def test_emparejar_del_nucleo_usa_las_reglas_inyectadas_sin_yaml():
+    from nucleo.emparejar import candidatos, construir_reglas, puntuar, sinonimos_de_busqueda
+
+    reglas = construir_reglas({
+        "sinonimos": {"cuscus": ["cous cous"]},
+        "excluyentes": ["zumo"],
+        "categorias_excluidas": {"*": ["droguería"]},
+        "emparejamiento": {"umbral": 50},
+    })
+    tomate = _producto("Tomate")
+    assert puntuar(reglas, tomate, _articulo("Tomate pera")) == 100.0
+    assert puntuar(reglas, tomate, _articulo("Tomate pera", "Droguería")) == 0.0
+    assert puntuar(reglas, _producto("Naranja"), _articulo("Naranja zumo")) < 100.0
+    assert sinonimos_de_busqueda(reglas, "Cuscus integral") == ["cous cous integral"]
+    assert [c[0].nombre for c in candidatos(reglas, tomate, [_articulo("Tomate pera")])] == [
+        "Tomate pera"]
+
+
+def test_reglas_vacias_son_validas_y_el_adaptador_coincide_con_el_nucleo():
+    from comparador import emparejar as adaptador
+    from nucleo.emparejar import construir_reglas, puntuar
+
+    assert construir_reglas(None).sinonimos == {}
+    p, a = _producto("Tomate"), _articulo("Tomate pera")
+    assert adaptador.puntuar(p, a) == puntuar(adaptador.reglas(), p, a)
