@@ -1,10 +1,10 @@
-"""Adaptador de la lista: lee y crea `lista.csv` y `pesos_medios.csv`; el parseo vive en `nucleo.lista`."""
+"""Adaptador de la lista: lee y crea `lista.csv` y `pesos_medios.csv`; el parseo vive en `smart_shopping.domain.lista`."""
 
 import csv
 from pathlib import Path
 
-from nucleo.lista import *  # noqa: F401,F403
-from nucleo.lista import pesos_desde_filas, productos_desde_filas
+from smart_shopping.domain.lista import *  # noqa: F401,F403
+from smart_shopping.domain.lista import pesos_desde_filas, productos_desde_filas
 
 EJEMPLO = Path(__file__).resolve().parent.parent / "lista.ejemplo.csv"
 

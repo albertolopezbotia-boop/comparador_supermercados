@@ -5,8 +5,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Literal
 
-from nucleo.emparejar import ReglasEmparejamiento, categoria_excluida
-from nucleo.modelo import Articulo, ProductoLista
+from smart_shopping.domain.emparejar import ReglasEmparejamiento, categoria_excluida
+from smart_shopping.domain.modelo import Articulo, ProductoLista
 
 Nivel = Literal["verde", "ambar", "rojo", "sin_datos"]
 

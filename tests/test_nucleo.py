@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-RAIZ_NUCLEO = Path(__file__).resolve().parent.parent / "nucleo"
+RAIZ_NUCLEO = Path(__file__).resolve().parent.parent / "src" / "smart_shopping" / "domain"
 PROHIBIDOS = {"comparador", "sqlite3", "playwright", "pathlib", "jinja2", "markupsafe",
               "os", "subprocess", "urllib", "yaml", "tomllib", "webbrowser"}
 # `csv` se permite: solo interpreta texto ya leído (`csv.reader` sobre cadenas), sin tocar disco.
@@ -44,8 +44,8 @@ def test_el_nucleo_no_importa_infraestructura(modulo):
 def test_comparador_reexporta_el_nucleo():
     import comparador.formatos as viejo_formatos
     import comparador.modelo as viejo_modelo
-    import nucleo.formatos as formatos
-    import nucleo.modelo as modelo
+    import smart_shopping.domain.formatos as formatos
+    import smart_shopping.domain.modelo as modelo
 
     for nombre in ("Cantidad", "ProductoLista", "Articulo", "Ficha", "Unidad"):
         assert getattr(viejo_modelo, nombre) is getattr(modelo, nombre)
@@ -55,18 +55,18 @@ def test_comparador_reexporta_el_nucleo():
 
 
 def _producto(nombre, seccion="Verdura y fruta"):
-    from nucleo.modelo import Cantidad, ProductoLista
+    from smart_shopping.domain.modelo import Cantidad, ProductoLista
     return ProductoLista(1, nombre, Cantidad(1, "ud"), seccion, None, True, "")
 
 
 def _articulo(nombre, categoria=None):
-    from nucleo.modelo import Articulo
+    from smart_shopping.domain.modelo import Articulo
     return Articulo("t", "1", nombre, None, "", None, False, 1.0, None, False, None, None,
                     True, "", categoria, None, "2026-12-02")
 
 
 def test_emparejar_del_nucleo_usa_las_reglas_inyectadas_sin_yaml():
-    from nucleo.emparejar import candidatos, construir_reglas, puntuar, sinonimos_de_busqueda
+    from smart_shopping.domain.emparejar import candidatos, construir_reglas, puntuar, sinonimos_de_busqueda
 
     reglas = construir_reglas({
         "sinonimos": {"cuscus": ["cous cous"]},
@@ -85,7 +85,7 @@ def test_emparejar_del_nucleo_usa_las_reglas_inyectadas_sin_yaml():
 
 def test_reglas_vacias_son_validas_y_el_adaptador_coincide_con_el_nucleo():
     from comparador import emparejar as adaptador
-    from nucleo.emparejar import construir_reglas, puntuar
+    from smart_shopping.domain.emparejar import construir_reglas, puntuar
 
     assert construir_reglas(None).sinonimos == {}
     p, a = _producto("Tomate"), _articulo("Tomate pera")
@@ -101,14 +101,14 @@ def test_reglas_vacias_son_validas_y_el_adaptador_coincide_con_el_nucleo():
 def test_modulos_puros_reexportados(modulo, nombres):
     import importlib
     viejo = importlib.import_module(f"comparador.{modulo}")
-    nuevo = importlib.import_module(f"nucleo.{modulo}")
+    nuevo = importlib.import_module(f"smart_shopping.domain.{modulo}")
     for nombre in nombres:
         assert getattr(viejo, nombre) is getattr(nuevo, nombre)
 
 
 def test_cupones_y_vida_util_se_construyen_desde_datos_sin_disco():
-    from nucleo.costes import reglas_vida_desde_filas, vida_util_para
-    from nucleo.cupones import cupones_desde_texto
+    from smart_shopping.domain.costes import reglas_vida_desde_filas, vida_util_para
+    from smart_shopping.domain.cupones import cupones_desde_texto
 
     texto = ("tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas\n"
              "dia,Tomate,,porcentaje,20,,,,no,\n"
@@ -123,7 +123,7 @@ def test_cupones_y_vida_util_se_construyen_desde_datos_sin_disco():
 
 def test_costes_y_cupones_reexportados():
     import comparador.costes as vc, comparador.cupones as vq
-    import nucleo.costes as nc, nucleo.cupones as nq
+    import smart_shopping.domain.costes as nc, smart_shopping.domain.cupones as nq
     for n in ("Coste", "coste_semana", "cantidad_envase", "redondear", "vida_util_para",
               "ReglaVida", "CONTENEDORES", "normalizar_texto"):
         assert getattr(vc, n) is getattr(nc, n)
@@ -132,9 +132,9 @@ def test_costes_y_cupones_reexportados():
 
 
 def test_lista_y_valoracion_del_nucleo_sin_disco():
-    from nucleo.emparejar import construir_reglas
-    from nucleo.lista import pesos_desde_filas, productos_desde_filas
-    from nucleo.valorar import construir_reglas_valoracion, es_fresco, valorar
+    from smart_shopping.domain.emparejar import construir_reglas
+    from smart_shopping.domain.lista import pesos_desde_filas, productos_desde_filas
+    from smart_shopping.domain.valorar import construir_reglas_valoracion, es_fresco, valorar
 
     pesos = pesos_desde_filas([{"producto": "Tomate", "gramos": "150"}])
     avisos = []
@@ -159,7 +159,7 @@ def test_lista_y_valoracion_del_nucleo_sin_disco():
 
 def test_cestas_lista_y_valorar_reexportados():
     import comparador.cestas as vc, comparador.lista as vl, comparador.salud.valorar as vv
-    import nucleo.cestas as nc, nucleo.lista as nl, nucleo.valorar as nv
+    import smart_shopping.domain.cestas as nc, smart_shopping.domain.lista as nl, smart_shopping.domain.valorar as nv
     for n in ("Cesta", "Cestas", "Opcion", "Transformacion", "construir_cestas", "elegir_linea"):
         assert getattr(vc, n) is getattr(nc, n)
     for n in ("interpretar_cantidad", "marcar_en_casa"):

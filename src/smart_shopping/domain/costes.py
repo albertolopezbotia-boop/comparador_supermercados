@@ -6,9 +6,9 @@ import unicodedata
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
-from nucleo.cupones import Cupon
-from nucleo.modelo import Articulo, Cantidad
-from nucleo.ofertas import Oferta, parsear_oferta
+from smart_shopping.domain.cupones import Cupon
+from smart_shopping.domain.modelo import Articulo, Cantidad
+from smart_shopping.domain.ofertas import Oferta, parsear_oferta
 
 _PIEZAS = [
     re.compile(r"(\d+)\s*x\s*\d"),

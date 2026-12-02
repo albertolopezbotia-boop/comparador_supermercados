@@ -4,8 +4,8 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import replace
 
-from nucleo.costes import CONTENEDORES
-from nucleo.modelo import Cantidad, ProductoLista
+from smart_shopping.domain.costes import CONTENEDORES
+from smart_shopping.domain.modelo import Cantidad, ProductoLista
 
 _PESO_VOLUMEN = {"g": ("g", 1), "kg": ("g", 1000), "ml": ("ml", 1), "l": ("ml", 1000)}
 _PIEZAS = {"ud", "pieza", "cabeza", "manojo"}

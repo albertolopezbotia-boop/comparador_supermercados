@@ -1,10 +1,10 @@
-"""Adaptador de costes: lee `vida_util.csv`; la lógica vive en `nucleo.costes`."""
+"""Adaptador de costes: lee `vida_util.csv`; la lógica vive en `smart_shopping.domain.costes`."""
 
 import csv
 from pathlib import Path
 
-from nucleo.costes import *  # noqa: F401,F403
-from nucleo.costes import ReglaVida, normalizar_texto, reglas_vida_desde_filas  # noqa: F401
+from smart_shopping.domain.costes import *  # noqa: F401,F403
+from smart_shopping.domain.costes import ReglaVida, normalizar_texto, reglas_vida_desde_filas  # noqa: F401
 
 
 def cargar_vida_util(ruta: Path) -> list[ReglaVida]:

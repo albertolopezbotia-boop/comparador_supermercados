@@ -1,4 +1,4 @@
-"""Adaptador de cestas: lee `recetas.yaml` y `transformaciones.csv`; la lógica vive en `nucleo.cestas`."""
+"""Adaptador de cestas: lee `recetas.yaml` y `transformaciones.csv`; la lógica vive en `smart_shopping.domain.cestas`."""
 
 import csv
 from pathlib import Path
@@ -6,9 +6,9 @@ from pathlib import Path
 import yaml
 
 from comparador import emparejar as _emparejar
-from nucleo import cestas as _nucleo
-from nucleo.cestas import *  # noqa: F401,F403
-from nucleo.cestas import Transformacion
+from smart_shopping.domain import cestas as _nucleo
+from smart_shopping.domain.cestas import *  # noqa: F401,F403
+from smart_shopping.domain.cestas import Transformacion
 
 
 def cargar_recetas(ruta: Path) -> dict[str, dict]:

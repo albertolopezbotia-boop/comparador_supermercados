@@ -186,3 +186,9 @@ Todos los módulos pasan el guardián de `tests/test_nucleo.py` (ver abajo).
 - Los adaptadores reexportan con `import *`; conviene sustituirlo por listas explícitas cuando se migren los imports del prototipo a `nucleo`.
 - El prototipo instalado en modo editable no expone `nucleo` fuera de la raíz del repositorio (los tests y `python -m comparador` desde la raíz funcionan); tras añadir `nucleo*` a `pyproject.toml` hay que reinstalar con `pip install -e .`.
 - No existen aún en el núcleo escalado de recetas, consolidación de ingredientes, `ProductMatch` con confianza ni coste de desplazamiento (ver sección 1).
+
+## 6. Decisión de estructura y nombre del paquete (respuesta de arquitectura, decisión pendiente nº1)
+
+- El dominio vive ahora en `src/smart_shopping/domain/` (paquetes `smart_shopping` y `smart_shopping.domain`), con layout `src`. `pyproject.toml` usa `packages.find` con `where = [".", "src"]` e `include = ["comparador*", "smart_shopping*"]`: el prototipo `comparador` sigue instalándose desde la raíz y el dominio desde `src`.
+- El paquete `nucleo` se **elimina** (sin alias): se han actualizado todos los imports del prototipo y de los tests a `smart_shopping.domain`. Tras el cambio hay que ejecutar `pip install -e .`.
+- Los adaptadores de `comparador/` siguen reexportando el dominio para no tocar el resto del prototipo.

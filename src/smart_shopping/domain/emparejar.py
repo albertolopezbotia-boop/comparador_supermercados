@@ -11,8 +11,8 @@ from dataclasses import dataclass, field
 
 from rapidfuzz import fuzz
 
-from nucleo.formatos import precio_base
-from nucleo.modelo import Articulo, ProductoLista
+from smart_shopping.domain.formatos import precio_base
+from smart_shopping.domain.modelo import Articulo, ProductoLista
 
 _DEFECTOS = {
     "umbral": 60.0,

@@ -1,13 +1,13 @@
-"""Adaptador de la valoración: lee `penalizaciones.yaml`; la lógica vive en `nucleo.valorar`."""
+"""Adaptador de la valoración: lee `penalizaciones.yaml`; la lógica vive en `smart_shopping.domain.valorar`."""
 
 from pathlib import Path
 
 import yaml
 
 from comparador import emparejar as _emparejar
-from nucleo import valorar as _nucleo
-from nucleo.valorar import *  # noqa: F401,F403
-from nucleo.valorar import Reglas, construir_reglas_valoracion
+from smart_shopping.domain import valorar as _nucleo
+from smart_shopping.domain.valorar import *  # noqa: F401,F403
+from smart_shopping.domain.valorar import Reglas, construir_reglas_valoracion
 
 RUTA_DEFECTO = Path(__file__).resolve().parent.parent.parent / "config" / "penalizaciones.yaml"
 _reglas_defecto: Reglas | None = None

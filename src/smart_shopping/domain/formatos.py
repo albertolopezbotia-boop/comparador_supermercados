@@ -2,7 +2,7 @@
 
 import re
 
-from nucleo.modelo import Cantidad
+from smart_shopping.domain.modelo import Cantidad
 
 _NUM_TXT = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
 _NUM = rf"({_NUM_TXT})"

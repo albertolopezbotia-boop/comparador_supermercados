@@ -10,12 +10,12 @@ from pathlib import Path
 
 import yaml
 
-from nucleo.cestas import Opcion, construir_cestas
-from nucleo.costes import coste_semana, reglas_vida_desde_filas, vida_util_para
-from nucleo.emparejar import candidatos, construir_reglas
-from nucleo.lista import pesos_desde_filas
-from nucleo.modelo import Articulo, Cantidad, ProductoLista
-from nucleo.valorar import Valoracion
+from smart_shopping.domain.cestas import Opcion, construir_cestas
+from smart_shopping.domain.costes import coste_semana, reglas_vida_desde_filas, vida_util_para
+from smart_shopping.domain.emparejar import candidatos, construir_reglas
+from smart_shopping.domain.lista import pesos_desde_filas
+from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista
+from smart_shopping.domain.valorar import Valoracion
 
 RAIZ = Path(__file__).resolve().parent.parent
 FIX = Path(__file__).parent / "fixtures" / "nucleo"

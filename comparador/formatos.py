@@ -1,6 +1,6 @@
-"""Reexportación: la lógica de formatos vive ahora en `nucleo.formatos`."""
+"""Reexportación: la lógica de formatos vive ahora en `smart_shopping.domain.formatos`."""
 
-from nucleo.formatos import (
+from smart_shopping.domain.formatos import (
     interpretar_contenido,
     interpretar_formato,
     interpretar_precio,

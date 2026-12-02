@@ -8,7 +8,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import generar_lista_referencia as g  # noqa: E402
-from nucleo.modelo import Articulo, Cantidad, ProductoLista  # noqa: E402
+from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista  # noqa: E402
 
 
 def _art(tienda, id_, nombre, precio, disponible=True):

@@ -6,11 +6,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from nucleo.costes import Coste, cantidad_envase, coste_semana, normalizar_texto, redondear
-from nucleo.cupones import Cupon
-from nucleo.emparejar import ReglasEmparejamiento, candidatos
-from nucleo.modelo import Articulo, Cantidad, ProductoLista
-from nucleo.valorar import Valoracion
+from smart_shopping.domain.costes import Coste, cantidad_envase, coste_semana, normalizar_texto, redondear
+from smart_shopping.domain.cupones import Cupon
+from smart_shopping.domain.emparejar import ReglasEmparejamiento, candidatos
+from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista
+from smart_shopping.domain.valorar import Valoracion
 
 Modo = Literal["barata", "saludable"]
 MODOS: tuple[Modo, ...] = ("barata", "saludable")

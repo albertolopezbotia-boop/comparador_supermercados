@@ -1,5 +1,5 @@
-"""Reexportación: el modelo vive ahora en `nucleo.modelo`."""
+"""Reexportación: el modelo vive ahora en `smart_shopping.domain.modelo`."""
 
-from nucleo.modelo import Articulo, Cantidad, Ficha, ProductoLista, Unidad
+from smart_shopping.domain.modelo import Articulo, Cantidad, Ficha, ProductoLista, Unidad
 
 __all__ = ["Articulo", "Cantidad", "Ficha", "ProductoLista", "Unidad"]

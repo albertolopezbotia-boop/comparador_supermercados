@@ -1,3 +1,3 @@
-"""Reexportación: la lógica vive ahora en `nucleo.ofertas`."""
+"""Reexportación: la lógica vive ahora en `smart_shopping.domain.ofertas`."""
 
-from nucleo.ofertas import *  # noqa: F401,F403
+from smart_shopping.domain.ofertas import *  # noqa: F401,F403

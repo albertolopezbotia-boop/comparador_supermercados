@@ -1,6 +1,6 @@
 """Adaptador del emparejamiento: carga `config/sinonimos.yaml` y llama al núcleo.
 
-La lógica vive en `nucleo.emparejar`, que recibe las reglas ya cargadas. Este módulo
+La lógica vive en `smart_shopping.domain.emparejar`, que recibe las reglas ya cargadas. Este módulo
 conserva la API de siempre (sin parámetro de reglas) con la configuración en caché.
 """
 
@@ -9,9 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from nucleo import emparejar as _nucleo
-from nucleo.emparejar import ReglasEmparejamiento, construir_reglas, normalizar
-from nucleo.modelo import Articulo, ProductoLista
+from smart_shopping.domain import emparejar as _nucleo
+from smart_shopping.domain.emparejar import ReglasEmparejamiento, construir_reglas, normalizar
+from smart_shopping.domain.modelo import Articulo, ProductoLista
 
 RUTA_SINONIMOS = Path(__file__).resolve().parent.parent / "config" / "sinonimos.yaml"
 
