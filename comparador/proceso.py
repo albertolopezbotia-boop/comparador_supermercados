@@ -240,9 +240,10 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
                            if costes else set())
             else:
                 con_red = set(range(min(fichas_por_producto, len(costes))))
-            for n, ((a, _, _), coste) in enumerate(zip(elegidos, costes)):
+            for n, ((a, _, dudoso), coste) in enumerate(zip(elegidos, costes)):
                 opciones.append(Opcion(p.id, t.nombre, a, "normal", coste,
-                                       valorador.valorar(a, p, red=n in con_red)))
+                                       valorador.valorar(a, p, red=n in con_red),
+                                       revisar_emparejado=dudoso))
         opciones += opciones_alternativas(
             p, por_termino, recetas, transformaciones, pesos, vida,
             valorar_articulo=lambda a, p=p: valorador.valorar(a, p))

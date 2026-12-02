@@ -173,11 +173,12 @@ def _variantes(producto: str) -> list[tuple[list[str], bool, list[str]]]:
         # los que siguen sueltos («merluza o dorada») valen, pero para revisar
         largas = [t for t in partes if len(t.split()) > 1]
         cabeza = largas[0].split()[0] if largas else ""
+        adjetivos = _adjetivos_variedad()
         variantes = []
         for t in partes:
             if len(t.split()) > 1:
                 variantes.append((t, False))
-            elif cabeza:
+            elif cabeza and partes[0] != t and _formas(t) & adjetivos:  # «rojo o verde»
                 variantes.append((f"{cabeza} {t}", False))
             else:
                 variantes.append((t, True))

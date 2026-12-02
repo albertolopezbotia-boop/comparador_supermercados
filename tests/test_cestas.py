@@ -200,9 +200,12 @@ def test_casera_ignora_ingredientes_que_no_casan():
     assert [o.tienda for o in ops] == ["dia"]
 
 
-def op_rev(pid, tienda, importe, revisar, nombre="X"):
+def op_rev(pid, tienda, importe, revisar, nombre="X", solo_coste=False):
+    """`revisar`: el emparejado necesitó revisión (y la página lo marca); `solo_coste`: la
+    incertidumbre es solo del coste («1 unidad = 1 envase»)."""
     return Opcion(pid, tienda, art(tienda, nombre), "normal",
-                  Coste(1, importe, None, None, None, revisar), val(None), None)
+                  Coste(1, importe, None, None, None, revisar or solo_coste), val(None), None,
+                  revisar_emparejado=revisar)
 
 
 def test_la_cesta_prefiere_la_opcion_sin_revisar_aunque_sea_mas_cara():
@@ -242,3 +245,25 @@ def test_combinada_sin_ninguna_limpia_compiten_las_de_revisar():
     p = prod(1, "Judía verde")
     opciones = [op_rev(1, "dia", 1.0, True, "dia congelada"), op_rev(1, "condis", 2.0, True, "otra")]
     assert construir_cestas([p], opciones).combinada["barata"].lineas[0].articulo.nombre == "dia congelada"
+
+
+def test_revisar_solo_por_coste_no_pierde_contra_una_opcion_limpia_mas_cara():
+    # casos reales de la caché del 01/12/2026
+    casos = [("Puerro", "Puerro unidad", 0.89, "Puerros 500 g", 7.17),
+             ("Berenjena", "Berenjena unidad", 0.79, "Berenjena", 1.88),
+             ("Cebolla", "Cebolla tierna unidad", 0.79, "Cebolla malla", 1.59)]
+    for nombre, barata, pb, cara, pc in casos:
+        opciones = [op_rev(1, "dia", pb, False, barata, solo_coste=True),
+                    op_rev(1, "dia", pc, False, cara)]
+        c = construir_cestas([prod(1, nombre)], opciones)
+        for modo in ("barata", "saludable"):
+            assert c.por_tienda["dia"][modo].lineas[0].articulo.nombre == barata
+            assert c.combinada[modo].lineas[0].articulo.nombre == barata
+        assert c.por_tienda["dia"]["barata"].lineas[0].coste.revisar  # la página lo sigue marcando
+
+
+def test_platano_de_canarias_a_70_pierde_contra_un_platano_limpio():
+    opciones = [op_rev(1, "lidl", 1.0, True, "Plátano de Canarias"),
+                op_rev(1, "lidl", 3.0, False, "Plátano")]
+    c = construir_cestas([prod(1, "Plátano")], opciones)
+    assert c.por_tienda["lidl"]["barata"].lineas[0].articulo.nombre == "Plátano"

@@ -31,6 +31,7 @@ class Opcion:
     preparacion: str | None = None
     importe_por_lote: float | None = None  # solo caseras: coste exacto de un lote de receta
     rendimiento: float | None = None  # solo caseras: unidades que salen de un lote
+    revisar_emparejado: bool = False  # el emparejado no fue exacto (puntuación < 100 o sinónimo)
 
 
 @dataclass
@@ -199,11 +200,12 @@ def _clave(modo: Modo, o: Opcion) -> tuple:
 
 
 def _sin_revisar_si_hay_otra(opciones: list[Opcion] | None) -> list[Opcion] | None:
-    """Si alguna opción no necesita revisión (de esta tienda o, en la combinada, de cualquiera),
-    solo compiten esas; las de revisar (p. ej. verdura congelada) compiten si no hay otra."""
+    """Si alguna opción tiene el emparejado exacto (de esta tienda o, en la combinada, de
+    cualquiera), solo compiten esas; las de emparejado dudoso (p. ej. verdura congelada)
+    compiten si no hay otra. La incertidumbre solo del coste («1 unidad = 1 envase») no cuenta."""
     if not opciones:
         return opciones
-    return [o for o in opciones if not o.coste.revisar] or opciones
+    return [o for o in opciones if not o.revisar_emparejado] or opciones
 
 
 def _cesta(productos: list[ProductoLista], por_producto: dict[int, list[Opcion]],

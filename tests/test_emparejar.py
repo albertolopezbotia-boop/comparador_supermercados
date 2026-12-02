@@ -601,3 +601,17 @@ def test_a_o_b_de_palabras_sueltas_sigue_valiendo_pero_para_revisar():
 ])
 def test_dos_ingredientes_unidos_con_y_no_son_variantes_de_color(producto, articulo):
     assert candidatos(_producto(producto), [_articulo(articulo)]) == []
+
+
+def test_a_o_b_nombre_suelto_en_primer_lugar_no_hereda_el_nucleo():
+    p = _producto("Pollo o pavo entero", "Carne, pescado y huevos")
+    pollo = _articulo("Pollo campero 1,5 kg", categoria="Carne de pollo")
+    pavo = _articulo("Pavo entero 3 kg", categoria="Carne de pavo")
+    res = {a: r for a, _, r in candidatos(p, [pollo, pavo])}
+    assert pollo in res and res[pollo] is True  # «pollo» queda como alternativa suelta
+    assert pavo in res
+
+
+def test_a_o_b_adjetivo_de_color_en_segundo_lugar_sigue_heredando():
+    p = _producto("Pimiento rojo o verde", "Verdura y fruta")
+    assert candidatos(p, [_articulo("Aceitunas verdes 300 g", categoria="Aceitunas")]) == []
