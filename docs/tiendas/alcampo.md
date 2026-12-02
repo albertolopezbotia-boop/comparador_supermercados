@@ -23,3 +23,11 @@ Plataforma tipo Ocado («compraonline»). Endpoints vistos en la portada, todos 
 `webproductpagews/v5/product-pages`, `webproductpagews/v6/products`,
 `ecomdeliverydestinations/v4/delivery-addresses/<id>`. Pendiente de confirmar el JSON de resultados
 y si las ofertas de tarjeta Club se ven sin sesión.
+
+## Segunda prueba (02/12/2026, 16:30), con verificación hecha por Alberto
+
+- Tras resolver Alberto la verificación en la ventana del comparador, «tomate» y «yogur natural» devolvieron precios en el HTML de la búsqueda (nombre, formato, €/kg y precio).
+- A los 2 minutos y medio, la repetición volvió a mostrar «Confirme que es humano» en la primera búsqueda. Se paró sin intentar saltarla.
+- La ubicación siguió en 28029 (Madrid); el mapa no guardó 08830.
+- Sin sesión no se ven abonos de tarjeta Club; solo el cupón de primera compra online.
+- Conclusión: no es viable como tienda automática (unas 70 búsquedas por ejecución). Los abonos y el saldo Club se introducen a mano.
