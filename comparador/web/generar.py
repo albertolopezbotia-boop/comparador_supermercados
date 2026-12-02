@@ -117,7 +117,9 @@ def partes_articulo(nombre: str, marca: str | None, formato: str | None) -> tupl
     («Brócoli 500 g»). Espejo de `partesArticulo` en edicion.js."""
     nombre = (nombre or "").strip()
     formato = (formato or "").strip()
-    if formato and nombre.lower().endswith(formato.lower()):
+    n = len(formato)
+    if (formato and nombre.lower().endswith(formato.lower())
+            and (len(nombre) == n or not nombre[-n - 1].isalnum())):
         nombre = nombre[: len(nombre) - len(formato)].rstrip(" ,-·") or nombre
     titulo = " ".join(p for p in (nombre, marca) if p)
     ya = formato and formato.lower() in titulo.lower()

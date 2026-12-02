@@ -210,7 +210,9 @@
   // Título y detalle del artículo sin repetir el formato (espejo de partes_articulo en generar.py).
   function partesArticulo(o){
     var nombre=(o.nombre||'').trim(),formato=(o.formato||'').trim();
-    if(formato&&nombre.toLowerCase().slice(-formato.length)===formato.toLowerCase()){
+    var n=formato.length;
+    if(formato&&nombre.toLowerCase().slice(-n)===formato.toLowerCase()&&
+       (nombre.length===n||!/[\p{L}\p{N}]/u.test(nombre.charAt(nombre.length-n-1)))){
       nombre=nombre.slice(0,nombre.length-formato.length).replace(/[ ,\-·]+$/,'')||(o.nombre||'').trim();
     }
     var titulo=[nombre,o.marca].filter(Boolean).join(' ');

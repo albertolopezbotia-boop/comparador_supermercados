@@ -143,6 +143,26 @@ def test_nombre_del_articulo_sin_duplicar_el_formato():
     assert partes_articulo("500 g", None, "500 g") == ("500 g", "500 g")
 
 
+@pytest.mark.parametrize("nombre,formato,titulo", [
+    ("Arroz 11 kg", "1 kg", "Arroz 11 kg"),
+    ("Nueces 25 g", "5 g", "Nueces 25 g"),
+    ("Brócoli 500 g", "500 g", "Brócoli"),
+])
+def test_recorte_del_formato_igual_en_python_y_js(tmp_path, navegador_pagina, nombre, formato, titulo):
+    from comparador.web.generar import partes_articulo
+    assert partes_articulo(nombre, None, formato)[0] == titulo
+    inf = informe_ejemplo()
+    o = inf.cestas.por_tienda["dia"]["barata"].lineas[0]
+    o.articulo = replace(o.articulo, nombre=nombre, marca=None, formato=formato)
+    ruta = generar_pagina(inf, tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    page = _abrir(navegador_pagina, ruta, "lista")
+    page.click(f'#lista [data-cesta="dia:barata"] li[data-producto="{o.producto_id}"] [data-accion="mas"]')
+    page.click('.tabbar a[data-v="portienda"]')  # repintado por el JS
+    li = _tp(page).locator(f'li[data-tp-producto="{o.producto_id}"]')
+    assert li.locator(".art").inner_text() == titulo
+    assert page.errores == []
+
+
 def _con_brocoli(tmp_path):
     inf = informe_ejemplo()
     o = inf.cestas.por_tienda["dia"]["barata"].lineas[0]
