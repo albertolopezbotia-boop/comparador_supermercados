@@ -34,21 +34,20 @@ Subconjunto del dominio y lo personal (`tests/test_nucleo.py`, `test_cantidad_un
 
 ## 2. DEV-01 a DEV-10
 
-**Correspondencia inferida.** De su respuesta solo conocemos con certeza DEV-03, 04, 05, 06, 07, 08 y 10. Los
-códigos **DEV-01 (estructura del paquete), DEV-02 (lectores como prototipo y referencia) y DEV-09 (alcance del
-Hito 2) están inferidos por nosotros; usted debe confirmarlos** (decisión 4 de la sección 10).
+Los códigos siguen la tabla de la sección 7 de su respuesta: DEV-01 «revisar observaciones del Hito 1»,
+DEV-02 «consolidar la estructura del paquete de dominio» y DEV-09 «preparar el alcance del Hito 2».
 
 | Código | Acción | Estado | Módulos y pruebas afectados | Evidencia | Pendiente y riesgos |
 |---|---|---|---|---|---|
-| DEV-01 (inferido) | Estructura `src/smart_shopping/domain` | Resuelta | `src/smart_shopping/domain/*` (12 módulos, incluidos `texto.py` y `unidades.py`), `pyproject.toml` (`where = [".", "src"]`), imports de `comparador/` y tests | `6573793`; suite 1201 passed; `docs/hito1/inventario.md` sección 6 | Hay que ejecutar `pip install -e .` en cada entorno. Los adaptadores `comparador/` siguen con `import *`. |
-| DEV-02 (inferido) | Lectores Playwright como prototipo y referencia, no adaptadores de producción | Resuelta como decisión; sin código nuevo | `comparador/tiendas/*` sin tocar; `docs/poc/lista_referencia.csv` | Este anexo y `docs/poc/README.md` (oráculo de la PoC); tests de tiendas siguen en verde | Los lectores quedan como oráculo; si el Hito 0 da No-Go habrá que reconsiderar. No hay `GroceryProvider` todavía (sección 5, Hito 2). |
+| DEV-01 | Revisar las observaciones del Hito 1 (3.1 a 3.8) | Resuelta | Todas las de esta tabla; detalle por observación en la sección 3 | Sección 3 de este anexo; commits `6573793` a `26855ad`; suite 1201 passed | Quedan pendientes de su decisión la 3.6 en el prototipo (decisión 1) y la verificación de 3.11 a 3.13 (decisión 4). |
+| DEV-02 | Consolidar la estructura del paquete de dominio en `src/smart_shopping/domain` | Resuelta | `src/smart_shopping/domain/*` (12 módulos, incluidos `texto.py` y `unidades.py`), `pyproject.toml` (`where = [".", "src"]`), imports de `comparador/` y tests | `6573793`; suite 1201 passed; `docs/hito1/inventario.md` sección 6 | Hay que ejecutar `pip install -e .` en cada entorno. Los adaptadores `comparador/` siguen con `import *`. |
 | DEV-03 | Guardián de independencia | Resuelta | `tests/test_nucleo.py` (40 casos) | `8a96f13`, `f1fc703`; `test_nucleo.py`: 40 passed | El guardián es estático (`ast`) más una ejecución con `python -I`; no detecta imports dinámicos. Riesgo bajo. |
 | DEV-04 | Normalización y pruebas (3.4, 3.6) | Resuelta parcialmente | `domain/texto.py`, `domain/unidades.py`; `tests/test_normalizadores.py` (61), `tests/test_cantidad_unidades.py` (77) | `f445008`, `7ea9673`; `docs/hito1/normalizadores.md`, `magnitudes_incompatibles.md` | Pendiente de su aprobación: que `cantidad_envase` lance `MagnitudIncompatible` en lugar de devolver `None` y marcar `revisar` (decisión 1). `convertir()` no se usa aún. |
 | DEV-05 | Instalación limpia con evidencia y script | Resuelta con limitación | `scripts/verificar_instalacion.py`; `docs/hito1/evidencia_instalacion.md` | `60e24b4`; wheel y sdist construidos, 13 módulos importados, 228 tests pasan en un venv aislado | `test_emparejar.py` y `test_lista.py` dependen de `config/` y de rutas del repo (185 fallos fuera del repo): el wheel no empaqueta `config/` (decisión 3). |
-| DEV-06 | Versión de Python (3.7), sin fijar | Resuelta como propuesta | `docs/hito1/propuesta_python.md`; `pyproject.toml` sin cambios (`>=3.14`) | `26855ad`; solo 3.14.7 instalada en el equipo | 3.11, 3.12 y 3.13 sin verificar. Sin lockfile. Decisión 5. |
+| DEV-06 | Versión de Python (3.7), sin fijar | Resuelta como propuesta | `docs/hito1/propuesta_python.md`; `pyproject.toml` sin cambios (`>=3.14`) | `26855ad`; solo 3.14.7 instalada en el equipo | 3.11, 3.12 y 3.13 sin verificar. Sin lockfile. Decisión 4. |
 | DEV-07 | Cupones personales aislados (3.3, 3.5) | Resuelta | `smart_shopping/personal/cupones.py`; `domain/costes.py`, `domain/cestas.py`; `tests/test_cupones.py` (27), `test_costes_cupones.py` (15), `test_cestas_cupones.py` (6) | `f1fc703`; los 48 casos pasan; guardián `test_el_dominio_no_importa_lo_personal` | Deuda de transición (sección 8): campos `cupon*` en `Coste`, helpers privados compartidos (`_eur`, `_num`, `_semanas`). |
 | DEV-08 | Matriz de cumplimiento de la sección 5 | Resuelta (este anexo) | Ninguno | Sección 5 de este anexo, contrastada con el código | La matriz es de nuestro análisis; usted debe contrastarla. |
-| DEV-09 (inferido) | Alcance del Hito 2 | Pendiente (depende del Hito 0) | Ninguno | Sección 7 de este anexo | Condicionado a la elección de proveedor. |
+| DEV-09 | Preparar el alcance del Hito 2 | Resuelta (alcance preparado); la ejecución depende del Hito 0 | Ninguno | Sección 7 de este anexo | El adaptador real queda condicionado a la elección de proveedor. |
 | DEV-10 | Plan actualizado | Resuelta (este anexo) | Ninguno | Sección 8 de este anexo | Las estimaciones son orientativas. |
 
 ## 3. Observaciones 3.1 a 3.8
@@ -146,7 +145,7 @@ Tamaños: S = 1 día o menos, M = 2-4 días, L = 5 días o más. Estimaciones or
 | Entregable | Depende de | Tamaño | Riesgo |
 |---|---|---|---|
 | Hito 0: cuentas, POC-02 a POC-06, informe y Go/No-Go por proveedor | Credenciales y límite de gasto (decisión del informe, punto 7) | M | Cobertura, licencias, cuotas |
-| Contrato `GroceryProvider` y DTO | Decisión 4; puede ir antes del Hito 0 | M | Contrato demasiado ajustado a un proveedor |
+| Contrato `GroceryProvider` y DTO | Ninguna; puede ir antes del Hito 0 | M | Contrato demasiado ajustado a un proveedor |
 | Proveedor falso y pruebas de contrato | Contrato | S | Bajo |
 | Adaptador del proveedor elegido | Go del Hito 0 | M a L | Depende de la API |
 | Separar `Articulo` en producto y observación | Contrato y DTO | M | Rompe adaptadores y tests |
@@ -195,11 +194,9 @@ de las peticiones 3.1 a 3.8. **Usted debe contrastarlos con su sección 8.**
 3. **`config/`: empaquetar o dejar en el prototipo.** **Recomendación: dejarla en el prototipo** y convertir `emparejar`
    y `lista` en funciones que reciben la configuración como datos; si no, el dominio instalable no es verificable
    al completo.
-4. **Confirmar la correspondencia DEV-01 (estructura), DEV-02 (lectores) y DEV-09 (alcance del Hito 2).**
-   Recomendación: confirmarla o corregirla; no afecta al código.
-5. **Python.** Tras instalar 3.11, 3.12 y 3.13 y pasar el script, ¿fijar mínima 3.11 y recomendada la que usted
+4. **Python.** Tras instalar 3.11, 3.12 y 3.13 y pasar el script, ¿fijar mínima 3.11 y recomendada la que usted
    elija? **Recomendación:** bajar `requires-python` a `>=3.11` solo si todas pasan; mientras tanto, 3.14.
-6. **Separar `Articulo` en producto y observación de precio** en el Hito 2. **Recomendación: sí**, antes del
+5. **Separar `Articulo` en producto y observación de precio** en el Hito 2. **Recomendación: sí**, antes del
    adaptador real, para cumplir la trazabilidad.
-7. **Credenciales y límite de gasto para el Hito 0** (punto 7 del informe, sin resolver). **Recomendación:** cuentas
+6. **Credenciales y límite de gasto para el Hito 0** (punto 7 del informe, sin resolver). **Recomendación:** cuentas
    gratuitas y límite explícito por proveedor.
