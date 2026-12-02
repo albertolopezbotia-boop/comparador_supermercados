@@ -31,6 +31,7 @@
   {% for t in c.tiendas %}
   <div class="tienda" data-tienda="{{ t.tienda }}">
     <h2>{{ t.tienda|tienda }}</h2>
+    {% for v in t.vales %}<p class="vale" data-vale="{{ v.importe }}">Vale −{{ v.importe|euros }} <small>({{ v.texto }})</small></p>{% endfor %}
     <p class="tot">En el carro <b data-en-carro>{{ 0|euros }}</b> &middot; Pendiente <b data-pendiente>{{ t.total|euros }}</b></p>
     {% for s in t.secciones %}
     <h3>{{ s.nombre }}</h3>

@@ -14,6 +14,7 @@
   {{ alertas(x) }}
   {% if x.antiguo %}<span class="viejo">&#9201; Precio antiguo ({{ x.antiguo }})</span>{% endif %}
   {% if o.coste.revisar %}<span class="viejo">&#9888; Revisar</span>{% endif %}
+  {% if o.coste.cupon %}<span class="etq of">manual</span> <span class="f">cupón manual: {{ o.coste.cupon }}</span>{% endif %}
   {{ valoracion(x.val) }}
 </div>
 {% endmacro %}
@@ -56,6 +57,17 @@
     {% if revisar %}<p><b>&#9888; Para revisar ({{ revisar|length }}):</b> {{ revisar|unique|join(', ') }}.</p>{% endif %}
     {% for a in avisos %}<p>{{ a }}</p>{% endfor %}
   </div>
+
+  {% if cupones %}
+  <div class="cupones" id="cupones-manuales">
+    <h3>Cupones manuales</h3>
+    <ul>
+      {% for c in cupones %}
+      <li><span class="etq {{ 'of' if c.aplicado else 'rev' if not c.info else 'neu' }}">{% if c.aplicado %}Aplicado{% elif c.info %}Solo información: {{ c.motivo }}{% else %}No aplicado: {{ c.motivo }}{% endif %}</span> {{ c.descripcion }}{% if c.articulos %}<br><small>{{ c.articulos|join(', ') }}{% if c.mas %} y {{ c.mas }} más{% endif %}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
 
   <div class="seg cestas" role="group" aria-label="Elegir tiendas de la cesta">
     {% for e in elegibles %}<button type="button" data-clave="{{ e.clave }}" aria-pressed="{{ 'true' if e.clave == elegida_clave else 'false' }}"><b>{{ e.titulo }}</b></button>{% endfor %}
@@ -150,6 +162,7 @@
       <ul>
         {% for x in t.mas %}{% set o = x.o %}{% set a = o.articulo %}
         <li data-opcion="{{ x.id }}"><div class="l1"><span><b>{{ o.tienda|tienda }}</b> &middot; {{ a.nombre }}{% if a.formato %} {{ a.formato }}{% endif %} &times; {{ o.coste.envases }}</span><span class="pp nowrap">{{ o.coste.importe|euros }}</span></div>
+          {% if o.coste.cupon %}<p><span class="etq of">manual</span> cupón manual: {{ o.coste.cupon }}</p>{% endif %}
           <p>{% if x.info %}Solo informativa &middot; {% endif %}{% if (a|unidad_base) %}{{ a|unidad_base }} &middot; {% endif %}{% if x.info and a.precio_socio is not none %}Lidl Plus {{ (a.precio_socio * o.coste.envases)|euros }} (no se aplica) &middot; {% endif %}{% if x.antiguo %}Precio antiguo ({{ x.antiguo }}) &middot; {% endif %}{{ alertas(x) }} {{ valoracion(x.val) }}{% if x.val.clase == 'nod' %} Lidl no publica los ingredientes.{% endif %}
           {% set enlace = a.url|url_segura %}{% if enlace %} <a href="{{ enlace }}">Ver ficha</a>{% endif %}</p>
           {% if o.valoracion.motivos %}<p>{{ o.valoracion.motivos|join(' ') }}</p>{% endif %}</li>
@@ -177,9 +190,10 @@
       <div class="cab"><h3>{{ g.tienda|tienda }}</h3><span class="p nowrap">{{ g.total|euros }}</span></div>
       <ul class="chk">
         {% for ln in g.lineas %}
-        <li data-producto="{{ ln.pid }}" data-opcion="{{ ln.oid }}" data-envases="{{ ln.envases }}"><input type="checkbox" id="l{{ loop.index }}-{{ g.tienda }}-{{ v.key|replace(':', '-') }}"><label for="l{{ loop.index }}-{{ g.tienda }}-{{ v.key|replace(':', '-') }}">{{ ln.detalle }} × {{ ln.envases }} <small>({{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %})</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
+        <li data-producto="{{ ln.pid }}" data-opcion="{{ ln.oid }}" data-envases="{{ ln.envases }}"><input type="checkbox" id="l{{ loop.index }}-{{ g.tienda }}-{{ v.key|replace(':', '-') }}"><label for="l{{ loop.index }}-{{ g.tienda }}-{{ v.key|replace(':', '-') }}">{{ ln.detalle }} × {{ ln.envases }} <small>({{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %}{% if ln.cupon %}, cupón manual{% endif %})</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
         {% endfor %}
       </ul>
+      {% for v in g.vales %}<p class="vale" data-vale>Vale −{{ v.importe|euros }} <small>({{ v.texto }})</small></p>{% endfor %}
     </div>
     {% endfor %}
     </div>
@@ -228,7 +242,7 @@
     {% endif %}
     <p class="pill">{{ a.nombre }} &middot; {{ valoracion(f.val) }}</p>
     <div class="tri">
-      <div{% if f.dif is not none and f.dif <= 0 %} class="mejor"{% endif %}><span>Lidl normal</span><b class="nowrap">{{ f.opcion.coste.importe|euros }}</b><small>{{ (a|unidad_base) or 'Solo informativa' }}</small></div>
+      <div{% if f.dif is not none and f.dif <= 0 %} class="mejor"{% endif %}><span>Lidl normal</span><b class="nowrap">{{ f.opcion.coste.importe|euros }}</b><small>{{ (a|unidad_base) or 'Solo informativa' }}</small>{% if f.cupon %}<small>cupón manual: {{ f.cupon }}</small>{% endif %}</div>
       <div><span>Lidl Plus</span><b class="nowrap">{{ f.socio|euros if f.socio is not none else '—' }}</b><small>{{ 'no se aplica' if f.socio is not none else 'sin precio Plus' }}</small></div>
       <div{% if f.dif is not none and f.dif > 0 %} class="mejor"{% endif %}><span>Mejor {{ f.mejor.tienda|tienda if f.mejor else 'Dia/Condis' }}</span><b class="nowrap">{{ f.mejor.coste.importe|euros if f.mejor else '—' }}</b><small>{{ (f.mejor.articulo|unidad_base) if f.mejor else 'sin opción' }}</small></div>
     </div>
@@ -236,6 +250,9 @@
   </article>
   {% endfor %}
   {% else %}<p class="vacio">Sin ofertas de Lidl que casen con tu lista.</p>{% endif %}
+  {% for c in cupones if c.tienda == 'lidl' and c.info %}
+  <p class="nota">Cupón manual de Lidl, {{ c.motivo }}: {{ c.descripcion }}.</p>
+  {% endfor %}
 </section>
 
 </main>

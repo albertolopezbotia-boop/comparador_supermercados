@@ -117,7 +117,8 @@ def _linea(o: Opcion, nombres: dict[int, str], ids: dict[int, str]) -> dict:
     detalle = " ".join(p for p in (a.nombre, a.marca, a.formato) if p)
     return {"producto": nombres.get(o.producto_id, ""), "detalle": detalle,
             "envases": o.coste.envases, "importe": o.coste.importe,
-            "antiguo": None, "tipo": o.tipo, "pid": o.producto_id, "oid": ids[id(o)]}
+            "antiguo": None, "tipo": o.tipo, "pid": o.producto_id, "oid": ids[id(o)],
+            "cupon": o.coste.cupon is not None}
 
 
 def _fecha_antigua(o: Opcion, antiguos: set[tuple[str, str]]) -> str | None:
@@ -179,8 +180,11 @@ def _vista_cesta(informe: Informe, clave: str, titulo: str, modo: str, cesta: Ce
         linea = _linea(o, nombres, ids)
         linea["antiguo"] = _fecha_antigua(o, informe.articulos_antiguos)
         grupos.setdefault(o.tienda, []).append(linea)
-    tiendas = [{"tienda": t, "lineas": ls, "total": round(sum(x["importe"] for x in ls), 2)}
-               for t, ls in grupos.items()]
+    tiendas = []
+    for t, ls in grupos.items():
+        vales = [{"texto": texto, "importe": imp} for tv, texto, imp in cesta.vales if tv == t]
+        tiendas.append({"tienda": t, "lineas": ls, "vales": vales, "total": round(
+            sum(x["importe"] for x in ls) - sum(v["importe"] for v in vales), 2)})
     if modo == "saludable":
         dif = round(cesta.total - otra.total, 2)
         nota = (f"Son {euros(dif)} más que la más barata." if dif > 0
@@ -253,6 +257,7 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
         dif = round(o.coste.importe - mejor.coste.importe, 2) if mejor else None
         socio = o.articulo.precio_socio
         filas.append({"producto": nombres.get(o.producto_id, ""), "opcion": o, "mejor": mejor,
+                      "cupon": o.coste.cupon,
                       "dif": dif, "val": _val(o),
                       "socio": None if socio is None else round(socio * o.coste.envases, 2)})
     return filas
@@ -435,6 +440,23 @@ def _config(dir_config: Path) -> tuple[dict, list, list[str]]:
             leer(cargar_vida_util, "vida_util.csv", []), avisos)
 
 
+def _cupon_json(c) -> dict | None:
+    if c is None:
+        return None
+    return {"tipo": c.tipo, "valor": c.valor, "unidades": c.unidades, "pago": c.pago,
+            "minimo": c.minimo, "descripcion": c.descripcion}
+
+
+def _vales_json(informe: Informe) -> dict[str, list[dict]]:
+    """Vales de cesta vigentes por tienda con cesta (la edición los recalcula con el subtotal)."""
+    res: dict[str, list[dict]] = {}
+    for v in informe.cestas.vales:
+        if v.tienda in informe.cestas.por_tienda:
+            res.setdefault(v.tienda, []).append(
+                {"valor": v.valor, "minimo": v.minimo, "texto": v.descripcion})
+    return res
+
+
 def _opcion_json(o: Opcion, p: ProductoLista, ids: dict[int, str], informe: Informe,
                  pesos: dict, reglas_vida: list) -> dict:
     """Todo lo que el JS necesita para recalcular el coste de la opción con otra cantidad."""
@@ -448,6 +470,7 @@ def _opcion_json(o: Opcion, p: ProductoLista, ids: dict[int, str], informe: Info
         "oferta": asdict(oferta) if oferta else None,
         "vida_util_semanas": vida_util_para(p.seccion, a.categoria, a.nombre, reglas_vida),
         "valoracion": {"puntuacion": o.valoracion.puntuacion, "nivel": o.valoracion.nivel},
+        "cupon": _cupon_json(o.cupon), "cupon_aplicado": o.coste.cupon is not None,
         "preparacion": o.preparacion, "envases": o.coste.envases, "importe": o.coste.importe,
         "antiguo": _fecha_antigua(o, informe.articulos_antiguos),
         "solo_informativa": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda}
@@ -473,7 +496,7 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
         for p, o in _en_casa_en_cesta(informe, v["clave"], v["modo"]):
             cestas[v["key"]].append({"producto": p.id, "opcion": ids[id(o)], "en_casa": True})
     return {"fecha": informe.fecha[:10], "productos": productos, "cestas": cestas,
-            "tiendas_cesta": tiendas}
+            "tiendas_cesta": tiendas, "vales": _vales_json(informe)}
 
 
 def _avisos_con_coche(informe: Informe) -> list[str]:
@@ -487,6 +510,13 @@ def _bajadas_habituales(informe: Informe) -> list[str]:
     """«Tomate −12 % (Dia)» de las cinco bajadas de tus habituales que más ahorran."""
     return [f"{b.producto} −{num(round(abs(b.variacion_pct)))} % ({b.tienda.capitalize()})"
             for b in resumen_habituales(informe, 5)]
+
+
+def _cupones_vista(informe: Informe) -> list[dict]:
+    return [{"descripcion": e.cupon.descripcion, "aplicado": e.aplicado, "info": e.info,
+             "motivo": e.motivo, "articulos": e.articulos[:3],
+             "mas": max(0, len(e.articulos) - 3), "tienda": e.cupon.tienda}
+            for e in informe.cupones]
 
 
 def _antiguos_por_tienda(informe: Informe) -> dict[str, int]:
@@ -525,6 +555,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "lidl": _lidl(informe, nombres), "modos_es": MODOS_ES,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
+        "cupones": _cupones_vista(informe),
         "antiguos": _antiguos_por_tienda(informe), "n_bajadas": len(resumen_habituales(informe)),
         "bajadas_habituales": _bajadas_habituales(informe),
         "avisos": list(informe.avisos) + avisos_config + _avisos_con_coche(informe),

@@ -40,7 +40,7 @@ def generar_lista_movil(informe: Informe, ruta: Path,
     elegida = _clave_elegida(elegibles, vistas, cesta_lista)
     cestas = []
     for v in vistas:
-        tiendas = [{"tienda": t["tienda"], "total": t["total"],
+        tiendas = [{"tienda": t["tienda"], "total": t["total"], "vales": t["vales"],
                     "secciones": _secciones(t["lineas"], secciones)} for t in v["tiendas"]]
         cestas.append({"key": v["key"], "titulo": f"{v['titulo']} · {v['modo_es'].lower()}",
                        "tiendas": tiendas, "total": v["total"], "faltan": v["faltan"],

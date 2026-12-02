@@ -52,6 +52,7 @@ class Cestas:
     etiquetas: dict[str, list[str]]  # clave «tienda:modo» o «combinada:modo»
     ofertas_solo: list[Opcion] = field(default_factory=list)
     con_coche: frozenset[str] | set[str] = frozenset()  # tiendas con cesta propia, fuera de la combinada
+    vales: list[Cupon] = field(default_factory=list)  # vales de cesta vigentes (aplicados o no)
 
     def elegibles(self) -> list[tuple[str, str]]:
         """Cestas que Alberto puede elegir: combinada y cada tienda completa, en orden estable.
@@ -324,4 +325,4 @@ def construir_cestas(
             if o.producto_id not in solo or o.coste.importe < solo[o.producto_id].coste.importe:
                 solo[o.producto_id] = o
     return Cestas(por_tienda, combinada, etiquetas, list(solo.values()),
-                  frozenset(t for t in tiendas if t in tiendas_con_coche))
+                  frozenset(t for t in tiendas if t in tiendas_con_coche), list(vales))

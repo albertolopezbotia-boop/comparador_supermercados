@@ -49,6 +49,9 @@
         if (li.classList.contains("hecha")) carro += imp; else pendiente += imp;
       });
       t.querySelector("[data-en-carro]").textContent = euros(carro);
+      var vale = 0;
+      t.querySelectorAll("[data-vale]").forEach(function (v) { vale += Number(v.getAttribute("data-vale")); });
+      pendiente = Math.max(0, Math.round((pendiente - vale) * 100) / 100);
       t.querySelector("[data-pendiente]").textContent = euros(pendiente);
     });
   }
