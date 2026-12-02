@@ -120,7 +120,33 @@ def test_toast_pasa_los_textos_por_entorno_no_por_el_script(monkeypatch):
     assert "Windows.UI.Notifications.ToastNotificationManager" in " ".join(args)
 
 
-def test_main_llama_al_gancho_con_el_informe(monkeypatch):
-    # el gancho de proceso.main existe en la firma
-    import inspect
-    assert "al_terminar" in inspect.signature(proceso.main).parameters
+def test_aviso_con_codigo_1_no_muestra_total_antiguo():
+    titulo, texto = semanal.mensaje_aviso(informe_ejemplo(), codigo=1)
+    assert "ninguna tienda" in texto and "€" not in texto
+
+
+def test_traceback_completo_en_el_log(tmp_path):
+    def explota(argv, al_terminar=None):
+        raise RuntimeError("boom")
+    semanal.ejecutar_semanal([], notificador=lambda t, x: None, principal=explota,
+                             dir_logs=tmp_path, hoy="2026-12-07")
+    assert "Traceback" in (tmp_path / "semanal_2026-12-07.log").read_text(encoding="utf-8")
+
+
+def test_fallo_de_rotacion_no_cambia_el_codigo(tmp_path, monkeypatch):
+    def rota(*a, **k):
+        raise OSError("bloqueado")
+    monkeypatch.setattr(semanal, "rotar_logs", rota)
+    codigo = semanal.ejecutar_semanal(
+        [], notificador=lambda t, x: None, principal=_principal(0, informe_ejemplo()),
+        dir_logs=tmp_path, hoy="2026-12-06", abrir_pagina=lambda r: None)
+    assert codigo == 0
+
+
+def test_log_inaccesible_no_cambia_el_codigo(tmp_path):
+    fichero = tmp_path / "no_es_carpeta"
+    fichero.write_text("x")
+    codigo = semanal.ejecutar_semanal(
+        [], notificador=lambda t, x: None, principal=_principal(0, informe_ejemplo()),
+        dir_logs=fichero / "logs", hoy="2026-12-06", abrir_pagina=lambda r: None)
+    assert codigo == 0

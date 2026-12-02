@@ -8,6 +8,7 @@ import contextlib
 import os
 import subprocess
 import sys
+import traceback
 import webbrowser
 from datetime import date
 from pathlib import Path
@@ -39,8 +40,13 @@ def _eur(x: float) -> str:
     return f"{x:.2f}".replace(".", ",") + " €"
 
 
-def mensaje_aviso(informe: Informe) -> tuple[str, str]:
-    """(título, texto): total de la cesta combinada más sana y número de bajadas."""
+def mensaje_aviso(informe: Informe, codigo: int = 0) -> tuple[str, str]:
+    """(título, texto): total de la cesta combinada más sana y número de bajadas.
+
+    Con `codigo` distinto de 0 (ninguna tienda con cesta funcionó) el total no es fiable.
+    """
+    if codigo != 0:
+        return TITULO, "No ha funcionado ninguna tienda con cesta; revisa el log."
     cesta = (informe.cestas.combinada.get("saludable")
              or next(iter(informe.cestas.combinada.values()), None))
     bajadas = sum(1 for lista in informe.alertas.values() for a in lista if a.tipo == "bajada")
@@ -102,23 +108,31 @@ def ejecutar_semanal(argv: list[str] | None = None, *,
     abrir = "--abrir" in argv
     argv = [a for a in argv if a != "--abrir"]
     dir_logs = Path(dir_logs) if dir_logs else dir_datos() / "logs"
-    dir_logs.mkdir(parents=True, exist_ok=True)
-    ruta_log = dir_logs / f"semanal_{hoy or date.today().isoformat()}.log"
     capturado: list[tuple[Informe, Path]] = []
     codigo = 1
-    with open(ruta_log, "a", encoding="utf-8") as log:
-        duplicado = _Duplicado(sys.stdout, log)
-        with contextlib.redirect_stdout(duplicado):
+    errores_log: list[str] = []
+    try:
+        dir_logs.mkdir(parents=True, exist_ok=True)
+        log = open(dir_logs / f"semanal_{hoy or date.today().isoformat()}.log", "a",
+                   encoding="utf-8")
+    except OSError as exc:
+        log = None
+        errores_log.append(f"No se pudo abrir el log: {exc}")
+    try:
+        destinos = [sys.stdout] + ([log] if log else [])
+        with contextlib.redirect_stdout(_Duplicado(*destinos)):
+            for e in errores_log:
+                print(e)
             try:
                 codigo = principal(["--sin-abrir", *argv],
                                    al_terminar=lambda i, h: capturado.append((i, h)))
-            except Exception as exc:
-                print(f"Error en la tarea semanal: {exc!r}")
+            except Exception:
+                print(f"Error en la tarea semanal:\n{traceback.format_exc()}")
                 codigo = 1
             print(f"Código de salida: {codigo}")
             if capturado:
                 informe, html = capturado[0]
-                titulo, texto = mensaje_aviso(informe)
+                titulo, texto = mensaje_aviso(informe, codigo)
                 try:
                     notificador(titulo, texto)
                 except Exception as exc:
@@ -128,7 +142,13 @@ def ejecutar_semanal(argv: list[str] | None = None, *,
                         abrir_pagina(Path(html).resolve().as_uri())
                     except Exception as exc:
                         print(f"No se pudo abrir la página: {exc}")
-    rotar_logs(dir_logs)
+    finally:
+        if log:
+            log.close()
+        try:
+            rotar_logs(dir_logs)
+        except OSError:
+            pass  # la rotación nunca cambia el código de salida
     return codigo
 
 

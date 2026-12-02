@@ -63,16 +63,16 @@ log en `%LOCALAPPDATA%\comparador_super\logs\semanal_AAAA-MM-DD.log` (se conserv
 número de bajadas de precio. Si el aviso falla, solo queda anotado en el log.
 
 Registrar la tarea (por usuario, sin contraseña ni administrador; solo se ejecuta con la
-sesión iniciada, porque el navegador es visible):
+sesión iniciada, porque el navegador es visible; también con el portátil a batería):
 
 ```
-powershell -File scripts\registrar_tarea.ps1                         # domingo 18:00
-powershell -File scripts\registrar_tarea.ps1 -Dia Saturday -Hora 10:30
-powershell -File scripts\registrar_tarea.ps1 -WhatIf                 # solo muestra qué haría
-powershell -File scripts\quitar_tarea.ps1                            # la elimina
+powershell -ExecutionPolicy Bypass -File scripts\registrar_tarea.ps1                         # domingo 18:00
+powershell -ExecutionPolicy Bypass -File scripts\registrar_tarea.ps1 -Dia Saturday -Hora 10:30
+powershell -ExecutionPolicy Bypass -File scripts\registrar_tarea.ps1 -WhatIf                 # solo muestra qué haría
+powershell -ExecutionPolicy Bypass -File scripts\quitar_tarea.ps1                            # la elimina
 ```
 
-Prueba manual sin esperar al domingo: `powershell -File scripts\tarea_semanal.ps1`
+Prueba manual sin esperar al domingo: `powershell -ExecutionPolicy Bypass -File scripts\tarea_semanal.ps1`
 (o `.venv\Scripts\python -m comparador.semanal --abrir`).
 
 Si una tienda pide verificación anti-robot y no hay nadie delante, el programa espera

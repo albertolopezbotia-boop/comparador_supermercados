@@ -23,7 +23,7 @@ $accion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argumento
 $disparador = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Dia -At $Hora
 $usuario = "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId $usuario -LogonType Interactive -RunLevel Limited
-$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
+$ajustes = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 if ($PSCmdlet.ShouldProcess($nombre, "Registrar tarea cada $Dia a las $Hora (usuario $usuario)")) {
     Register-ScheduledTask -TaskName $nombre -Action $accion -Trigger $disparador `
         -Principal $principal -Settings $ajustes -Force | Out-Null
