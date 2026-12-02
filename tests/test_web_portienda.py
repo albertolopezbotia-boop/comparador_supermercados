@@ -40,11 +40,12 @@ def test_cada_tienda_con_productos_tiene_su_panel_y_subpestana(tmp_path):
                        cesta_lista=("combinada", "barata")).read_text(encoding="utf-8")
     b = _bloque_cesta(h, "combinada:barata")
     for t in ("dia", "condis"):
-        assert f'data-tp-panel="{t}"' in b and f'data-tp="{t}"' in b
-    assert 'data-tp-panel="lidl"' in b and 'data-tp="lidl"' in b  # ofertas informativas
+        assert f'data-tp-panel="{t}"' in b
+    assert 'data-tp-panel="lidl"' in b  # ofertas informativas
+    assert "data-tp=" not in b  # sin píldoras: una columna por tienda
     assert "Solo informativas" in b
     solo = _bloque_cesta(h, "dia:barata")
-    assert 'data-tp-panel="condis"' not in solo and 'data-tp="condis"' not in solo
+    assert 'data-tp-panel="condis"' not in solo
 
 
 def test_panel_con_lineas_subtotal_y_total_coherente_con_la_lista(tmp_path):
@@ -114,15 +115,60 @@ def _en_lista(page, pid, key="dia:barata"):
     return page.locator(f'#lista [data-cesta="{key}"] li[data-producto="{pid}"]')
 
 
-def test_subpestanas_muestran_una_tienda_cada_vez(tmp_path, navegador_pagina):
+def test_columnas_una_al_lado_de_otra_en_pc_y_apiladas_en_movil(tmp_path, navegador_pagina):
     ruta = generar_pagina(informe_ejemplo(), tmp_path / "p.html", cesta_lista=("combinada", "barata"))
-    page = _abrir(navegador_pagina, ruta)
     k = "combinada:barata"
-    assert _tp(page, k).locator("[data-tp-panel]:visible").count() == 1
-    page.click(f'#portienda [data-cesta="{k}"] [data-tp="condis"]')
-    assert _tp(page, k).locator('[data-tp-panel="condis"]').is_visible()
-    assert not _tp(page, k).locator('[data-tp-panel="dia"]').is_visible()
-    assert _tp(page, k).locator('[data-tp="condis"]').get_attribute("aria-pressed") == "true"
+    page = navegador_pagina.new_page(viewport={"width": 1280, "height": 800})
+    page.errores = []
+    page.on("pageerror", lambda e: page.errores.append(str(e)))
+    page.goto(ruta.as_uri())
+    page.click('.tabbar a[data-v="portienda"]')
+    cajas = [_tp(page, k).locator(f'[data-tp-panel="{t}"]').bounding_box() for t in ("dia", "condis", "lidl")]
+    assert all(c for c in cajas)
+    assert len({round(c["y"]) for c in cajas}) == 1 and len({round(c["x"]) for c in cajas}) == 3
+    assert page.locator("#portienda [data-tp]").count() == 0
+    page.set_viewport_size({"width": 375, "height": 800})
+    cajas = [_tp(page, k).locator(f'[data-tp-panel="{t}"]').bounding_box() for t in ("dia", "condis")]
+    assert len({round(c["y"]) for c in cajas}) == 2
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert page.errores == []
+
+
+def test_nombre_del_articulo_sin_duplicar_el_formato():
+    from comparador.web.generar import partes_articulo
+    assert partes_articulo("Brócoli 500 g", None, "500 g") == ("Brócoli", "Brócoli 500 g")
+    assert partes_articulo("Yogur", "Danone", "4 x 125 g") == ("Yogur Danone", "Yogur Danone 4 x 125 g")
+    assert partes_articulo("Pack 4 x 125 g de yogur", None, "4 x 125 g") == (
+        "Pack 4 x 125 g de yogur", "Pack 4 x 125 g de yogur")
+    assert partes_articulo("500 g", None, "500 g") == ("500 g", "500 g")
+
+
+def _con_brocoli(tmp_path):
+    inf = informe_ejemplo()
+    o = inf.cestas.por_tienda["dia"]["barata"].lineas[0]
+    nuevo = replace(o.articulo, nombre="Brócoli 500 g", marca=None, formato="500 g")
+    o.articulo = nuevo
+    return inf, o
+
+
+def test_la_linea_no_repite_el_nombre_ni_en_servidor_ni_en_lista(tmp_path):
+    inf, o = _con_brocoli(tmp_path)
+    h = generar_pagina(inf, tmp_path / "p.html", cesta_lista=("dia", "barata")).read_text(encoding="utf-8")
+    b = _bloque_cesta(h, "dia:barata")
+    assert "Brócoli 500 g Brócoli 500 g" not in h and "Brócoli 500 g 500 g" not in h
+    assert '<span class="art">Brócoli</span>' in b and "500 g &middot;" in b
+
+
+def test_la_linea_no_repite_el_nombre_en_el_js(tmp_path, navegador_pagina):
+    inf, o = _con_brocoli(tmp_path)
+    ruta = generar_pagina(inf, tmp_path / "p.html", cesta_lista=("dia", "barata"))
+    page = _abrir(navegador_pagina, ruta, "lista")
+    page.click(f'#lista [data-cesta="dia:barata"] li[data-producto="{o.producto_id}"] [data-accion="mas"]')
+    texto = page.locator(f'#lista [data-cesta="dia:barata"] li[data-producto="{o.producto_id}"] label').inner_text()
+    assert "500 g 500 g" not in texto and "Brócoli 500 g Brócoli" not in texto
+    page.click('.tabbar a[data-v="portienda"]')
+    li = _tp(page).locator(f'li[data-tp-producto="{o.producto_id}"]')
+    assert li.locator(".art").inner_text() == "Brócoli"
     assert page.errores == []
 
 

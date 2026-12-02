@@ -112,10 +112,23 @@ def _val(o: Opcion) -> dict:
     return {"clase": clase, "icono": icono, "texto": texto, "punt": o.valoracion.puntuacion}
 
 
+def partes_articulo(nombre: str, marca: str | None, formato: str | None) -> tuple[str, str]:
+    """(título, detalle) sin repetir el formato: muchos nombres de tienda ya lo traen al final
+    («Brócoli 500 g»). Espejo de `partesArticulo` en edicion.js."""
+    nombre = (nombre or "").strip()
+    formato = (formato or "").strip()
+    if formato and nombre.lower().endswith(formato.lower()):
+        nombre = nombre[: len(nombre) - len(formato)].rstrip(" ,-·") or nombre
+    titulo = " ".join(p for p in (nombre, marca) if p)
+    ya = formato and formato.lower() in titulo.lower()
+    return titulo, " ".join(p for p in (titulo, "" if ya else formato) if p)
+
+
 def _linea(o: Opcion, nombres: dict[int, str], ids: dict[int, str]) -> dict:
     a = o.articulo
-    detalle = " ".join(p for p in (a.nombre, a.marca, a.formato) if p)
+    titulo, detalle = partes_articulo(a.nombre, a.marca, a.formato)
     return {"producto": nombres.get(o.producto_id, ""), "detalle": detalle,
+            "articulo": titulo, "formato": a.formato or "",
             "envases": o.coste.envases, "importe": o.coste.importe,
             "antiguo": None, "tipo": o.tipo, "pid": o.producto_id, "oid": ids[id(o)],
             "cupon": o.coste.cupon is not None}
@@ -257,6 +270,8 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
         dif = round(o.coste.importe - mejor.coste.importe, 2) if mejor else None
         socio = o.articulo.precio_socio
         filas.append({"producto": nombres.get(o.producto_id, ""), "opcion": o, "mejor": mejor,
+                      "titulo": partes_articulo(o.articulo.nombre, o.articulo.marca,
+                                                o.articulo.formato)[0],
                       "cupon": o.coste.cupon,
                       "dif": dif, "val": _val(o),
                       "socio": None if socio is None else round(socio * o.coste.envases, 2)})

@@ -207,11 +207,32 @@
     return t+' · '+euros(coste(o,p,qty).importe);
   }
 
-  // Texto de una línea (lista y «Por tienda»): producto, formato, envases y notas de cupón.
+  // Título y detalle del artículo sin repetir el formato (espejo de partes_articulo en generar.py).
+  function partesArticulo(o){
+    var nombre=(o.nombre||'').trim(),formato=(o.formato||'').trim();
+    if(formato&&nombre.toLowerCase().slice(-formato.length)===formato.toLowerCase()){
+      nombre=nombre.slice(0,nombre.length-formato.length).replace(/[ ,\-·]+$/,'')||(o.nombre||'').trim();
+    }
+    var titulo=[nombre,o.marca].filter(Boolean).join(' ');
+    var ya=formato&&titulo.toLowerCase().indexOf(formato.toLowerCase())>=0;
+    return {titulo:titulo,detalle:[titulo,ya?'':formato].filter(Boolean).join(' '),formato:formato};
+  }
+  function notaLinea(l){
+    var p=l.p,o=l.o,nota='('+p.nombre;
+    if(o.antiguo)nota+=', precio antiguo '+o.antiguo;
+    if(o.tipo!=='normal')nota+=', hay que prepararlo';
+    if(l.coste.cupon)nota+=', cupón manual';
+    return nota;
+  }
+  function textoCupon(l){
+    var ex=l.coste.extra;
+    return ex?'compras '+l.coste.envases+', pagas '+(ex.hoy>=0?'+':'−')+euros(Math.abs(ex.hoy))+
+      ' hoy, ahorras '+euros(ex.ahorro)+' a medio plazo':'';
+  }
+  // Texto de una línea de la lista: producto, formato, envases y notas de cupón.
   function etiquetaLinea(l,id){
     var p=l.p,o=l.o,etq=el('label',{'for':id});
-    etq.appendChild(document.createTextNode(
-      [o.nombre,o.marca,o.formato].filter(Boolean).join(' ')+' × '+l.coste.envases+' '));
+    etq.appendChild(document.createTextNode(partesArticulo(o).detalle+' × '+l.coste.envases+' '));
     var nota='('+p.nombre;
     if(o.antiguo)nota+=', precio antiguo '+o.antiguo;
     if(o.tipo!=='normal')nota+=', hay que prepararlo';
@@ -312,19 +333,11 @@
     }
   }
 
-  // --- Pestaña «Por tienda»: mismas líneas y cálculos, una tienda cada vez, solo lectura -----
-  var tiendaSel={};  // cesta -> tienda mostrada
+  // --- Pestaña «Por tienda»: mismas líneas y cálculos, una columna por tienda, solo lectura -----
   function panelTienda(key){
     var ps=document.querySelectorAll('#portienda [data-cesta]');
     for(var i=0;i<ps.length;i++){if(ps[i].dataset.cesta===key)return ps[i]}
     return null;
-  }
-  function mostrarTienda(key,t){
-    var pn=panelTienda(key);
-    if(!pn)return;
-    tiendaSel[key]=t;
-    pn.querySelectorAll('[data-tp-panel]').forEach(function(x){x.hidden=x.dataset.tpPanel!==t});
-    pn.querySelectorAll('[data-tp]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.tp===t)});
   }
   function pintarTienda(key,r,gs){
     var pn=panelTienda(key);
@@ -348,11 +361,16 @@
       card.appendChild(cab);
       var ul=el('ul',{'class':'chk'});
       g.ls.forEach(function(l){
-        var id='pt'+l.p.id+'-'+key.replace(':','-'),li=el('li',{'data-tp-producto':l.p.id});
+        var id='pt'+l.p.id+'-'+key.replace(':','-'),li=el('li',{'data-tp-producto':l.p.id}),pa=partesArticulo(l.o);
         var chk=el('input',{type:'checkbox',id:id});
         chk.checked=!!(marcados[key]&&marcados[key][l.p.id]);
         chk.addEventListener('change',function(){tachar(key,l.p.id,chk.checked);pintar(key)});
-        li.appendChild(chk);li.appendChild(etiquetaLinea(l,id));
+        var lb=el('label',{'for':id}),n=l.coste.envases;
+        lb.appendChild(el('span',{'class':'art'},pa.titulo));
+        var nt=notaLinea(l).slice(1),extra=textoCupon(l);
+        lb.appendChild(el('small',{},(pa.formato?pa.formato+' · ':'')+n+' ud'+(n===1?'':'s')+'. · '+nt));
+        if(extra)lb.appendChild(el('small',{'class':'cup'},extra));
+        li.appendChild(chk);li.appendChild(lb);
         li.appendChild(el('span',{'class':'r nowrap'},euros(l.coste.importe)));
         ul.appendChild(li);
       });
@@ -369,16 +387,6 @@
       bc.appendChild(uc);bc.hidden=ct.length===0;card.appendChild(bc);
       cont.insertBefore(card,ofertas);
     });
-    var tabs=pn.querySelector('[data-subtabs]'),nombres=gs.map(function(g){return g.t});
-    if(ofertas)nombres.push('lidl');
-    while(tabs.firstChild)tabs.removeChild(tabs.firstChild);
-    nombres.forEach(function(t){
-      var b=el('button',{type:'button','data-tp':t,'aria-pressed':'false'},t==='lidl'&&ofertas?'Lidl (ofertas)':cap(t));
-      b.addEventListener('click',function(){mostrarTienda(key,t)});
-      tabs.appendChild(b);
-    });
-    tabs.hidden=nombres.length<2;
-    if(nombres.length)mostrarTienda(key,nombres.indexOf(tiendaSel[key])>=0?tiendaSel[key]:nombres[0]);
     var ec=pn.querySelector('[data-tp-encasa]'),ue=ec.querySelector('ul');
     while(ue.firstChild)ue.removeChild(ue.firstChild);
     var sin=r.encasa.filter(function(p){

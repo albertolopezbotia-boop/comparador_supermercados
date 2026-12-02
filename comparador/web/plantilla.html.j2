@@ -233,18 +233,14 @@
   {% set con_lidl = lidl and not (v.tiendas|selectattr('tienda', 'equalto', 'lidl')|list) %}
   <div data-cesta="{{ v.key }}"{% if v.key != elegida %} hidden{% endif %}>
     <p class="subl">Cesta: <strong>{{ v.titulo }}, {{ v.modo_es|lower }}</strong></p>
-    <div class="subtabs" data-subtabs role="group" aria-label="Elegir tienda">
-      {% for g in v.tiendas %}<button type="button" data-tp="{{ g.tienda }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ g.tienda|tienda }}</button>{% endfor %}
-      {% if con_lidl %}<button type="button" data-tp="lidl" aria-pressed="{{ 'true' if not v.tiendas else 'false' }}">Lidl (ofertas)</button>{% endif %}
-    </div>
-    <div data-tp-paneles>
+    <div class="cols-tp" data-tp-paneles>
     {% for g in v.tiendas %}
     <div class="card tp" data-tp-panel="{{ g.tienda }}">
       <div class="cab"><h3>{{ g.tienda|tienda }}</h3><span class="p nowrap" data-tp-subtotal>{{ g.total|euros }}</span></div>
       <ul class="chk">
         {% for ln in g.lineas %}
         {% set idl = 'pt' ~ ln.pid ~ '-' ~ v.key|replace(':', '-') %}
-        <li data-tp-producto="{{ ln.pid }}"><input type="checkbox" id="{{ idl }}"><label for="{{ idl }}">{{ ln.detalle }} × {{ ln.envases }} <small>({{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %}{% if ln.cupon %}, cupón manual{% endif %})</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
+        <li data-tp-producto="{{ ln.pid }}"><input type="checkbox" id="{{ idl }}"><label for="{{ idl }}"><span class="art">{{ ln.articulo }}</span><small>{% if ln.formato %}{{ ln.formato }} &middot; {% endif %}{{ ln.envases }} ud{{ 's' if ln.envases != 1 }}. &middot; {{ ln.producto }}{% if ln.antiguo %}, precio antiguo {{ ln.antiguo }}{% endif %}{% if ln.tipo != 'normal' %}, hay que prepararlo{% endif %}{% if ln.cupon %}, cupón manual{% endif %}</small></label><span class="r nowrap">{{ ln.importe|euros }}</span></li>
         {% endfor %}
       </ul>
       {% for vl in g.vales %}<p class="vale" data-tp-vale>Vale −{{ vl.importe|euros }} <small>({{ vl.texto }})</small></p>{% endfor %}
@@ -260,7 +256,7 @@
       <p class="mut">Solo informativas: Lidl no tiene cesta y estas ofertas no suman en ningún total.</p>
       <ul class="chk">
         {% for f in lidl %}
-        <li class="sin-casilla"><span>{{ f.opcion.articulo.nombre }} <small>({{ f.producto }}{% if f.cupon %}, cupón manual: {{ f.cupon }}{% endif %})</small></span><span class="r nowrap">{{ f.opcion.coste.importe|euros }}</span></li>
+        <li class="sin-casilla"><span><span class="art">{{ f.titulo }}</span><small>{% if f.opcion.articulo.formato %}{{ f.opcion.articulo.formato }} &middot; {% endif %}{{ f.opcion.coste.envases }} ud{{ 's' if f.opcion.coste.envases != 1 }}. &middot; {{ f.producto }}{% if f.cupon %}, cupón manual: {{ f.cupon }}{% endif %}</small></span><span class="r nowrap">{{ f.opcion.coste.importe|euros }}</span></li>
         {% endfor %}
       </ul>
     </div>
