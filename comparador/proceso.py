@@ -24,7 +24,7 @@ from comparador.cestas import (
 )
 from comparador.costes import cargar_vida_util, coste_semana, vida_util_para
 from comparador.emparejar import candidatos, normalizar
-from comparador.lista import cargar_pesos, leer_lista
+from comparador.lista import cargar_pesos, leer_lista, marcar_en_casa
 from comparador.modelo import Articulo, ProductoLista
 from comparador.rutas import dir_datos
 from comparador.salida import escribir_csv
@@ -161,13 +161,15 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
              dir_config: Path = DIR_CONFIG,
              progreso: Callable[[str], None] | None = print,
              estadisticas: Estadisticas | None = None,
-             ahora: datetime | None = None) -> Informe:
+             ahora: datetime | None = None,
+             en_casa: list[str] | None = None) -> Informe:
     """Todo el proceso sin navegador: devuelve el informe para la página y el CSV.
 
     `buscar_off(ean, nombre, almacen) -> (ingredientes, fuente)` permite sustituir
     Open Food Facts en los tests; `progreso` recibe líneas de texto para mostrar;
     `estadisticas`, si se da, se rellena con los recuentos de la ejecución;
-    `ahora` inyecta el reloj (por defecto, la hora actual).
+    `ahora` inyecta el reloj (por defecto, la hora actual); `en_casa` marca productos
+    como «ya los tengo» solo en esta ejecución (se buscan, pero no entran en las cestas).
     """
     ahora = ahora or datetime.now()
     est = estadisticas if estadisticas is not None else Estadisticas()
@@ -182,6 +184,13 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
     maximo = ajustes.get("maximo_candidatos")  # None: el valor de config/sinonimos.yaml
 
     todos = leer_lista(lista, pesos)
+    avisos_en_casa: list[str] = []
+    if en_casa:
+        todos, desconocidos = marcar_en_casa(todos, en_casa)
+        avisos_en_casa = [f"--en-casa: «{n}» no está en la lista; se ignora."
+                          for n in desconocidos]
+        for aviso in avisos_en_casa:
+            avisar(aviso)
     productos = [p for p in todos if p.comprar]
     basicos = [p for p in todos if not p.comprar]
 
@@ -260,7 +269,7 @@ def ejecutar(lista: Path, tiendas: list[Tienda], almacen: Almacen, ajustes: dict
         fecha=ahora.date().isoformat(), tiendas=[t.nombre for t in tiendas],
         fallidas=dict(consulta.fallidas), productos=productos, opciones=opciones,
         cestas=cestas, no_encontrados=[p.id for p in productos if p.id not in con_opcion],
-        basicos=basicos, avisos=list(consulta.avisos), articulos_antiguos=antiguos,
+        basicos=basicos, avisos=list(consulta.avisos) + avisos_en_casa, articulos_antiguos=antiguos,
         alertas=alertas,
     )
 
@@ -308,6 +317,8 @@ def _argumentos(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--tiendas", help="tiendas separadas por comas (p. ej. dia,lidl,condis)")
     parser.add_argument("--con-coche", action="store_true",
                         help="incluir también las tiendas «con coche» de ajustes.toml (Mercadona)")
+    parser.add_argument("--en-casa", help="productos que ya tienes en casa, separados por comas "
+                        "(solo esta ejecución): se buscan pero no entran en las cestas")
     parser.add_argument("--sin-abrir", action="store_true",
                         help="no abrir la página al terminar")
     return parser.parse_args(argv)
@@ -404,7 +415,8 @@ def main(argv: list[str] | None = None,
                 print(f"No se pudo abrir el navegador: {exc}")
                 return 1
             informe = ejecutar(args.lista, tiendas, almacen, ajustes, args.refrescar,
-                               contexto=contexto, estadisticas=est)
+                               contexto=contexto, estadisticas=est,
+                               en_casa=[n for n in (args.en_casa or "").split(",") if n.strip()])
             # Se escribe antes de cerrar el navegador: un fallo al cerrar no la pierde.
             salidas = escribir_salidas(informe, DIR_SALIDAS)
     except Exception as exc:

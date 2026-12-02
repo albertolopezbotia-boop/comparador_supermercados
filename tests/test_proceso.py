@@ -585,3 +585,45 @@ def test_main_mensaje_final_nombra_las_tiendas_con_cesta(main_falso, capsys):
     assert proceso.main(["--lista", str(lista), "--tiendas", "condis,lidl", "--sin-abrir"]) == 1
     salida = capsys.readouterr().out
     assert "con cesta (Condis)" in salida and "Dia o Condis" not in salida
+
+
+# --- Despensa: «ya tengo en casa» ---------------------------------------------------------
+
+def _ejecutar_con_en_casa(tmp_path, en_casa):
+    lista = tmp_path / "lista.csv"
+    lista.write_text(LISTA, encoding="utf-8")
+    almacen = Almacen(tmp_path / "t.sqlite")
+    informe = proceso.ejecutar(lista, [TiendaFixture("dia"), TiendaFixture("condis")], almacen,
+                               AJUSTES, False, buscar_off=OffFalso(), progreso=None,
+                               en_casa=en_casa)
+    almacen.cerrar()
+    return informe
+
+
+def test_en_casa_se_busca_y_se_muestra_pero_no_entra_en_la_cesta(tmp_path):
+    informe = _ejecutar_con_en_casa(tmp_path, ["tomate FRITO"])
+    frito = next(p for p in informe.productos if p.producto == "Tomate frito")
+    assert frito.en_casa is True
+    assert any(o.producto_id == frito.id for o in informe.opciones)  # precios conocidos
+    for por_modo in list(informe.cestas.por_tienda.values()) + [informe.cestas.combinada]:
+        for cesta in por_modo.values():
+            assert all(o.producto_id != frito.id for o in cesta.lineas)
+    assert not any("Tomate frito" in a for a in informe.avisos)
+
+
+def test_en_casa_desconocido_avisa(tmp_path):
+    informe = _ejecutar_con_en_casa(tmp_path, ["Caviar"])
+    assert any("Caviar" in a and "--en-casa" in a for a in informe.avisos)
+
+
+def test_main_opcion_en_casa_separa_por_comas(main_falso):
+    lista, _, _ = main_falso
+    recibido = []
+    codigo = proceso.main(
+        ["--lista", str(lista), "--tiendas", "dia", "--sin-abrir",
+         "--en-casa", "Tomate frito, Hummus,Nada"],
+        al_terminar=lambda informe, html: recibido.append(informe))
+    assert codigo == 0
+    marcados = {p.producto for p in recibido[0].productos if p.en_casa}
+    assert marcados == {"Tomate frito", "Hummus"}
+    assert any("Nada" in a for a in recibido[0].avisos)
