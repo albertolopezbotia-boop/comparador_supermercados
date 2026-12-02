@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 RAIZ_NUCLEO = Path(__file__).resolve().parent.parent / "src" / "smart_shopping" / "domain"
-PROHIBIDOS = {"comparador", "sqlite3", "playwright", "pathlib", "jinja2", "markupsafe",
-              "os", "subprocess", "urllib", "yaml", "tomllib", "webbrowser"}
+PROHIBIDOS = {"comparador", "sqlite3", "playwright", "fastapi", "pathlib", "jinja2", "markupsafe",
+              "os", "subprocess", "urllib", "requests", "httpx", "yaml", "tomllib", "webbrowser"}
 # `csv` se permite: solo interpreta texto ya leído (`csv.reader` sobre cadenas), sin tocar disco.
 
 
@@ -28,15 +28,15 @@ def _llamadas_a_open(ruta: Path) -> bool:
                for n in ast.walk(arbol))
 
 
-MODULOS = sorted(RAIZ_NUCLEO.glob("*.py"))
+MODULOS = sorted(RAIZ_NUCLEO.rglob("*.py"))  # recursivo: cubre también subpaquetes
 
 
-def test_el_nucleo_existe_y_tiene_modulos():
+def test_el_dominio_existe_y_tiene_modulos():
     assert {m.stem for m in MODULOS} >= {"__init__", "modelo", "formatos"}
 
 
 @pytest.mark.parametrize("modulo", MODULOS, ids=lambda m: m.name)
-def test_el_nucleo_no_importa_infraestructura(modulo):
+def test_el_dominio_no_importa_infraestructura(modulo):
     assert _importados(modulo) & PROHIBIDOS == set()
     assert not _llamadas_a_open(modulo)
 
@@ -166,3 +166,34 @@ def test_cestas_lista_y_valorar_reexportados():
         assert getattr(vl, n) is getattr(nl, n)
     for n in ("Valoracion", "Reglas", "valorar"):
         assert getattr(vv, n) is getattr(nv, n)
+
+
+_PROGRAMA_AISLADO = """
+import sys
+sys.path.append(sys.argv[1])  # solo `src`; la raíz del repositorio no está en sys.path
+from smart_shopping.domain.cestas import Opcion, construir_cestas
+from smart_shopping.domain.costes import coste_semana
+from smart_shopping.domain.modelo import Articulo, Cantidad, ProductoLista
+from smart_shopping.domain.valorar import Valoracion
+
+p = ProductoLista(1, "leche", Cantidad(1000, "ml"), "Lácteos", None, True, "")
+a = Articulo("dia", "d1", "Leche Dia", None, "1 l", Cantidad(1000, "ml"), False, 0.9, 0.9,
+             False, None, None, True, "", "Lácteos", None, "2026-12-01")
+o = Opcion(1, "dia", a, "normal", coste_semana(p.cantidad, a, 2), Valoracion(None, "sin_datos", []))
+c = construir_cestas([p], [o])
+assert c.por_tienda["dia"]["barata"].total == 0.9, c.por_tienda["dia"]["barata"].total
+assert "comparador" not in sys.modules
+print("ok")
+"""
+
+
+def test_el_dominio_se_ejecuta_aislado_sin_comparador_ni_la_raiz(tmp_path):
+    """`python -I` ignora PYTHONPATH y el directorio actual; solo se añade `src`."""
+    import subprocess
+    import sys
+
+    src = Path(__file__).resolve().parent.parent / "src"
+    res = subprocess.run([sys.executable, "-I", "-c", _PROGRAMA_AISLADO, str(src)],
+                         cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.strip() == "ok"
