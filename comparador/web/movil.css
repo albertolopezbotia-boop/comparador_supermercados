@@ -24,7 +24,7 @@ li input{flex:none;width:36px;height:36px;accent-color:var(--acc)}
 .txt small{font-size:.8rem;color:var(--mut);overflow-wrap:anywhere}
 .pr{flex:none;display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
 .pr span{font-size:.8rem;color:var(--mut)}
-li.hecha{opacity:.5}
+li.hecha{opacity:.7}
 li.hecha .txt b{text-decoration:line-through}
 .casa{margin-top:24px;border:2px solid var(--line);border-radius:12px}
 .casa summary{min-height:56px;padding:14px 12px;font-weight:700;cursor:pointer}

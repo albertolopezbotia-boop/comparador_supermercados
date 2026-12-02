@@ -25,6 +25,8 @@
 
 {% for c in cestas %}
 <section data-cesta="{{ c.key }}"{% if c.key != elegida %} hidden{% endif %}>
+  {% for t, motivo in fallidas.items() %}<p class="aviso"><b>&#9888; Tienda con fallos:</b> {{ t|tienda }}: {{ motivo }}. Se usa el último precio guardado.</p>{% endfor %}
+  {% if c.n_antiguos %}<p class="aviso"><b>&#9201; {{ c.n_antiguos }} precio{{ 's' if c.n_antiguos != 1 }} antiguo{{ 's' if c.n_antiguos != 1 }}:</b> pueden haber cambiado en la tienda.</p>{% endif %}
   {% if c.faltan %}<p class="aviso">No se ha encontrado: {{ c.faltan|join(', ') }}.</p>{% endif %}
   {% for t in c.tiendas %}
   <div class="tienda" data-tienda="{{ t.tienda }}">

@@ -78,7 +78,21 @@
     mostrar(selector.value);
   });
 
-  document.querySelector("[data-desmarcar]").addEventListener("click", function () {
+  var botonDesmarcar = document.querySelector("[data-desmarcar]");
+  var textoDesmarcar = botonDesmarcar.textContent;
+  var temporizador = null;
+  function reponerBoton() {
+    clearTimeout(temporizador);
+    temporizador = null;
+    botonDesmarcar.textContent = textoDesmarcar;
+  }
+  botonDesmarcar.addEventListener("click", function () {
+    if (temporizador === null) {
+      botonDesmarcar.textContent = "¿Seguro? Toca otra vez";
+      temporizador = setTimeout(reponerBoton, 3000);
+      return;
+    }
+    reponerBoton();
     var panel = panelActivo();
     quitar(claveMarcas(panel.getAttribute("data-cesta")));
     repintar(panel);

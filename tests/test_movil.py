@@ -92,17 +92,28 @@ def test_totales_por_tienda_con_importes(texto):
 def test_producto_hostil_escapado_y_script_unico(tmp_path):
     inf = informe_movil(HOSTIL)
     h = generar_lista_movil(inf, tmp_path / "m.html").read_text(encoding="utf-8")
-    assert "<img src=x" not in h and "&lt;/script&gt;" in h
+    assert "<img" not in h and "&lt;/script&gt;" in h
     assert len(re.findall(r"</script>", h)) == len(re.findall(r"<script", h))
-    assert "onerror=alert(1)>" not in h.replace("&gt;", "")
+    assert not re.search(r"<[^>]*onerror", h)
 
 
 def test_json_incrustado_escapado(tmp_path):
-    inf = informe_movil()
-    inf.cestas.por_tienda["dia"]  # existe
-    h = generar_lista_movil(inf, tmp_path / "m.html").read_text(encoding="utf-8")
+    h = generar_lista_movil(informe_movil(), tmp_path / "m.html").read_text(encoding="utf-8")
     m = re.search(r'<script type="application/json" id="datos">(.*?)</script>', h, re.S)
     assert m and "<" not in m.group(1) and "&" not in m.group(1)
+
+
+def test_avisos_tienda_fallida_y_precios_antiguos(texto):
+    p = panel(texto, "combinada:saludable")
+    aviso = p[p.index('class="aviso"'):]
+    assert "Tienda con fallos" in aviso and "Condis" in aviso and "no respondió" in aviso
+    assert re.search(r"\d+ precios? antiguos?", aviso)
+
+
+def test_sin_avisos_si_todo_va_bien(tmp_path):
+    inf = replace(informe_movil(), fallidas={}, articulos_antiguos=set())
+    h = generar_lista_movil(inf, tmp_path / "m.html").read_text(encoding="utf-8")
+    assert "Tienda con fallos" not in h and "antiguo" not in h
 
 
 def test_escribir_salidas_genera_la_lista_movil(tmp_path):
@@ -164,6 +175,7 @@ def test_persiste_al_recargar_y_desmarcar_todo(movil):
     movil.reload()
     assert activo(movil).locator("li.hecha").count() == 1
     movil.click("[data-desmarcar]")
+    movil.click("[data-desmarcar]")
     assert activo(movil).locator("li.hecha").count() == 0
     movil.reload()
     assert activo(movil).locator("li.hecha").count() == 0
@@ -178,6 +190,17 @@ def test_cambio_de_cesta_se_recuerda_y_marcas_son_por_cesta(movil):
     assert activo(movil).get_attribute("data-cesta") == "dia:barata"
     movil.select_option("[data-selector]", "combinada:saludable")
     assert activo(movil).locator("li.hecha").count() == 1
+
+
+def test_desmarcar_todo_pide_segundo_toque_sin_confirm(movil):
+    movil.on("dialog", lambda d: (_ for _ in ()).throw(AssertionError("confirm")))
+    activo(movil).locator("li input").first.check()
+    movil.click("[data-desmarcar]")
+    assert activo(movil).locator("li.hecha").count() == 1
+    assert "Seguro" in movil.inner_text("[data-desmarcar]")
+    movil.click("[data-desmarcar]")
+    assert activo(movil).locator("li.hecha").count() == 0
+    assert "Desmarcar todo" in movil.inner_text("[data-desmarcar]")
 
 
 def test_objetivos_tactiles_grandes(movil):

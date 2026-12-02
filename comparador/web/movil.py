@@ -44,10 +44,12 @@ def generar_lista_movil(informe: Informe, ruta: Path,
                     "secciones": _secciones(t["lineas"], secciones)} for t in v["tiendas"]]
         cestas.append({"key": v["key"], "titulo": f"{v['titulo']} · {v['modo_es'].lower()}",
                        "tiendas": tiendas, "total": v["total"], "faltan": v["faltan"],
-                       "en_casa": [x["nombre"] for x in v["en_casa"]]})
+                       "en_casa": [x["nombre"] for x in v["en_casa"]],
+                       "n_antiguos": v["n_antiguos"]})
     d = date.fromisoformat(informe.fecha[:10])
     contexto = {
         "informe": informe, "dia_semana": DIAS[d.weekday()], "cestas": cestas, "elegida": elegida,
+        "fallidas": informe.fallidas,
         "datos_json": json_para_html({
             "fecha": informe.fecha[:10], "defecto": elegida,
             "cestas": [c["key"] for c in cestas]}),
