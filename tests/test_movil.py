@@ -203,6 +203,17 @@ def test_desmarcar_todo_pide_segundo_toque_sin_confirm(movil):
     assert "Desmarcar todo" in movil.inner_text("[data-desmarcar]")
 
 
+def test_cambiar_de_cesta_repone_el_boton_desmarcar(movil):
+    assert movil.get_attribute("[data-desmarcar]", "aria-live") == "polite"
+    movil.click("[data-desmarcar]")
+    assert "Seguro" in movil.inner_text("[data-desmarcar]")
+    movil.select_option("[data-selector]", "dia:barata")
+    assert "Desmarcar todo" in movil.inner_text("[data-desmarcar]")
+    activo(movil).locator("li input").first.check()
+    movil.click("[data-desmarcar]")  # primer toque otra vez: no borra
+    assert activo(movil).locator("li.hecha").count() == 1
+
+
 def test_objetivos_tactiles_grandes(movil):
     caja = activo(movil).locator("li").first.bounding_box()
     assert caja["height"] >= 48

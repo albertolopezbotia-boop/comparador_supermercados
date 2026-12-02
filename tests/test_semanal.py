@@ -99,6 +99,9 @@ def test_toast_pasa_los_textos_por_entorno_no_por_el_script(monkeypatch):
     (args,), kw = llamadas[0]
     assert hostil not in " ".join(args)
     assert "raro" not in " ".join(args)
+    script = args[-1]
+    assert "ToastText02" in script and "ToastText04" not in script
+    assert "$env:COMPARADOR_TOAST_TEXTO" in script and "CreateTextNode" in script
     assert kw["env"]["COMPARADOR_TOAST_TITULO"] == hostil
     assert kw["env"]["COMPARADOR_TOAST_TEXTO"] == "texto \"raro\" $(x)"
     assert "Windows.UI.Notifications.ToastNotificationManager" in " ".join(args)

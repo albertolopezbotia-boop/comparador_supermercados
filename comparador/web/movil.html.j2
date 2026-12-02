@@ -21,7 +21,7 @@
 <select id="selector" data-selector>
   {% for c in cestas %}<option value="{{ c.key }}"{% if c.key == elegida %} selected{% endif %}>{{ c.titulo }} &middot; {{ c.total|euros }}</option>{% endfor %}
 </select>
-<button type="button" class="gran" data-desmarcar>Desmarcar todo</button>
+<button type="button" class="gran" data-desmarcar aria-live="polite">Desmarcar todo</button>
 
 {% for c in cestas %}
 <section data-cesta="{{ c.key }}"{% if c.key != elegida %} hidden{% endif %}>

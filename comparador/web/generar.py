@@ -268,21 +268,25 @@ def _alerta_vista(alerta: Alerta | None) -> dict | None:
             "oferta": alerta.en_oferta}
 
 
-def _alertas_de(o: Opcion, informe: Informe) -> tuple[dict | None, dict | None]:
+def _alertas_de(o: Opcion, informe: Informe,
+                habituales: set[tuple[str, str]] | None = None) -> tuple[dict | None, dict | None]:
     """(bajada, subida) del artículo de la opción, listas para la plantilla.
 
     La bajada solo se muestra en los artículos de tus productos habituales.
     """
     lista = informe.alertas.get((o.tienda, o.articulo.id_tienda), [])
     bajada = next((a for a in lista if a.tipo == "bajada"), None)
-    if bajada is not None and (o.tienda, o.articulo.id_tienda) not in claves_habituales(informe):
+    if bajada is not None:
+        habituales = claves_habituales(informe) if habituales is None else habituales
+    if bajada is not None and (o.tienda, o.articulo.id_tienda) not in habituales:
         bajada = None
     return (_alerta_vista(bajada),
             _alerta_vista(next((a for a in lista if a.tipo == "subida"), None)))
 
 
-def _vista_opcion(o: Opcion, ids: dict[int, str], informe: Informe) -> dict:
-    bajada, subida = _alertas_de(o, informe)
+def _vista_opcion(o: Opcion, ids: dict[int, str], informe: Informe,
+                  habituales: set[tuple[str, str]] | None = None) -> dict:
+    bajada, subida = _alertas_de(o, informe, habituales)
     return {"o": o, "id": ids[id(o)], "val": _val(o), "tipo": TIPOS[o.tipo],
             "bajada": bajada, "subida": subida,
             "info": o.tipo == "normal" and o.tienda not in informe.cestas.por_tienda,
@@ -384,8 +388,9 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
 
 
 def _productos(informe: Informe, ids: dict[int, str]) -> list[dict]:
+    habituales = claves_habituales(informe)  # una vez por página
     return [_tarjeta_producto(
-        p, [_vista_opcion(o, ids, informe) for o in informe.opciones if o.producto_id == p.id],
+        p, [_vista_opcion(o, ids, informe, habituales) for o in informe.opciones if o.producto_id == p.id],
         informe) for p in informe.productos]
 
 

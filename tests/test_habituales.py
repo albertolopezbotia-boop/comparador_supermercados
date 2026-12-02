@@ -38,9 +38,23 @@ def test_un_producto_solo_aparece_con_su_mejor_bajada():
 
 
 def test_empate_de_euros_decide_el_porcentaje():
-    informe = _informe(_baja("dia", "Arroz integral", 1.89, 2.39),   # 0,50 -> -20,9 %
-                       _baja("dia", "Hummus clásico", 2.50, 2.75))   # 0,25 x 2 = 0,50 -> -9,1 %
-    assert [b.producto for b in resumen_habituales(informe)] == ["Arroz integral", "Hummus"]
+    informe = _informe(_baja("dia", "Hummus clásico", 2.50, 2.75),   # 0,25 x 2 = 0,50 -> -9,1 %
+                       _baja("dia", "Arroz integral", 1.89, 2.39))   # 0,50 -> -20,9 %
+    esperado = ["Arroz integral", "Hummus"]
+    assert [b.producto for b in resumen_habituales(informe)] == esperado
+    informe.opciones.reverse()  # el orden de entrada no decide
+    assert [b.producto for b in resumen_habituales(informe)] == esperado
+
+
+def test_frase_con_un_nombre_larguisimo_corta_en_palabra_y_conserva_el_resto():
+    informe = _informe(_baja("dia", "Arroz integral", 1.0, 2.0),
+                       _baja("dia", "Hummus clásico", 2.0, 3.0))
+    a, b = resumen_habituales(informe)
+    largo = replace(a, producto="Producto con un nombre larguísimo que no cabe jamás " * 4)
+    frase = frase_bajadas([largo, b], maximo_caracteres=60)
+    assert len(frase) <= 60 and frase.endswith(" y 1 más")
+    assert "…" in frase and not frase.split("…")[0].endswith(" ")
+    assert "larguís…" not in frase and "larg…" not in frase  # no corta a media palabra
 
 
 def test_sin_bajadas_lista_vacia_y_las_subidas_no_cuentan():

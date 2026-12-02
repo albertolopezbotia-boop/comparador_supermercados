@@ -28,12 +28,10 @@ _SCRIPT_TOAST = r"""
 $ErrorActionPreference = 'Stop'
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
-$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText04)
+$xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)
 $nodos = $xml.GetElementsByTagName('text')
 $nodos.Item(0).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TITULO)) | Out-Null
-$lineas = $env:COMPARADOR_TOAST_TEXTO -split "`n"
-$nodos.Item(1).AppendChild($xml.CreateTextNode($lineas[0])) | Out-Null
-if ($lineas.Count -gt 1) { $nodos.Item(2).AppendChild($xml.CreateTextNode($lineas[1])) | Out-Null }
+$nodos.Item(1).AppendChild($xml.CreateTextNode($env:COMPARADOR_TOAST_TEXTO)) | Out-Null
 $aviso = [Windows.UI.Notifications.ToastNotification]::new($xml)
 $id = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show($aviso)

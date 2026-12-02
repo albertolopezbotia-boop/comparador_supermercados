@@ -76,6 +76,7 @@
   selector.addEventListener("change", function () {
     escribir(CLAVE_CESTA, selector.value);
     mostrar(selector.value);
+    reponerBoton();
   });
 
   var botonDesmarcar = document.querySelector("[data-desmarcar]");

@@ -172,4 +172,14 @@ def frase_bajadas(bajadas: list[Bajada], maximo_caracteres: int = MAX_CARACTERES
             texto += f" y {resto} más"
         if len(texto) <= maximo_caracteres:
             return texto
-    return texto[:maximo_caracteres - 1] + "…"
+    # Ni siquiera cabe una: se acorta el nombre en el último espacio y se conserva el resto.
+    b = bajadas[0]
+    resto = len(bajadas) - 1
+    cola = f" −{round(abs(b.variacion_pct))} % ({b.tienda.capitalize()})"
+    if resto:
+        cola += f" y {resto} más"
+    sitio = max(maximo_caracteres - len("Bajadas: ") - len(cola) - 1, 1)
+    nombre = b.producto[:sitio]
+    if len(b.producto) > sitio and " " in nombre:
+        nombre = nombre.rsplit(" ", 1)[0]
+    return "Bajadas: " + nombre.rstrip() + "…" + cola
