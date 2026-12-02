@@ -7,3 +7,6 @@ tests/fixtures/**/*.har
 .superpowers/
 *.egg-info/
 cupones.csv
+lista.csv
+lista_prueba.csv
+docs/lista_semanal_2026-12-01.md

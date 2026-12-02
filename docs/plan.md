@@ -104,7 +104,7 @@ class Ficha: ingredientes: str | None; ean: str | None; fuente: str
   - `test_basicos_no_se_compran`: una fila con `comprar=no` llega con `comprar=False`.
 - [ ] **Paso 2:** Ejecutar `pytest tests/test_lista.py`: FALLA.
 - [ ] **Paso 3:** Implementar. Regla: las unidades de peso o volumen pasan a g o ml. Las unidades de pieza (`ud`, `pieza`, `cabeza`, `manojo`) pasan a g si el producto está en `pesos_medios.csv`, y si no se quedan en `ud`. Los envases (`bandeja`, `bolsa`, `bote`, `brik`, `tarrina`, `paquete`, `lata`, `botellín`) se quedan en `ud`. `loncha` → g, con el peso de la loncha en la tabla. `cucharada` → 15 g.
-- [ ] **Paso 4:** `pesos_medios.csv` (`producto,gramos`): valores de `docs/diseno.md` §6.1 más brócoli 500, lombarda 1000, ajo (cabeza) 50, pimiento verde 150, naranja 200, rabanitos (manojo) 200, loncha de jamón 15. Convertir `docs/lista_semanal_2026-12-01.md` a `lista.csv` con todas las filas; los básicos van con `comprar=no`.
+- [ ] **Paso 4:** `pesos_medios.csv` (`producto,gramos`): valores de `docs/diseno.md` §6.1 más brócoli 500, lombarda 1000, ajo (cabeza) 50, pimiento verde 150, naranja 200, rabanitos (manojo) 200, loncha de jamón 15. Convertir `docs/lista_semanal_2026-12-01.md` (solo en local) a `lista.csv` con todas las filas; los básicos van con `comprar=no`.
 - [ ] **Paso 5:** Test `test_lista_real_se_lee_entera`: `leer_lista("lista.csv")` devuelve 78 productos sin excepción y 7 con `comprar=False`. Ejecutar todo: PASA.
 - [ ] **Paso 6:** Commit.
 

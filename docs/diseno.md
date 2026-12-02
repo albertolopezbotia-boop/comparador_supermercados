@@ -1,7 +1,7 @@
 # Diseño — Comparador de supermercados (fase 1)
 
 Fecha: 01/12/2026 · Estado: **aprobado por Alberto el 01/12/2026** (con el ajuste de las ofertas por unidades según la caducidad, §6.2)
-Fuentes: `PROYECTO_comparador_super.md` (brief original), la conversación de diseño con Alberto del 01/12/2026 y `docs/lista_semanal_2026-12-01.md` (su lista real).
+Fuentes: `PROYECTO_comparador_super.md` (brief original), la conversación de diseño con Alberto del 01/12/2026 y `docs/lista_semanal_2026-12-01.md` (su lista real, solo en local: no se sube al repositorio).
 
 Leyenda: **[decidido]** lo ha decidido Alberto. **[propuesta]** es una decisión de diseño de Claude que Alberto puede corregir.
 
