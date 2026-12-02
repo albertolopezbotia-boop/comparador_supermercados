@@ -192,7 +192,8 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
     filas = []
     for o in informe.cestas.ofertas_solo:
         rivales = [r for r in informe.opciones
-                   if r.producto_id == o.producto_id and r.tienda in informe.cestas.por_tienda]
+                   if r.producto_id == o.producto_id and r.tienda in informe.cestas.por_tienda
+                   and r.tienda not in informe.cestas.con_coche]
         mejor = min(rivales, key=lambda r: r.coste.importe, default=None)
         dif = round(o.coste.importe - mejor.coste.importe, 2) if mejor else None
         socio = o.articulo.precio_socio
@@ -200,6 +201,11 @@ def _lidl(informe: Informe, nombres: dict[int, str]) -> list[dict]:
                       "dif": dif, "val": _val(o),
                       "socio": None if socio is None else round(socio * o.coste.envases, 2)})
     return filas
+
+
+def _cercanas(informe: Informe) -> list[str]:
+    """Tiendas con cesta completa a las que se va andando (sin las «con coche»), en orden estable."""
+    return [k for k, _ in informe.cestas.elegibles()[1:] if k not in informe.cestas.con_coche]
 
 
 def _alerta_vista(alerta: Alerta | None) -> dict | None:
@@ -230,15 +236,20 @@ def _ptos(x: dict) -> float | None:
 
 def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> dict:
     """Tarjeta «cara a cara»: las dos mejores opciones de compra y todo lo demás aparte."""
-    normales = [x for x in ops if x["o"].tipo == "normal" and not x["info"]]
+    todas_normales = [x for x in ops if x["o"].tipo == "normal" and not x["info"]]
+    # El titular compara primero las tiendas cercanas; las «con coche» solo si no hay otra.
+    coche = informe.cestas.con_coche
+    normales = [x for x in todas_normales if x["o"].tienda not in coche] or todas_normales
     resto_info = [x for x in ops if x["o"].tipo == "normal" and x["info"]]
     sugerencias = [x for x in ops if x["o"].tipo != "normal"]
-    por_precio = sorted(normales, key=lambda x: (x["o"].coste.importe, _ptos(x) is None,
-                                                 -(_ptos(x) or 0)))
+    def orden_precio(xs):
+        return sorted(xs, key=lambda x: (x["o"].coste.importe, _ptos(x) is None, -(_ptos(x) or 0)))
+
+    por_precio = orden_precio(normales)
     tags: list[str] = []
     tarjeta: dict = {"p": p, "ganador": None, "rival": None, "banda": "b2", "grande": "",
                      "titulo_banda": "", "pildora": "", "mas": [], "sugerencias": [],
-                     "ofertas": [], "motivos": [], "sin_normales": not normales,
+                     "ofertas": [], "motivos": [], "con_coche_linea": None, "sin_normales": not normales,
                      "no_encontrado": p.id in informe.no_encontrados or not ops}
     if por_precio:
         barato = por_precio[0]
@@ -251,7 +262,7 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
             if rival:
                 dif = round(imp(rival) - imp(ganador), 2)
                 tarjeta["grande"] = f"−{euros(dif)}" if dif > 0 else euros(0)
-                tarjeta["titulo_banda"] = f"Más barato en {nombre_tienda(ganador['o'].tienda)}"
+                tarjeta["titulo_banda"] = f"Más barato en {nombre_tienda(ganador['o'].tienda, coche)}"
                 extra = (" y además es más sana" if (_ptos(ganador) or 0) > (_ptos(rival) or 0)
                          and _ptos(rival) is not None
                          else " y la calidad es la misma" if _ptos(ganador) == _ptos(rival)
@@ -260,8 +271,9 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
                                       else "Mismo precio en las dos opciones")
             else:
                 tarjeta["grande"] = euros(imp(ganador))
-                tarjeta["titulo_banda"] = f"Única opción: {nombre_tienda(ganador['o'].tienda)}"
-                tarjeta["pildora"] = "Solo hay una opción de compra en Dia/Condis"
+                tarjeta["titulo_banda"] = f"Única opción: {nombre_tienda(ganador['o'].tienda, coche)}"
+                tarjeta["pildora"] = "Solo hay una opción de compra en " + (
+                    "/".join(nombre_tienda(t) for t in _cercanas(informe)) or "Dia/Condis")
         else:
             ganador, rival = sano, barato
             tags.append("sano")
@@ -274,13 +286,13 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
             else:
                 tarjeta["grande"] = f"+{euros(dif)}"
                 tarjeta["pildora"] = f"Pagas {euros(dif)} más por la opción que sí se puede valorar"
-            tarjeta["titulo_banda"] = f"Más sano en {nombre_tienda(ganador['o'].tienda)}"
+            tarjeta["titulo_banda"] = f"Más sano en {nombre_tienda(ganador['o'].tienda, coche)}"
         tarjeta["ganador"], tarjeta["rival"] = ganador, rival
         mostradas = [x for x in (ganador, rival) if x]
         tarjeta["motivos"] = [
             {"tienda": x["o"].tienda, "punt": _ptos(x),
              "texto": " ".join(x["o"].valoracion.motivos)} for x in mostradas]
-        tarjeta["ofertas"] = [x for x in normales if x["o"].articulo.en_oferta
+        tarjeta["ofertas"] = [x for x in todas_normales if x["o"].articulo.en_oferta
                               or x["o"].articulo.texto_oferta]
         if tarjeta["ofertas"]:
             tags.append("oferta")
@@ -288,7 +300,15 @@ def _tarjeta_producto(p: ProductoLista, ops: list[dict], informe: Informe) -> di
             tags.append("bajada")
         if any(x["o"].coste.revisar or x["antiguo"] for x in mostradas):
             tags.append("revisar")
-        tarjeta["mas"] = [x for x in por_precio if x not in mostradas] + resto_info
+        tarjeta["mas"] = [x for x in orden_precio(todas_normales) if x not in mostradas] + resto_info
+        con_coche_ops = orden_precio([x for x in todas_normales if x["o"].tienda in coche])
+        if con_coche_ops and normales is not todas_normales:
+            mejor, barato_cerca = con_coche_ops[0], por_precio[0]["o"].coste.importe
+            dif = round(mejor["o"].coste.importe - barato_cerca, 2)
+            if dif < 0:  # solo si ganaría a las cercanas: línea aparte, nunca titular
+                tarjeta["con_coche_linea"] = (
+                    f"Con coche: {nombre_tienda(mejor['o'].tienda)} "
+                    f"{euros(mejor['o'].coste.importe)} (−{euros(-dif)})")
     else:
         tarjeta["banda"] = "b3"
         tarjeta["grande"] = "—"
@@ -387,6 +407,13 @@ def _datos(informe: Informe, ids: dict[int, str], vistas: list[dict],
             "tiendas_cesta": tiendas}
 
 
+def _avisos_con_coche(informe: Informe) -> list[str]:
+    if "mercadona" not in informe.cestas.por_tienda:
+        return []
+    return ["Mercadona (con coche): la fruta y la verdura suelta se calcula por pieza o bandeja "
+            "aproximada, con su peso aproximado; el importe real puede variar al pesarla."]
+
+
 def _n_bajadas(informe: Informe) -> int:
     """Artículos distintos de la página con una bajada."""
     return len({(o.tienda, o.articulo.id_tienda) for o in informe.opciones
@@ -430,7 +457,7 @@ def generar_pagina(informe: Informe, ruta: Path,
         "no_encontrados": [nombres.get(i, str(i)) for i in informe.no_encontrados],
         "revisar": [nombres.get(o.producto_id, "") for o in informe.opciones if o.coste.revisar],
         "antiguos": _antiguos_por_tienda(informe), "n_bajadas": _n_bajadas(informe),
-        "avisos": list(informe.avisos) + avisos_config,
+        "avisos": list(informe.avisos) + avisos_config + _avisos_con_coche(informe),
         "datos_json": json_para_html(_datos(informe, ids, vistas, pesos, reglas_vida)),
     }
     ruta = Path(ruta)

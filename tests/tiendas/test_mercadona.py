@@ -222,6 +222,9 @@ class PaginaFalsa:
     def inner_text(self, selector, **kw):
         return self.texto
 
+    def title(self):
+        return "Mercadona. Supermercado online"
+
     def evaluate(self, js, arg=None):
         self.evaluaciones.append((js, arg))
         return self.fetch
@@ -290,6 +293,33 @@ def test_403_con_desafio_es_verificacion_pendiente():
     t, _ = mercadona_con(PaginaFalsa(texto="Verifica que eres humano"), Respuesta(403))
     with pytest.raises(VerificacionPendiente):
         t.buscar("tomate")
+    assert not t.verificacion_resuelta()
+
+
+@pytest.mark.parametrize("texto", [
+    "Mercadona. Verifica tu código postal y elige el día de entrega. Verificado.",
+    "Compra online. Verifica que tu pedido es correcto.",
+])
+def test_texto_normal_con_verifica_no_es_desafio(texto):
+    t, _ = mercadona_con(PaginaFalsa(texto=texto), Respuesta(403))
+    assert t.verificacion_resuelta()
+    with pytest.raises(TiendaFallida):
+        t.buscar("tomate")
+
+
+@pytest.mark.parametrize("texto", [
+    "Uso indebido del servicio. Parece que se está haciendo un uso indebido",
+    "Confirma que no eres un robot", "Just a moment...", "Access Denied",
+])
+def test_marcadores_especificos_son_desafio(texto):
+    t, _ = mercadona_con(PaginaFalsa(texto=texto), Respuesta(403))
+    assert not t.verificacion_resuelta()
+
+
+def test_titulo_de_desafio_es_desafio():
+    p = PaginaFalsa(texto="")
+    p.title = lambda: "Attention Required! | Cloudflare"
+    t, _ = mercadona_con(p)
     assert not t.verificacion_resuelta()
 
 

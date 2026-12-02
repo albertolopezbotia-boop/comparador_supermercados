@@ -424,7 +424,9 @@ def main(argv: list[str] | None = None,
     con_cesta = [t.nombre for t in tiendas if not getattr(t, "solo_ofertas", False)
                  and t.nombre not in informe.fallidas]
     if not con_cesta:
-        print("No ha funcionado ninguna tienda con cesta (Dia o Condis): "
+        pedidas = [t.nombre.capitalize() for t in tiendas
+                   if not getattr(t, "solo_ofertas", False)]
+        print(f"No ha funcionado ninguna tienda con cesta ({' o '.join(pedidas)}): "
               "la página solo tiene datos antiguos u ofertas.")
         return 1
     return 0

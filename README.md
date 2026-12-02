@@ -72,6 +72,12 @@ powershell -ExecutionPolicy Bypass -File scripts\registrar_tarea.ps1 -WhatIf    
 powershell -ExecutionPolicy Bypass -File scripts\quitar_tarea.ps1                            # la elimina
 ```
 
+Para incluir también Mercadona (con coche) en la tarea semanal, o bien pon
+`incluir_con_coche = true` en `config/ajustes.toml`, o bien registra la tarea con
+`scriptsegistrar_tarea.ps1 -ConCoche` (añade `--con-coche`; pruébalo antes con `-WhatIf`).
+Mercadona tiene su propia cesta («Solo Mercadona (con coche)») y no entra en la combinada.
+En las ejecuciones a mano basta `python -m comparador --con-coche`.
+
 Prueba manual sin esperar al domingo: `powershell -ExecutionPolicy Bypass -File scripts\tarea_semanal.ps1`
 (o `.venv\Scripts\python -m comparador.semanal --abrir`).
 

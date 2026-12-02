@@ -21,7 +21,14 @@ ALMACEN = "bcn1"  # almacén que sirve el 08830 (Sant Boi de Llobregat)
 BOTON_RECHAZAR = 'role=button[name="Rechazar"]'
 CAMPO_CP = 'role=textbox[name="Código postal"]'
 BOTON_CONTINUAR = 'role=button[name="Continuar"]'
-_RE_DESAFIO = re.compile(r"verifica|no soy un robot|eres humano|captcha", re.IGNORECASE)
+# Solo marcadores específicos: «verifica» a secas sale en textos normales de la tienda.
+_RE_DESAFIO_TEXTO = re.compile(
+    r"uso indebido del servicio|(?:confirma|verifica) que (?:no )?eres (?:un )?(?:robot|humano)"
+    r"|no soy un robot|verificaci[oó]n de seguridad|just a moment|checking your browser"
+    r"|access denied|are you a human|pardon our interruption", re.IGNORECASE)
+_RE_DESAFIO_TITULO = re.compile(
+    r"just a moment|access denied|attention required|robot check|challenge|captcha",
+    re.IGNORECASE)
 _ERRORES_ESTRUCTURA = (KeyError, TypeError, AttributeError, ValueError, IndexError)
 _FACTOR_BASE = {"kg": ("g", 1000), "l": ("ml", 1000), "ud": ("ud", 1)}
 
@@ -171,7 +178,9 @@ class Mercadona:
 
     def _hay_desafio(self) -> bool:
         try:
-            return bool(_RE_DESAFIO.search(self._pagina.inner_text("body") or ""))
+            if _RE_DESAFIO_TITULO.search(self._pagina.title() or ""):
+                return True
+            return bool(_RE_DESAFIO_TEXTO.search(self._pagina.inner_text("body") or ""))
         except Exception:
             return False
 

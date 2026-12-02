@@ -578,3 +578,10 @@ def test_main_con_coche_sin_duplicar_si_ya_esta(main_falso, monkeypatch):
                   "--sin-abrir"])
     assert usadas["tiendas"] == ["dia", "mercadona"]
 
+
+
+def test_main_mensaje_final_nombra_las_tiendas_con_cesta(main_falso, capsys):
+    lista, _, _ = main_falso
+    assert proceso.main(["--lista", str(lista), "--tiendas", "condis,lidl", "--sin-abrir"]) == 1
+    salida = capsys.readouterr().out
+    assert "con cesta (Condis)" in salida and "Dia o Condis" not in salida

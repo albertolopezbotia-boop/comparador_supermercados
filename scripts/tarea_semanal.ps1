@@ -1,4 +1,5 @@
 # Lanza el comparador semanal (lo usa la tarea programada «Comparador semanal»).
+param([switch]$ConCoche)
 $ErrorActionPreference = 'Stop'
 $raiz = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $raiz
@@ -12,5 +13,7 @@ if (-not (Test-Path -LiteralPath $python)) {
     exit 1
 }
 $env:PYTHONIOENCODING = 'utf-8'
-& $python -m comparador.semanal --abrir
+$extra = @()
+if ($ConCoche) { $extra += '--con-coche' }
+& $python -m comparador.semanal --abrir @extra
 exit $LASTEXITCODE

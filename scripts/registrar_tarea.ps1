@@ -12,12 +12,15 @@ param(
     [ValidateSet('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')]
     [string]$Dia = 'Sunday',
     [ValidatePattern('^([01]\d|2[0-3]):[0-5]\d$')]
-    [string]$Hora = '18:00'
+    [string]$Hora = '18:00',
+    # Añade --con-coche: incluye Mercadona (tienda a la que hay que ir en coche).
+    [switch]$ConCoche
 )
 $ErrorActionPreference = 'Stop'
 $nombre = 'Comparador semanal'
 $script = Join-Path $PSScriptRoot 'tarea_semanal.ps1'
 $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
+if ($ConCoche) { $argumentos += ' -ConCoche' }
 $accion = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $argumentos `
     -WorkingDirectory (Split-Path -Parent $PSScriptRoot)
 $disparador = New-ScheduledTaskTrigger -Weekly -DaysOfWeek $Dia -At $Hora

@@ -425,8 +425,69 @@ def test_cesta_de_mercadona_con_coche_y_combinada_sin_ella(tmp_path):
 
 def test_tarjeta_con_chip_con_coche(tmp_path):
     h = html(tmp_path, _informe_con_mercadona())
-    assert re.search(r'chipt">Mercadona \(con coche\)</span>', h)
+    assert "<b>Mercadona (con coche)</b> &middot; Arroz Hacendado" in h
 
 
 def test_sin_con_coche_no_hay_chip(tmp_path):
     assert "con coche" not in html(tmp_path)
+
+
+# --- con coche: titulares, rival de Lidl y líneas aparte ---
+
+def _con_mercadona(extra):
+    """Informe de ejemplo con las opciones de Mercadona de `extra` (lista de `opcion`)."""
+    from comparador.cestas import construir_cestas
+    inf = informe_ejemplo()
+    inf.opciones.extend(extra)
+    inf.tiendas = [*inf.tiendas, "mercadona"]
+    inf.cestas = construir_cestas(inf.productos, inf.opciones, tiendas_con_coche={"mercadona"})
+    return inf
+
+
+def test_titular_con_coche_si_solo_hay_opciones_de_mercadona(tmp_path):
+    from tests._informe_ejemplo import opcion
+    inf = _con_mercadona([opcion(4, "mercadona", "Rabanitos Mercadona", 0.9, 9, "verde", ["Ok."])])
+    h = html(tmp_path, inf)
+    assert "Única opción: Mercadona (con coche)" in h
+
+
+def test_con_coche_no_es_titular_si_gana_a_las_cercanas_y_va_en_linea_aparte(tmp_path):
+    from tests._informe_ejemplo import opcion
+    inf = _con_mercadona([opcion(1, "mercadona", "Arroz Hacendado", 0.99, 10, "verde", ["Ok."])])
+    h = html(tmp_path, inf)
+    assert "Más barato en Mercadona" not in h and "Más sano en Mercadona" not in h
+    assert re.search(r"Con coche: Mercadona 0,99 € \(−0,11 €\)", h)
+    assert "Arroz Hacendado" in h  # sigue visible entre las opciones
+
+
+def test_sin_opcion_cercana_mejor_la_linea_con_coche_no_sale(tmp_path):
+    from tests._informe_ejemplo import opcion
+    inf = _con_mercadona([opcion(1, "mercadona", "Arroz Hacendado", 5.0, 10, "verde", ["Ok."])])
+    assert "Con coche:" not in html(tmp_path, inf)
+
+
+def test_unica_opcion_cercana_nombra_las_tiendas_cercanas(tmp_path):
+    from tests._informe_ejemplo import opcion
+    inf = _con_mercadona([opcion(2, "mercadona", "Hummus Hacendado", 1.0, 9, "verde", ["Ok."])])
+    assert "Con coche: Mercadona" in html(tmp_path, inf)
+
+
+def test_rival_de_lidl_no_es_una_tienda_con_coche():
+    from comparador.cestas import construir_cestas
+    from comparador.web.generar import _lidl
+    from tests._informe_ejemplo import opcion
+    inf = informe_ejemplo()
+    inf.opciones = [opcion(1, "dia", "Arroz", 2.0, 5, "ambar", []),
+                    opcion(1, "lidl", "Arroz Lidl", 1.5, 5, "ambar", []),
+                    opcion(1, "mercadona", "Arroz M", 0.5, 5, "ambar", [])]
+    inf.cestas = construir_cestas(inf.productos, inf.opciones, tiendas_solo_ofertas={"lidl"},
+                                  tiendas_con_coche={"mercadona"})
+    filas = _lidl(inf, {1: "Arroz integral"})
+    assert filas[0]["mejor"].tienda == "dia" and filas[0]["dif"] == -0.5
+
+
+def test_nota_de_fruta_suelta_solo_con_mercadona(tmp_path):
+    from tests._informe_ejemplo import opcion
+    inf = _con_mercadona([opcion(1, "mercadona", "Arroz Hacendado", 0.99, 10, "verde", ["Ok."])])
+    assert "pieza o bandeja aproximada" in html(tmp_path, inf)
+    assert "pieza o bandeja aproximada" not in html(tmp_path)

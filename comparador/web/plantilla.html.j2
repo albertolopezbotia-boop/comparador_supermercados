@@ -119,6 +119,7 @@
   <article class="cmp" data-tags="{{ t.tags }}" data-producto="{{ t.p.id }}">
     <div class="band {{ t.banda }}"><span class="big nowrap">{{ t.grande }}</span><span class="bt"><b>{{ t.p.producto }} &middot; {{ t.p.cantidad|cant }}</b><span>{{ t.titulo_banda }}</span></span></div>
     {% if t.pildora %}<p class="pill">{{ t.pildora }}</p>{% endif %}
+    {% if t.con_coche_linea %}<p class="pill">{{ t.con_coche_linea }}</p>{% endif %}
     {% if t.ganador and t.rival %}
     <div class="vs">{{ opcion(t.ganador, true) }}{{ opcion(t.rival) }}</div>
     {% elif t.ganador %}
