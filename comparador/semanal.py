@@ -155,6 +155,7 @@ def ejecutar_semanal(argv: list[str] | None = None, *,
 
 
 def main(argv: list[str] | None = None) -> int:
+    proceso.consola_tolerante()
     return ejecutar_semanal(argv)
 
 

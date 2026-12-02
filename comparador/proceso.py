@@ -7,6 +7,7 @@ contexto), así que se prueba con tiendas falsas. `main` es el comando
 
 import argparse
 import re
+import sys
 import time
 import tomllib
 import webbrowser
@@ -415,6 +416,21 @@ def _resumen(informe: Informe, tiendas: list[Tienda], html: Path, csv: Path,
     return lineas
 
 
+def consola_tolerante() -> None:
+    """Que imprimir «−», «€» u otros no lance UnicodeEncodeError en una consola cp1252/cp850."""
+    for flujo in (sys.stdout, sys.stderr):
+        reconfigurar = getattr(flujo, "reconfigure", None)
+        if reconfigurar is None:
+            continue
+        try:
+            reconfigurar(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            try:
+                reconfigurar(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None,
          al_terminar: Callable[[Informe, Path], None] | None = None) -> int:
     """0 si se generó la página con al menos una tienda con cesta (no solo ofertas).
@@ -426,6 +442,7 @@ def main(argv: list[str] | None = None,
     `al_terminar(informe, ruta_html)`, si se da, se llama al escribir la página
     (lo usa la tarea semanal para el aviso).
     """
+    consola_tolerante()
     inicio = time.monotonic()
     args = _argumentos(argv)
     try:
