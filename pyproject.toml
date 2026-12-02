@@ -14,7 +14,7 @@ dependencies = ["playwright", "jinja2", "rapidfuzz", "pyyaml"]
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]
-include = ["comparador*"]
+include = ["comparador*", "nucleo*"]
 
 [tool.setuptools.package-data]
 "comparador.web" = ["*.j2", "*.css", "*.js"]
