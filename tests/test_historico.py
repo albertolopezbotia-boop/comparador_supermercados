@@ -71,8 +71,6 @@ def test_serie_cronologica_con_como_mucho_ocho_puntos():
 
 def test_serie_con_catorce_filas_diarias_deja_un_punto_por_semana():
     anteriores = [fila(f"2026-11-{d:02d}", float(d)) for d in range(30, 16, -1)]  # 30..17
-    assert serie(50.0, HOY, anteriores) == [24.0, 50.0] or \
-        serie(50.0, HOY, anteriores) == [17.0, 24.0, 50.0]
     # 25 de nov (6 días) es el primero; el siguiente, 19 (6 días antes)
     assert serie(50.0, HOY, anteriores) == [19.0, 25.0, 50.0]
     c = comparar(50.0, IDS, HOY, anteriores)
