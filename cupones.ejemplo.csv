@@ -1,0 +1,7 @@
+tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas
+# Copia de este fichero: el programa crea cupones.csv (personal, no se sube) la primera vez que se ejecuta.
+# Una fila por cupón. Las líneas que empiezan por # no cuentan. Fechas: dd/mm/aaaa.
+# tienda: dia | lidl | condis | mercadona. tipo: porcentaje | euros_unidad | nxm | segunda_pct | importe_fijo
+# lidl,Tomate,,porcentaje,20,,01/12/2026,31/12/2026,si,Lidl Plus
+# condis,Huevos,,euros_unidad,1,2,,,no,1 € menos por docena si llevas 2
+# dia,,,importe_fijo,3,30,,31/12/2026,no,vale de 3 € al gastar 30 €

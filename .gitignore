@@ -6,3 +6,4 @@ salidas/
 tests/fixtures/**/*.har
 .superpowers/
 *.egg-info/
+cupones.csv

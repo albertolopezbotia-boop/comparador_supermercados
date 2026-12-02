@@ -30,6 +30,15 @@ def test_crear_si_falta_escribe_cabecera_y_ejemplos_comentados(tmp_path):
     assert ruta.read_text(encoding="utf-8") == "lo mío"
 
 
+def test_crear_si_falta_copia_el_ejemplo_del_repositorio(tmp_path):
+    from comparador.cupones import EJEMPLO
+    assert EJEMPLO.name == "cupones.ejemplo.csv" and EJEMPLO.exists()
+    ruta = tmp_path / "cupones.csv"
+    crear_si_falta(ruta)
+    assert ruta.read_text(encoding="utf-8") == EJEMPLO.read_text(encoding="utf-8")
+    assert cargar_cupones(EJEMPLO) == ([], [])
+
+
 def test_porcentaje_completo(tmp_path):
     ruta = escribir(tmp_path, "lidl,Tomate,,porcentaje,20 %,,01/12/2026,31/12/2026,si,Lidl Plus")
     cupones, avisos = cargar_cupones(ruta)

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
+EJEMPLO = Path(__file__).resolve().parent.parent / "cupones.ejemplo.csv"
 TIENDAS = ("dia", "lidl", "condis", "mercadona")
 TIPOS = ("porcentaje", "euros_unidad", "nxm", "segunda_pct", "importe_fijo")
 CABECERA = "tienda,producto,articulo,tipo,valor,minimo,desde,hasta,socio,notas"
@@ -87,14 +88,18 @@ def _numero(texto: str) -> float:
     return float(texto.strip().rstrip("%").strip().replace(",", "."))
 
 
-def crear_si_falta(ruta: Path) -> bool:
-    """Crea cupones.csv con la cabecera y ejemplos comentados; True si lo ha creado."""
+def crear_si_falta(ruta: Path, ejemplo: Path = EJEMPLO) -> bool:
+    """Crea cupones.csv copiando cupones.ejemplo.csv (o la cabecera y ejemplos incorporados)."""
     ruta = Path(ruta)
     if ruta.exists():
         return False
     try:
+        texto = Path(ejemplo).read_text(encoding="utf-8")
+    except OSError:
+        texto = "\n".join([CABECERA, *_EJEMPLOS]) + "\n"
+    try:
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_text("\n".join([CABECERA, *_EJEMPLOS]) + "\n", encoding="utf-8")
+        ruta.write_text(texto, encoding="utf-8")
     except OSError:
         return False
     return True
